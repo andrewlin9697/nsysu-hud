@@ -87,7 +87,7 @@ function describe(item, coursesCfg) {
       usualRoom = !!place;
     }
   }
-  return { name, type: type && `${type}${mark}`, title: `${exact ? `${name} ${type}` : clean}${mark}`, course, place, usualRoom };
+  return { name, type: type && `${type}${mark}`, title: `${exact ? `${name} ${type}` : clean.replace(/^考試\s*[:：]\s*/, '')}${mark}`, course, place, usualRoom };
 }
 
 // ---------------------------------------------------------------- labels
@@ -118,8 +118,8 @@ function makeItem(o, ctx) {
   const color = o.color || (days <= 1 ? 'orange' : 'secondary');
   return {
     id: o.id, kind: o.kind, icon: o.icon || ICONS[o.kind] || 'circle.fill', title: o.title, short: o.short || o.title, key: o.key, time: o.time || null, at, days,
-    when: whenText(o.key, o.time, ctx.today, o.tentative), dateText: T.mdw(o.key), md: T.md(o.key), place: o.place || null, note: o.note || null,
-    color, url: o.url || null, tab: o.tab || 'agenda', tentative: !!o.tentative, canDone: !!o.done, overdue: !!o.overdue,
+    when: o.late ? '已過期' : whenText(o.key, o.time, ctx.today, o.tentative), dateText: T.mdw(o.key), md: T.md(o.key), place: o.place || null, note: o.note || null,
+    color, url: o.url || null, tab: o.tab || 'agenda', tentative: !!o.tentative, canDone: !!o.done, overdue: !!o.late, late: o.late || 0,
     // An exam within 48 hours always comes first, whatever else is on today.
     rank: o.kind === 'exam' && !o.tentative && at - ctx.now <= 72 * HOUR && days <= 2 ? -10 + days : (at - ctx.now) / T.DAY_MS + (RANK[o.kind] || 0),
   };
@@ -168,7 +168,8 @@ function listItems(ctx, counted) {
   }
   for (const r of ctx.agenda.reminders) {
     const key = r.dateKey < ctx.today ? ctx.today : r.dateKey;
-    out.push(makeItem({ id: `rem:${r.id}`, kind: 'todo', title: r.title, key, time: r.hasTime && !r.overdue ? T.hm(r.due) : null, at: r.overdue ? ctx.now : r.hasTime ? r.due : T.at(key, '21:00'), color: r.overdue ? 'red' : 'secondary', done: true, overdue: r.overdue, note: r.overdue ? '已過期' : null }, ctx));
+    const late = r.overdue ? Math.max(1, T.diffDays(r.dateKey, ctx.today)) : 0; // days past due, at least 1
+    out.push(makeItem({ id: `rem:${r.id}`, kind: 'todo', title: r.title, key, time: r.hasTime && !r.overdue ? T.hm(r.due) : null, at: r.overdue ? ctx.now : r.hasTime ? r.due : T.at(key, '21:00'), color: late ? 'red' : 'secondary', done: true, late, note: late ? `${T.md(r.dateKey)} 到期` : null }, ctx));
   }
   const booking = ctx.activities.booking;
   const o = ctx.activities.opening;
@@ -239,11 +240,13 @@ function examHero(entry, ctx) {
 function itemHero(i, ctx, label) {
   if (i.id === 'date:term' && i.days === 0) label = '新學期第一天';
   const soon = i.time && i.at - ctx.now < 36 * HOUR && i.at > ctx.now;
+  if (i.id === 'setup:term') return hero({ kind: 'todo', id: i.id, label: '新學期', name: '課表還沒設定', title: i.title, big: T.md(ctx.today), day: '今天', when: i.note, color: 'orange', icon: i.icon, tab: 'class', progress: 1 }, ctx);
+  if (i.late) return hero({ kind: i.kind, id: i.id, label: '還沒完成', name: compact(i.title), title: i.title, big: '過期', day: '今天', when: i.note, color: 'red', icon: i.icon, url: i.url, tab: i.tab, progress: 1, progressLabel: '已過期' }, ctx);
   return hero({
     kind: i.kind, id: i.id, label: label || (i.kind === 'opening' ? `${i.when.replace(` ${i.time}`, '')}開放預約` : i.kind === 'event' ? `${dayWord(i.days)}行程` : i.kind === 'deadline' ? '快截止了' : '接下來'),
     name: i.kind === 'opening' ? i.title.replace(/ 開放預約$/, '') : compact(i.title), title: i.title, place: i.place || (i.kind === 'opening' ? `${i.note} 場次` : null), big: i.time || (i.days <= 2 ? dayWord(i.days) : String(i.days)), unit: i.time || i.days <= 2 ? '' : '天',
     day: dayWord(i.days), when: i.time ? `${dayWord(i.days)} ${i.time}` : i.dateText, target: soon ? i.at : null, verb: i.kind === 'opening' ? '後開放' : i.kind === 'deadline' || i.kind === 'todo' ? '後到' : '後開始',
-    color: i.color === 'secondary' ? 'blue' : i.color, icon: i.icon, url: i.url, tab: i.tab, days: i.days, progress: soon ? null : Math.max(0, 1 - i.days / 30), progressLabel: soon ? '倒數' : `還有 ${i.days} 天`,
+    color: i.color === 'secondary' ? 'blue' : i.color, icon: i.icon, url: i.url, tab: i.tab, days: i.days, progress: soon ? null : Math.max(0, 1 - i.days / 30), progressLabel: soon ? '倒數' : i.days ? `還有 ${i.days} 天` : i.kind === 'todo' || i.kind === 'deadline' ? '今天到期' : '就是今天',
   }, ctx);
 }
 
@@ -275,9 +278,9 @@ function pickHero(ctx, counted, items) {
     }, ctx);
   }
   // The class you're about to walk to beats an exam on another day (the exam still tops the list).
-  if (nt && (!nearExam || nearExam.raw.startKey > ctx.today) && (nt.minutesUntil <= 180 || T.parts(now).minutes < 6 * 60)) return classHero(nt, ctx);
+  if (nt && (!nearExam || nearExam.raw.startKey > ctx.today) && (nt.minutesUntil <= 240 || T.parts(now).minutes < 6 * 60)) return classHero(nt, ctx);
   if (nearExam) return examHero(nearExam, ctx);
-  const soon = items.find((i) => i.time && i.at > now && i.at - now <= HOUR && (i.kind === 'opening' || i.kind === 'event' || i.kind === 'deadline' || i.kind === 'date'));
+  const soon = items.find((i) => i.time && i.at > now && i.at - now <= HOUR && ['opening', 'event', 'deadline', 'date', 'todo'].includes(i.kind));
   if (soon) return itemHero(soon, ctx);
   if (nt) return classHero(nt, ctx);
   const info = ctx.todayInfo;
@@ -291,14 +294,15 @@ function pickHero(ctx, counted, items) {
   const event = items.find((i) => i.time && i.at > now && i.days <= 1 && ['event', 'deadline', 'date', 'opening'].includes(i.kind) && (i.days === 0 || !(next && nextDays === 1)));
   if (event && (event.days === 0 || nextDays > 1)) return itemHero(event, ctx);
   if (next && nextDays <= 1) return classHero(next, ctx);
-  const near = items.find((i) => i.days <= 14 && ['exam', 'deadline', 'review', 'date', 'event', 'todo'].includes(i.kind) && !i.tentative && !(next && nextDays <= 3 && i.days > nextDays));
+  // A reminder that has been overdue for days stays in the list, but doesn't hog the big spot.
+  const near = items.find((i) => i.days <= 14 && i.late <= 1 && ['exam', 'deadline', 'review', 'date', 'event', 'todo'].includes(i.kind) && !i.tentative && !(next && nextDays <= 3 && i.days > nextDays));
   if (near && near.kind === 'exam') {
     const c = counted.find((x) => x.item.id === near.id);
     if (c) return hero({ ...examHero(c, ctx), big: near.days <= 2 ? dayWord(near.days) : String(near.days), unit: near.days <= 2 ? '' : '天', target: null, progress: Math.max(0, 1 - near.days / 14), progressLabel: `還有 ${near.days} 天`, label: '下一場考試', when: near.dateText + (near.time ? ` ${near.time}` : '') }, ctx);
   }
   if (near) return itemHero(near, ctx);
   if (next && nextDays <= 14) return classHero(next, ctx);
-  const any = items.find((i) => i.days <= 45 && i.kind !== 'macro' && i.kind !== 'market');
+  const any = items.find((i) => i.days <= 45 && i.late <= 1 && i.kind !== 'macro' && i.kind !== 'market');
   if (any) return itemHero(any, ctx);
   return termHero(ctx) || hero({ kind: 'free', icon: 'sun.max.fill', label: info.offLabel || '今天', name: '沒有安排', big: T.md(ctx.today), when: T.mdw(ctx.today), color: 'blue', progress: 0 }, ctx);
 }

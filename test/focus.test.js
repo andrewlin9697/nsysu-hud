@@ -83,7 +83,7 @@ test('winter break: days until term, except when something on the calendar is cl
   assert.equal(focus('2026-12-28 12:30', [lunch]).hero.name, '跟同學吃飯');
   assert.equal(focus('2027-02-21 20:00', []).hero.name, '明天開學');
   const after = focus('2027-02-22 08:00', []);
-  assert.equal(after.hero.name, '新學期課表還沒設定');
+  assert.equal(after.hero.title, '新學期課表還沒設定');
 });
 
 test('everything on the calendar today and tomorrow shows up; a copy of the timetable does not', () => {
@@ -111,6 +111,37 @@ test('iPhone reminders: overdue and due by tomorrow only; a finished one disappe
   assert.equal(f.hero.name, '繳宿舍費'); // a free Saturday: the reminder is what matters
   const done = focus('2026-10-24 09:00', [], { reminders: [{ id: 'x', title: '繳宿舍費', due: '2026-10-24T00:00:00+08:00' }], state: { done: { 'rem:x': '2026-10-24T00:59:00Z' } } });
   assert.ok(!shown(done).includes('繳宿舍費'));
+});
+
+test('an overdue reminder says so, takes the big spot for one day only, and stays in the list', () => {
+  const at = (when) => focus(when, [], { reminders: [{ id: 'x', title: '交作業', due: '2026-10-23T23:59:00+08:00', hasTime: true }] });
+  const sat = at('2026-10-24 09:00');
+  assert.deepEqual([sat.hero.big, sat.hero.when, sat.hero.progressLabel, sat.hero.target], ['過期', '10/23 到期', '已過期', null]);
+  const sun = at('2026-10-25 15:00');
+  assert.notEqual(sun.hero.name, '交作業');
+  const row = sun.items.find((i) => i.title === '交作業');
+  assert.deepEqual([row.when, row.note, row.color, row.overdue, row.canDone], ['已過期', '10/23 到期', 'red', true, true]);
+});
+
+test('a reminder with a time takes the big spot in its last hour; due today without a time reads 今天到期', () => {
+  const rem = [{ id: 'x', title: '交作業', due: '2026-10-24T21:00:00+08:00', hasTime: true }];
+  const f = focus('2026-10-24 20:15', [], { reminders: rem });
+  assert.deepEqual([f.hero.name, f.hero.big, f.hero.verb], ['交作業', '21:00', '後到']);
+  const g = focus('2026-10-24 09:00', [], { reminders: [{ id: 'y', title: '繳費', due: '2026-10-24T00:00:00+08:00', hasTime: false }] });
+  assert.equal(g.hero.progressLabel, '今天到期');
+});
+
+test('a class day starts with the first class from midnight on, even when an exam is near', () => {
+  const exam = [{ title: '考試：機車駕照（苓雅監理站）', start: '2026-11-11', end: '2026-11-12', allDay: true }];
+  for (const t of ['00:30', '05:30', '06:00', '06:30', '08:30']) assert.equal(focus(`2026-11-09 ${t}`, exam).hero.kind, 'class', t);
+  const later = focus('2026-11-09 16:30', exam);
+  assert.deepEqual([later.hero.kind, later.hero.title], ['exam', '機車駕照（苓雅監理站）']); // without the 「考試：」 prefix
+});
+
+test('new term without a timetable: says so with today\'s date instead of a made-up deadline', () => {
+  const f = focus('2027-02-23 10:00', []);
+  assert.deepEqual([f.hero.label, f.hero.name, f.hero.big, f.hero.tab], ['新學期', '課表還沒設定', '2/23', 'class']);
+  assert.equal(f.hero.target, null);
 });
 
 test('English Table: the booking opening is in the list from the evening before, and the hero in the last hour', () => {

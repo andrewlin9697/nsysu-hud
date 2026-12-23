@@ -27,10 +27,7 @@ function reminderPlan(ctx, opts = {}) {
   const plan = [];
   const exams = ctx.countdown.items
     .filter((e) => e.kind === 'exam' && !ctx.done[`cal:${e.title}|${e.startKey}`])
-    .map((e) => {
-      const d = describe(e, courses);
-      return { e, d: { ...d, title: d.title.replace(/^考試\s*[:：]\s*/, '') } };
-    });
+    .map((e) => ({ e, d: describe(e, courses) }));
 
   if (lead > 0) {
     for (let i = 0; i < CLASS_DAYS; i++) {
