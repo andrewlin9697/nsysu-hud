@@ -10,8 +10,9 @@ const TYPES = readJson('fixtures/eears-event-types.json');
 const EVENTS = readJson('fixtures/eears-events.json');
 const rules = Object.fromEntries(TYPES.data.map((t) => [t.code, t.openRule]));
 
+// The evening-before reminder has its own tests below; elsewhere only the 5-minute one is on.
 const plan = (prev, now, events = EVENTS, extra = {}) =>
-  A.planActivities(prev, TYPES, events, { now, cfg: { ...cfg, ...extra }, courses, semester });
+  A.planActivities(prev, TYPES, events, { now, cfg: { ...cfg, remindEveAt: '', ...extra }, courses, semester });
 const kinds = (r) => r.pushes.map((p) => p.kind);
 const unix = (s) => String(Math.floor(tp(s).getTime() / 1000));
 const withEvent = (id, patch) => EVENTS.map((e) => (e.id === id ? { ...e, ...patch } : e));
@@ -148,4 +149,35 @@ test('state keeps only sessions from the last day onwards', () => {
   const r = plan(null, tp('2026-10-26 10:00'));
   assert.ok(r.state.events.every((e) => e.date >= '2026-10-25'));
   assert.equal(r.state.events.length, EVENTS.filter((e) => e.date >= '2026-11-02').length);
+});
+
+test('the evening before an opening gets its own reminder at 21:00, next to the 5-minute one', () => {
+  const eve = { remindEveAt: '21:00' };
+  const r = plan(null, tp('2026-10-26 10:00'), EVENTS, eve);
+  assert.deepEqual(r.pushes.map((p) => p.payload.sequence_id), ['eears-open-20261026-1200', 'eears-eve-20261028', 'eears-open-20261028-1200']);
+  const e = r.pushes[1].payload;
+  assert.equal(e.title, '明天 12:00 開放預約：English Club、Job Talk');
+  assert.equal(e.delay, unix('2026-10-27 21:00'));
+  assert.equal(e.priority, 3);
+  assert.match(e.message, /^11\/4（三）12:00–13:00 English Club・/);
+  assert.match(e.message, /開放前 5 分鐘會再提醒一次$/);
+  // Unchanged: nothing is sent again. After 21:00 the evening reminder is left alone.
+  assert.equal(plan(r.state, tp('2026-10-26 10:10'), EVENTS, eve).pushes.length, 0);
+  const late = plan(r.state, tp('2026-10-27 21:30'), EVENTS, eve);
+  assert.ok(late.state.scheduled['eears-eve-20261028']);
+  assert.ok(!late.pushes.some((p) => p.payload && p.payload.sequence_id === 'eears-eve-20261028'));
+});
+
+test('evening reminder: different opening times are listed one by one; cancelled when the sessions vanish', () => {
+  const eve = { remindEveAt: '21:00' };
+  const custom = withEvent(460, { customReservationRule: { type: 'days_before', days: 7, hour: 9, minute: 30 } });
+  const r = plan(null, tp('2026-10-26 10:00'), custom, eve);
+  const e = r.pushes.find((p) => p.payload.sequence_id === 'eears-eve-20261028').payload;
+  assert.equal(e.title, '明天開放預約：English Club、Job Talk');
+  assert.match(e.message, /^09:30 開放　11\/4（三）12:00–13:00 English Club/);
+  assert.match(e.message, /\n12:00 開放　/);
+  const opens = new Set(plan(null, tp('2026-10-26 10:00'), EVENTS, eve).state.scheduled['eears-eve-20261028'].sessions);
+  const first = plan(null, tp('2026-10-26 10:00'), EVENTS, eve);
+  const gone = plan(first.state, tp('2026-10-26 10:10'), EVENTS.filter((x) => !opens.has(x.id)), eve);
+  assert.deepEqual(gone.pushes.map((p) => p.cancel).sort(), ['eears-eve-20261028', 'eears-open-20261028-1200']);
 });

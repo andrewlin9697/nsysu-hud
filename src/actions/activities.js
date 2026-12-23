@@ -3,8 +3,8 @@
 //
 // The system publishes every session (/api/events) and, per activity type, the rule for when
 // booking opens (/api/event-types). So instead of polling for "is it open yet", we compute the
-// opening time and hand ntfy a *scheduled* message a few minutes before it. ntfy holds it and
-// delivers on time even when GitHub Actions runs late. Each opening has a fixed sequence ID, so
+// opening time and hand ntfy *scheduled* messages: the evening before and a few minutes before.
+// ntfy holds them and delivers on time even when GitHub Actions runs late. Each opening has a fixed sequence ID, so
 // re-scheduling replaces the pending message instead of adding a duplicate.
 //
 // Also pushes: sessions that appear after the first run, and spots freed up by cancellations
@@ -133,6 +133,28 @@ function seqId(open) {
   return `eears-open-${p.dateKey.replace(/-/g, '')}-${T.pad2(p.hh)}${T.pad2(p.mm)}`;
 }
 
+function eveSeqId(dateKey) {
+  return `eears-eve-${dateKey.replace(/-/g, '')}`;
+}
+
+// The evening before: everything that opens for booking tomorrow, in one message.
+function evePayload(dateKey, groups, cfg) {
+  const times = groups.map((g) => T.hm(g.open));
+  const names = uniq(groups.flatMap((g) => g.sessions.map((s) => s.name)));
+  const oneTime = new Set(times).size === 1;
+  const lines = groups.flatMap((g) => g.sessions.map((s) => `${oneTime ? '' : `${T.hm(g.open)} 開放　`}${sessionLine(s, { location: true })}`));
+  const lead = cfg.remindBeforeMinutes;
+  return {
+    title: `明天${oneTime ? ` ${times[0]} ` : ''}開放預約：${names.join('、')}`,
+    message: [...limitLines(lines), lead > 0 ? `開放前 ${lead} 分鐘會再提醒一次` : ''].filter(Boolean).join('\n'),
+    click: cfg.bookingUrl,
+    tags: ['calendar'],
+    priority: 3,
+    delay: String(Math.floor(T.at(T.addDays(dateKey, -1), cfg.remindEveAt).getTime() / 1000)),
+    sequence_id: eveSeqId(dateKey),
+  };
+}
+
 // One reminder per opening time, listing every session that opens then.
 function openingPayload(open, sessions, cfg) {
   const lead = cfg.remindBeforeMinutes;
@@ -234,23 +256,34 @@ function planActivities(prev, typesJson, eventsJson, ctx) {
     if (!groups.has(k)) groups.set(k, []);
     groups.get(k).push(s);
   }
+  const openings = [...groups.entries()].sort(([x], [y]) => x.localeCompare(y)).map(([k, list]) => ({ open: new Date(k), sessions: list }));
+  const planned = openings.map(({ open, sessions: list }) => ({
+    seq: seqId(open), open, remind: new Date(open.getTime() - cfg.remindBeforeMinutes * 60000), sessions: list, payload: openingPayload(open, list, cfg),
+  }));
+  if (/^\d{1,2}:\d{2}$/.test(String(cfg.remindEveAt || ''))) {
+    const days = new Map();
+    for (const g of openings) {
+      const key = T.dateKey(g.open);
+      if (!days.has(key)) days.set(key, []);
+      days.get(key).push(g);
+    }
+    for (const [key, list] of days) {
+      planned.push({ seq: eveSeqId(key), open: list[0].open, remind: T.at(T.addDays(key, -1), cfg.remindEveAt), sessions: list.flatMap((g) => g.sessions), payload: evePayload(key, list, cfg) });
+    }
+  }
   const prevScheduled = (prev && prev.scheduled) || {};
   const scheduled = {};
-  for (const [k, group] of [...groups.entries()].sort(([a], [b]) => a.localeCompare(b))) {
-    const open = new Date(k);
-    const remind = new Date(open.getTime() - cfg.remindBeforeMinutes * 60000);
+  for (const { seq, open, remind, sessions: group, payload } of planned.sort((x, y) => x.remind - y.remind || x.seq.localeCompare(y.seq))) {
     const ahead = (remind - now) / 60000;
-    const seq = seqId(open);
     const old = prevScheduled[seq];
     if (ahead > NTFY_MAX_AHEAD_MIN) continue; // too far ahead for ntfy; a later run schedules it
     if (ahead <= NTFY_MIN_AHEAD_MIN) {
       if (old) scheduled[seq] = old; // already at ntfy (or firing now): leave it alone
       continue;
     }
-    const payload = openingPayload(open, group, cfg);
     const h = hash({ title: payload.title, message: payload.message, delay: payload.delay });
     const stale = !old || old.hash !== h || now - new Date(old.sentAt) >= RESEND_AFTER_MIN * 60000;
-    scheduled[payload.sequence_id] = { remindAt: remind.toISOString(), openAt: k, hash: h, sentAt: stale ? now.toISOString() : old.sentAt, sessions: group.map((s) => s.id) };
+    scheduled[seq] = { remindAt: remind.toISOString(), openAt: open.toISOString(), hash: h, sentAt: stale ? now.toISOString() : old.sentAt, sessions: group.map((s) => s.id) };
     if (stale) {
       pushes.push({ kind: 'activities-open', payload });
       summary.push(`    排程提醒 ${T.mdw(T.dateKey(remind))}${T.hm(remind)}：${payload.title}（${old ? (old.hash !== h ? '內容有變' : '定期重送') : '新的'}）`);
@@ -322,6 +355,7 @@ module.exports = {
   classClash,
   seqId,
   openingPayload,
+  evePayload,
   planActivities,
   NTFY_MAX_AHEAD_MIN,
   RESEND_AFTER_MIN,

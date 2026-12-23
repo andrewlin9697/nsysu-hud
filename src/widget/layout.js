@@ -478,6 +478,7 @@ const MODE_SECTIONS = {
   evening: [alertSection, week7Section, tomorrowSection, noticesTitlesSection, macroSection],
   latenight: [alertSection, (ctx) => upcomingFirstSection(ctx, { big: true }), (ctx) => nearestExamSection(ctx, true)],
   holiday: [alertSection, (ctx) => countdownSection(ctx, 3), weatherTodaySection, (ctx) => upcomingFirstSection(ctx), (ctx) => stocksSection(ctx, { weekly: true })],
+  winter: [alertSection, (ctx) => countdownSection(ctx, 3), weatherTodaySection, (ctx) => stocksSection(ctx, { weekly: true })],
 };
 
 // ---------------------------------------------------------------- small widget ("glance")
@@ -618,7 +619,7 @@ function buildLayout(ctx, family = 'large') {
   const modeKey = ctx.mode.mode;
   const subtitleParts = [T.mdw(ctx.today)];
   if (ctx.todayInfo.exam) subtitleParts.push(ctx.todayInfo.exam.label);
-  if (modeKey === 'holiday' && ctx.todayInfo.offLabel) subtitleParts.push(ctx.todayInfo.offLabel);
+  if ((modeKey === 'holiday' || modeKey === 'winter') && ctx.todayInfo.offLabel) subtitleParts.push(ctx.todayInfo.offLabel);
   const cur = ctx.weather.current;
   const layout = {
     family: fam,

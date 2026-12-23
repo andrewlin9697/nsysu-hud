@@ -5,6 +5,8 @@ const T = require('../lib/time');
 
 const EXAM_RE = /考試|期中|期末|小考|\b(?:quiz|exam|midterm|final)s?\b/i;
 const DEADLINE_RE = /截止|繳交|報名|\b(?:deadline|due)\b/i;
+// "期末考閱卷": looking at marked papers. Worth a countdown, but it is not an exam.
+const REVIEW_RE = /閱卷|看考卷|看卷|領考卷|發考卷|考卷檢討|成績(?:公布|公告|查詢)/;
 const UNCERTAIN_RE = /^\s*留意公告\s*[:：]\s*/;
 // Holiday / birthday calendars are skipped entirely.
 const SKIP_CALENDAR_RE = /節日|假日|節慶|holiday|birthday|生日/i;
@@ -14,7 +16,8 @@ function classifyTitle(title) {
   const uncertain = UNCERTAIN_RE.test(raw);
   const display = raw.replace(UNCERTAIN_RE, '').trim();
   let kind = null;
-  if (EXAM_RE.test(display)) kind = 'exam';
+  if (REVIEW_RE.test(display)) kind = 'review';
+  else if (EXAM_RE.test(display)) kind = 'exam';
   else if (DEADLINE_RE.test(display)) kind = 'deadline';
   return { kind, uncertain, display };
 }
@@ -52,8 +55,9 @@ function normalizeEvent(ev) {
   };
 }
 
-function urgency(days, uncertain) {
+function urgency(days, uncertain, kind) {
   if (uncertain) return 'gray';
+  if (kind === 'review') return days <= 2 ? 'orange' : 'secondary';
   if (days <= 2) return 'red';
   if (days <= 7) return 'orange';
   return 'secondary';
@@ -80,7 +84,7 @@ function countdownItems(events, now, opts = {}) {
     .filter((e) => e && e.kind && e.end > now)
     .map((e) => {
       const days = Math.max(0, T.diffDays(today, e.startKey));
-      return { ...e, days, label: labelFor(e, now), color: urgency(days, e.uncertain) };
+      return { ...e, days, label: labelFor(e, now), color: urgency(days, e.uncertain, e.kind) };
     })
     .filter((e) => e.days <= horizon)
     .sort((a, b) => a.start - b.start || a.display.localeCompare(b.display));
@@ -102,6 +106,7 @@ function examsInWeek(items, key) {
 module.exports = {
   EXAM_RE,
   DEADLINE_RE,
+  REVIEW_RE,
   classifyTitle,
   isSkippedCalendar,
   normalizeEvent,

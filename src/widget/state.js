@@ -1,0 +1,57 @@
+'use strict';
+// What the user did on the widget: the open tab, today's style changes, finished items. Pure; the
+// adapter stores it. Buttons send { id } and applyAction returns the next state.
+
+const T = require('../lib/time');
+
+const TABS = ['main', 'agenda', 'class', 'stocks', 'weather'];
+const TAB_MINUTES = 12; // an opened tab falls back to the main view after this long
+const KEEP_DONE_DAYS = 60;
+
+function cleanState(raw, now) {
+  const s = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
+  const today = T.dateKey(now);
+  const out = { tab: 'main', tabAt: null, style: null, done: {}, badStyles: {}, play: null, remindersOn: s.remindersOn === true, locationOn: s.locationOn === true };
+  const tabAt = T.parseTime(s.tabAt);
+  if (TABS.includes(s.tab) && tabAt && now - tabAt >= 0 && now - tabAt < TAB_MINUTES * 60000) Object.assign(out, { tab: s.tab, tabAt: tabAt.toISOString() });
+  if (s.style && s.style.date === today && Number.isInteger(s.style.n)) out.style = { date: today, n: s.style.n };
+  if (s.play && s.play.date === today && Number.isInteger(s.play.n) && T.parseTime(s.play.at) && now - T.parseTime(s.play.at) < TAB_MINUTES * 60000) out.play = s.play;
+  for (const [id, at] of Object.entries(s.done && typeof s.done === 'object' ? s.done : {})) {
+    const t = T.parseTime(at);
+    if (t && now - t < KEEP_DONE_DAYS * T.DAY_MS) out.done[id] = at;
+  }
+  for (const [k, until] of Object.entries(s.badStyles && typeof s.badStyles === 'object' ? s.badStyles : {})) if (String(until) >= today) out.badStyles[k] = until;
+  return out;
+}
+
+// → { state, refresh, complete } — refresh: refetch live data; complete: a finished iPhone reminder's id.
+function applyAction(state, action, now) {
+  const id = String((action && action.id) || '');
+  const next = { ...state, done: { ...state.done } };
+  const today = T.dateKey(now);
+  if (id.startsWith('tab:')) {
+    const tab = id.slice(4);
+    if (TABS.includes(tab)) Object.assign(next, { tab, tabAt: tab === 'main' ? null : now.toISOString() });
+    return { state: next };
+  }
+  if (id === 'style:next') {
+    next.style = { date: today, n: (state.style && state.style.date === today ? state.style.n : 0) + 1 };
+    Object.assign(next, { tab: 'main', tabAt: null, play: null });
+    return { state: next };
+  }
+  if (id === 'play:next' || id === 'play:prev') {
+    const n = (state.play ? state.play.n : 0) + (id === 'play:next' ? 1 : -1);
+    next.play = n > 0 ? { date: today, n, at: now.toISOString() } : null;
+    return { state: next };
+  }
+  if (id.startsWith('done:')) {
+    const item = id.slice(5);
+    next.done[item] = now.toISOString();
+    if (state.tab !== 'main') next.tabAt = now.toISOString();
+    return { state: next, complete: item.startsWith('rem:') ? item.slice(4) : null };
+  }
+  if (id === 'refresh') return { state: next, refresh: true };
+  return { state: next };
+}
+
+module.exports = { TABS, cleanState, applyAction };

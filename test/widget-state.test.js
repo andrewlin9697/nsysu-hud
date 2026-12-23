@@ -1,0 +1,72 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const T = require('../src/lib/time');
+const { DEFAULT_ROTATION, styleFor, rotationOf } = require('../src/widget/rotation');
+const { cleanState, applyAction } = require('../src/widget/state');
+const { tp, readJson } = require('./helpers');
+
+const now = tp('2026-12-24 10:00');
+const start = () => cleanState(null, now);
+
+test('a different style every day, all of them within one round', () => {
+  const cfg = readJson('config/styles.json');
+  const days = Array.from({ length: 8 }, (_, i) => styleFor(T.addDays('2026-12-24', i), cfg).name);
+  assert.deepEqual([...days].sort(), [...DEFAULT_ROTATION].sort());
+  assert.equal(styleFor('2027-01-01', cfg).name, styleFor('2026-12-24', cfg).name);
+  assert.equal(styleFor('2026-12-01', cfg).name.length > 0, true); // before the epoch
+});
+
+test('config decides the pool; unknown names are ignored and an empty list falls back', () => {
+  assert.deepEqual(rotationOf({ rotation: ['rpg', 'nope', 'rpg', 'bay'] }), ['rpg', 'bay']);
+  assert.deepEqual(rotationOf({ rotation: [] }), DEFAULT_ROTATION);
+  assert.deepEqual(rotationOf(null), DEFAULT_ROTATION);
+});
+
+test('換風格 moves on and lasts until midnight', () => {
+  const cfg = readJson('config/styles.json');
+  const a = styleFor('2026-12-24', cfg, start()).name;
+  const s1 = applyAction(start(), { id: 'style:next' }, now).state;
+  const b = styleFor('2026-12-24', cfg, s1).name;
+  assert.notEqual(a, b);
+  const s2 = applyAction(s1, { id: 'style:next' }, now).state;
+  assert.equal(new Set([a, b, styleFor('2026-12-24', cfg, s2).name]).size, 3);
+  assert.equal(cleanState(s2, tp('2026-12-25 00:05')).style, null);
+});
+
+test('a style that crashed is skipped; if all of them did, the original layout is used', () => {
+  const cfg = readJson('config/styles.json');
+  const name = styleFor('2026-12-24', cfg).name;
+  assert.notEqual(styleFor('2026-12-24', cfg, { badStyles: { [name]: '2026-12-31' } }).name, name);
+  assert.equal(styleFor('2026-12-24', cfg, { badStyles: Object.fromEntries(DEFAULT_ROTATION.map((k) => [k, '2026-12-31'])) }).name, 'classic');
+});
+
+test('tabs open on tap and fall back to the main view after a while', () => {
+  const s = applyAction(start(), { id: 'tab:stocks' }, now).state;
+  assert.equal(s.tab, 'stocks');
+  assert.equal(cleanState(s, tp('2026-12-24 10:05')).tab, 'stocks');
+  assert.equal(cleanState(s, tp('2026-12-24 10:20')).tab, 'main');
+  assert.equal(applyAction(start(), { id: 'tab:nope' }, now).state.tab, 'main');
+});
+
+test('ticking an item remembers it; an iPhone reminder is also completed', () => {
+  const r = applyAction(start(), { id: 'done:rem:ABC' }, now);
+  assert.equal(r.complete, 'ABC');
+  assert.ok(r.state.done['rem:ABC']);
+  assert.equal(applyAction(start(), { id: 'done:cal:交作業|2026-12-25' }, now).complete, null);
+  assert.deepEqual(cleanState(r.state, tp('2027-03-15 10:00')).done, {}); // forgotten after 60 days
+});
+
+test('player buttons step through the queue and never go below the first item', () => {
+  let s = applyAction(start(), { id: 'play:next' }, now).state;
+  s = applyAction(s, { id: 'play:next' }, now).state;
+  assert.equal(s.play.n, 2);
+  s = applyAction(applyAction(applyAction(s, { id: 'play:prev' }, now).state, { id: 'play:prev' }, now).state, { id: 'play:prev' }, now).state;
+  assert.equal(s.play, null);
+});
+
+test('refresh asks for new data; garbage in storage or from a button is harmless', () => {
+  assert.equal(applyAction(start(), { id: 'refresh' }, now).refresh, true);
+  for (const g of [null, 'x', [], { tab: 5, done: 'no', style: { date: '2026-12-24', n: 'x' }, badStyles: [] }]) assert.equal(cleanState(g, now).tab, 'main');
+  for (const a of [null, {}, { id: 7 }, { id: '' }]) assert.equal(applyAction(start(), a, now).state.tab, 'main');
+});

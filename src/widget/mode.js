@@ -13,6 +13,7 @@ const MODES = {
   evening: { title: '晚間', symbol: 'moon.fill' },
   latenight: { title: '深夜', symbol: 'moon.zzz.fill' },
   holiday: { title: '假日', symbol: 'sun.max.fill' },
+  winter: { title: '寒假', symbol: 'house.fill' },
 };
 
 const MORNING_START = 6 * 60; // 06:00
@@ -29,6 +30,8 @@ function selectMode(now, coursesCfg, sem) {
   // Late night and evening apply every day (Sunday evening needs "tomorrow's first class" too).
   if (t < MORNING_START) return pick('latenight', '00:00–06:00');
   if (t >= EVENING_START) return pick('evening', '18:00–24:00');
+  if (info.winterBreak) return pick('winter', info.offLabel || '寒假');
+  if (info.afterTerm && !info.weekend) return { ...pick('holiday', info.offLabel), title: '新學期', symbol: 'calendar' };
   if (!info.classDay) return pick('holiday', info.offLabel || '放假');
   if (t < CLASS_START) return pick('morning', '平日 06:00–09:10');
 

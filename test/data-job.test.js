@@ -166,8 +166,8 @@ test('an unparseable page explains itself in errors', async () => {
 test('EEARS: first run writes activities.json and schedules the opening reminders after deploy', async () => {
   const out = await run(internet(), tp('2026-10-26 10:03'), { tasks: new Set(['activities']) });
   assert.equal(out.r.ok, true);
-  assert.deepEqual(out.pending.map((p) => p.kind), ['activities-open', 'activities-open']);
-  assert.deepEqual(out.pending.map((p) => p.payload.sequence_id), ['eears-open-20261026-1200', 'eears-open-20261028-1200']);
+  assert.deepEqual(out.pending.map((p) => p.kind), ['activities-open', 'activities-open', 'activities-open']);
+  assert.deepEqual(out.pending.map((p) => p.payload.sequence_id), ['eears-open-20261026-1200', 'eears-eve-20261028', 'eears-open-20261028-1200']);
   const state = out.read('activities.json');
   assert.equal(state.firstRun, true);
   assert.deepEqual(Object.keys(state.types), ['english_table', 'job_talk', 'english_club', 'other']);
