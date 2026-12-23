@@ -1,16 +1,16 @@
-// NSYSU-HUD 主程式 v1.0.0（build 8f103e3478）
+// NSYSU-HUD 主程式 v1.0.0（build bbb1cea8a8）
 // 這個檔案是 `npm run build` 自動產生的，請不要直接修改；原始碼在 src/。
 // 安裝：只要把 install/HUD-Loader.js 貼到 Scriptable，它會自動下載並每天更新這個檔案。
 // https://github.com/andrewlin9697/nsysu-hud
 'use strict';
-const __HUD_BUILD__ = {"version":"1.0.0","hash":"8f103e3478"};
+const __HUD_BUILD__ = {"version":"1.0.0","hash":"bbb1cea8a8"};
 const __HUD_MODULES__ = {
 "config/courses.json": [function (module, exports, require) {
 module.exports = {"_source":"NSYSU-OpenDev NSYSUCourseAPI 1151/20261021_160131/all.json（2026-10-22 取得），課號與教室已核對","semester":"1151","timezone":"Asia/Taipei","periods":{"1":["08:10","09:00"],"2":["09:10","10:00"],"3":["10:10","11:00"],"4":["11:10","12:00"],"5":["13:10","14:00"],"6":["14:10","15:00"],"7":["15:10","16:00"],"8":["16:10","17:00"],"9":["17:10","18:00"],"C":["12:10","13:00"]},"courses":[{"id":"EE1700B","name":"數位系統設計","short":"數位設計","nameEn":"Design of Digital Systems","teacher":"王朝欽","weekday":1,"periods":"234","room":"工EC 3009","building":"EC"},{"id":"CHEM115","name":"學術英語：化學實驗寫作與表達","short":"英語化學","nameEn":"Academic Writing for Experimental Reports in Chemistry","teacher":"傅安德","weekday":1,"periods":"567","room":"西SW 1007","building":"SW"},{"id":"GENL0001J","name":"中文思辨與表達（一）","short":"中文思辨","nameEn":"Critical Thinking and Expression in Chinese (I)","teacher":"陳明聖","weekday":2,"periods":"234","room":"醫IL 3017","building":"IL"},{"id":"GESP408","name":"國際商務領導英語（高級）","short":"商務英文","nameEn":"English for International Business Leadership (Advanced)","teacher":"傅安德","weekday":2,"periods":"567","room":"管CM 1019","building":"CM"},{"id":"EE1300B","name":"計算機概論","short":"計概","nameEn":"Introduction to Computers","teacher":"翁愷貽","weekday":3,"periods":"234","room":"工EC 2002","building":"EC"},{"id":"EE1301B","name":"計算機程式","short":"C++","nameEn":"Computer Programming","teacher":"魏家博","weekday":4,"periods":"234","room":"工EC 3014","building":"EC"},{"id":"EE1003B","name":"微積分（一）","short":"微積分","nameEn":"Calculus (I)","teacher":"陳美如","weekday":5,"periods":"234","room":"工EC 2011","building":"EC"},{"id":"PHY102E","name":"普通物理（一）","short":"普物","nameEn":"General Physics (I)","teacher":"岩本祥","weekday":5,"periods":"567","room":"工EC 3013","building":"EC"}],"buildingToYouBike":{"EC":"501209051","CM":"501209039","SW":"501209070","IL":"501209052","_note":"EC=工學院、CM=管理學院（社科院與管院之間的站）。SW、IL 沒有確認過最近的站，先用西灣藝廊、圖資大樓，之後可改。"}};
 }, {}],
 
 "config/location.json": [function (module, exports, require) {
-module.exports = {"name":"中山大學（西子灣）","lat":22.627,"lng":120.266,"timezone":"Asia/Taipei","weather":{"provider":"open-meteo","forecastUrl":"https://api.open-meteo.com/v1/forecast?latitude=22.627&longitude=120.266&hourly=temperature_2m,apparent_temperature,precipitation_probability,precipitation,weather_code,uv_index,is_day&daily=sunrise,sunset,uv_index_max,precipitation_probability_max,temperature_2m_max,temperature_2m_min&current=temperature_2m,apparent_temperature,weather_code,is_day&timezone=Asia%2FTaipei&forecast_days=2","_note":"Open-Meteo 免費、免金鑰，但限制是「每個 IP 每天」。由手機直接呼叫（手機 IP 用量很小）；不要從 GitHub Actions 或雲端開發環境大量呼叫，共用 IP 很容易被擋（2026-10-22 測試時雲端 IP 已被擋）。"}};
+module.exports = {"name":"中山大學（西子灣）","lat":22.627,"lng":120.266,"timezone":"Asia/Taipei","weather":{"provider":"open-meteo","forecastUrl":"https://api.open-meteo.com/v1/forecast?latitude=22.627&longitude=120.266&hourly=temperature_2m,apparent_temperature,precipitation_probability,precipitation,weather_code,uv_index,is_day,cloud_cover&daily=sunrise,sunset,uv_index_max,precipitation_probability_max,temperature_2m_max,temperature_2m_min&current=temperature_2m,apparent_temperature,weather_code,is_day&timezone=Asia%2FTaipei&forecast_days=2","_note":"Open-Meteo 免費、免金鑰，但限制是「每個 IP 每天」。由手機直接呼叫（手機 IP 用量很小）；不要從 GitHub Actions 或雲端開發環境大量呼叫，共用 IP 很容易被擋（2026-10-22 測試時雲端 IP 已被擋）。"},"air":{"provider":"open-meteo","url":"https://air-quality-api.open-meteo.com/v1/air-quality?latitude=22.627&longitude=120.266&hourly=us_aqi,pm2_5&current=us_aqi,pm2_5&timezone=Asia%2FTaipei&forecast_days=2","_note":"空氣品質，跟天氣一樣免費、免金鑰，只由手機直接呼叫，不要從 GitHub Actions 呼叫。數值是模型推估的美國 AQI（us_aqi），不是環境部測站的實測值，數字和等級都可能跟環境部公布的不同。等級名稱用台灣的六級，只顯示等級，不寫健康或醫療建議。"}};
 }, {}],
 
 "config/macro-events.json": [function (module, exports, require) {
@@ -26,7 +26,7 @@ module.exports = {"_note":"大尺寸小工具的風格輪替：照順序每天�
 }, {}],
 
 "config/watchlist.json": [function (module, exports, require) {
-module.exports = {"_note":"market: tse = 上市, otc = 上櫃（TWSE MIS API 用 tse_XXXX.tw / otc_XXXX.tw）。題材分組來自使用者「科技拆解」學習內容。只顯示資訊，不要產生買賣建議或訊號。","pinned":[{"code":"2330","name":"台積電","market":"tse"}],"themes":[{"name":"ABF 載板","stocks":[{"code":"3037","name":"欣興","market":"tse"},{"code":"8046","name":"南電","market":"tse"},{"code":"3189","name":"景碩","market":"tse"}]},{"name":"800V 高壓供電","stocks":[{"code":"2308","name":"台達電","market":"tse"},{"code":"2301","name":"光寶科","market":"tse"},{"code":"6781","name":"AES-KY","market":"tse"},{"code":"3665","name":"貿聯-KY","market":"tse"}]},{"name":"矽電容","stocks":[{"code":"6770","name":"力積電","market":"tse"},{"code":"2344","name":"華邦電","market":"tse"},{"code":"6531","name":"愛普","market":"tse"}]},{"name":"玻璃基板","stocks":[{"code":"4768","name":"晶呈科技","market":"otc"},{"code":"1595","name":"川寶","market":"otc"},{"code":"8027","name":"鈦昇","market":"otc"},{"code":"3481","name":"群創","market":"tse"},{"code":"3673","name":"TPK-KY","market":"tse"},{"code":"3055","name":"蔚華科","market":"tse"}]},{"name":"被動元件","stocks":[{"code":"2327","name":"國巨","market":"tse"},{"code":"2492","name":"華新科","market":"tse"}]}],"index":{"code":"t00","name":"加權指數","market":"tse"}};
+module.exports = {"_note":"market: tse = 上市, otc = 上櫃（TWSE MIS API 用 tse_XXXX.tw / otc_XXXX.tw）。題材分組來自使用者「科技拆解」學習內容。只顯示資訊，不要產生買賣建議或訊號。","pinned":[{"code":"2330","name":"台積電","market":"tse"}],"themes":[{"name":"ABF 載板","stocks":[{"code":"3037","name":"欣興","market":"tse"},{"code":"8046","name":"南電","market":"tse"},{"code":"3189","name":"景碩","market":"tse"}]},{"name":"800V 高壓供電","stocks":[{"code":"2308","name":"台達電","market":"tse"},{"code":"2301","name":"光寶科","market":"tse"},{"code":"6781","name":"AES-KY","market":"tse"},{"code":"3665","name":"貿聯-KY","market":"tse"}]},{"name":"矽電容","stocks":[{"code":"6770","name":"力積電","market":"tse"},{"code":"2344","name":"華邦電","market":"tse"},{"code":"6531","name":"愛普","market":"tse"}]},{"name":"玻璃基板","stocks":[{"code":"4768","name":"晶呈科技","market":"otc"},{"code":"1595","name":"川寶","market":"otc"},{"code":"8027","name":"鈦昇","market":"otc"},{"code":"3481","name":"群創","market":"tse"},{"code":"3673","name":"TPK-KY","market":"tse"},{"code":"3055","name":"蔚華科","market":"tse"}]},{"name":"被動元件","stocks":[{"code":"2327","name":"國巨","market":"tse"},{"code":"2492","name":"華新科","market":"tse"}]}],"index":{"code":"t00","name":"加權指數","market":"tse"},"calendar":{"twseExUrl":"https://openapi.twse.com.tw/v1/exchangeReport/TWT48U_ALL","tpexExUrl":"https://www.tpex.org.tw/openapi/v1/tpex_exright_prepost","holidayUrl":"https://openapi.twse.com.tw/v1/holidaySchedule/holidaySchedule","holidayYearUrl":"https://www.twse.com.tw/rwd/zh/holidaySchedule/holidaySchedule?response=json&date={year}0101","revenueSpecial":{"2027-02":"2027-02-15"},"_revenueNote":"上市櫃公司每月 10 日前公布上月營收，遇到假日順延；金管會另外公告的期限寫在 revenueSpecial（月份 → 日期）。2027-02：因應春節，1 月營收延到 2/15（中央社 2026-12-03）。","_note":"台股日程，免金鑰，由手機呼叫。twseExUrl、tpexExUrl 是上市、上櫃的除權除息預告（民國年日期；金額可能還沒公告；過去幾天的也會留著）。holidayUrl 是證交所開休市日期，一次只給一個年度，年底會先換成明年的：2026-12-23 實測已經沒有 2026-12-25 休市。所以另外用 holidayYearUrl 抓今年的，兩份合併。只呈現日期，不要產生買賣建議或訊號。"}};
 }, {}],
 
 "config/youbike.json": [function (module, exports, require) {
@@ -529,6 +529,94 @@ function dueReminders(reminders, now) {
 
 module.exports = { eventsOn, dueReminders, shortPlace, isClassCopy };
 }, {"../lib/time":"src/lib/time.js","./countdown":"src/widget/countdown.js"}],
+
+"src/widget/air.js": [function (module, exports, require) {
+'use strict';
+// Air quality from Open-Meteo (called from the phone, like the forecast).
+// The number is a modelled US AQI, not a reading from an official station. Only the category
+// name is shown: no health or medical advice anywhere.
+
+const T = require('../lib/time');
+
+const HOUR_MS = 3600000;
+
+// Taiwan's six official AQI categories. `short` fits tight spots (5 characters at most) and the
+// colours stay readable on a near-black background.
+const LEVELS = [
+  { key: 'good', label: '良好', short: '良好', color: '#30D158' },
+  { key: 'moderate', label: '普通', short: '普通', color: '#FFD60A' },
+  { key: 'sensitive', label: '對敏感族群不健康', short: '敏感族群', color: '#FF9F0A' },
+  { key: 'unhealthy', label: '對所有族群不健康', short: '不健康', color: '#FF453A' },
+  { key: 'veryUnhealthy', label: '非常不健康', short: '很不健康', color: '#BF5AF2' },
+  { key: 'hazardous', label: '危害', short: '危害', color: '#D0476B' },
+];
+const LEVEL_MAX = [50, 100, 150, 200, 300]; // highest AQI of the first five; above that is 危害
+
+function num(v) {
+  return typeof v === 'number' && isFinite(v) ? v : null;
+}
+
+// Position in LEVELS (0–5), or null when there is no usable number.
+function levelIndex(aqi) {
+  const v = num(aqi);
+  if (v == null || v < 0) return null;
+  const i = LEVEL_MAX.findIndex((max) => Math.round(v) <= max);
+  return i < 0 ? LEVEL_MAX.length : i;
+}
+
+function levelOf(aqi) {
+  const i = levelIndex(aqi);
+  return i == null ? null : LEVELS[i];
+}
+
+// { time, aqi, pm25 }, or null when the timestamp or the AQI itself is unusable.
+function reading(t, aqi, pm25) {
+  const time = T.parseTime(t);
+  if (!time || levelIndex(aqi) == null) return null;
+  return { time, aqi: Math.round(aqi), pm25: num(pm25) };
+}
+
+// { current, hours } or null. Every hour kept has a numeric aqi; only pm25 may be null.
+function parseAir(json) {
+  const h = (json && json.hourly) || {};
+  const hours = (Array.isArray(h.time) ? h.time : [])
+    .map((t, i) => reading(t, h.us_aqi && h.us_aqi[i], h.pm2_5 && h.pm2_5[i]))
+    .filter(Boolean)
+    .map(({ time, aqi, pm25 }) => {
+      const p = T.parts(time);
+      return { time, key: p.dateKey, hour: p.hh, aqi, pm25 };
+    });
+  const c = (json && json.current) || {};
+  const current = reading(c.time, c.us_aqi, c.pm2_5);
+  return current || hours.length ? { current, hours } : null;
+}
+
+// Is `now` within `ms` after the reading's timestamp?
+function covers(r, now, ms) {
+  const age = now - r.time;
+  return age >= 0 && age < ms;
+}
+
+// The hour containing `now`; without it, the "current" reading while it is under 3 hours old.
+function airNow(air, now) {
+  if (!air) return null;
+  const r = air.hours.find((h) => covers(h, now, HOUR_MS)) ||
+    (air.current && covers(air.current, now, 3 * HOUR_MS) ? air.current : null);
+  return r ? { aqi: r.aqi, pm25: r.pm25, level: levelOf(r.aqi), index: levelIndex(r.aqi) } : null;
+}
+
+// The worst hour left today, the current one included (the earliest one on a tie).
+function airPeak(air, now) {
+  if (!air) return null;
+  const today = T.dateKey(now);
+  const left = air.hours.filter((h) => h.key === today && now - h.time < HOUR_MS);
+  if (!left.length) return null;
+  const top = left.reduce((a, b) => (b.aqi > a.aqi ? b : a));
+  return { aqi: top.aqi, hour: top.hour, level: levelOf(top.aqi) };
+}
+
+module.exports = { parseAir, levelOf, airNow, airPeak };
+}, {"../lib/time":"src/lib/time.js"}],
 
 "src/widget/app.js": [function (module, exports, require) {
 'use strict';
@@ -1088,6 +1176,8 @@ const { selectMode } = require('./mode');
 const A = require('./activities-view');
 const G = require('./agenda');
 const N = require('./notice-view');
+const Q = require('./air');
+const D = require('./market');
 const { buildFocus } = require('./focus');
 
 const WEATHER_STALE_MIN = 180;
@@ -1179,6 +1269,19 @@ function buildActivities(feed, now, today, tomorrow) {
   };
 }
 
+// { aqi, pm25, level, index, peak } for the current hour, or null. A model estimate, not a station.
+function airInfo(src, now) {
+  const air = src && src.json ? Q.parseAir(src.json) : null;
+  const cur = air && Q.airNow(air, now);
+  return cur ? { ...cur, peak: Q.airPeak(air, now) } : null;
+}
+
+// Ex-dividend days, revenue deadlines and market holidays for the next two weeks. Dates only.
+function marketDates(src, watchlist, now) {
+  const m = src || {};
+  return D.marketEvents({ ex: D.parseEx(m.twseEx, m.tpexEx, watchlist), holidays: D.parseHolidays(...(m.holidays || [])), revenueSpecial: (watchlist.calendar || {}).revenueSpecial }, now, 14);
+}
+
 function buildContext(now, cfg, data = {}) {
   const p = T.parts(now);
   const today = p.dateKey;
@@ -1242,16 +1345,19 @@ function buildContext(now, cfg, data = {}) {
     tomorrowBlocks,
     term: safe(() => termProgress(today, sem), null),
     done: (data.state && data.state.done) || {},
-    air: data.air || null,
-    market: data.market || null,
+    airNow: safe(() => airInfo(data.air, now), null),
+    sun: null,
+    market: { events: safe(() => marketDates(data.market, cfg.watchlist || {}, now), []) },
     place: data.place || null,
   };
+  ctx.sun = safe(() => W.sunTimes(ctx.weather.wx, now), null);
+  ctx.stocks.history = data.stockHistory && typeof data.stockHistory === 'object' ? data.stockHistory : {};
   ctx.focus = buildFocus(ctx);
   return ctx;
 }
 
 module.exports = { buildContext, ageMin, noticesStale };
-}, {"../lib/time":"src/lib/time.js","../lib/macro":"src/lib/macro.js","./semester":"src/widget/semester.js","./schedule":"src/widget/schedule.js","./countdown":"src/widget/countdown.js","./weather":"src/widget/weather.js","./stocks":"src/widget/stocks.js","./feeds":"src/widget/feeds.js","./mode":"src/widget/mode.js","./activities-view":"src/widget/activities-view.js","./agenda":"src/widget/agenda.js","./notice-view":"src/widget/notice-view.js","./focus":"src/widget/focus.js"}],
+}, {"../lib/time":"src/lib/time.js","../lib/macro":"src/lib/macro.js","./semester":"src/widget/semester.js","./schedule":"src/widget/schedule.js","./countdown":"src/widget/countdown.js","./weather":"src/widget/weather.js","./stocks":"src/widget/stocks.js","./feeds":"src/widget/feeds.js","./mode":"src/widget/mode.js","./activities-view":"src/widget/activities-view.js","./agenda":"src/widget/agenda.js","./notice-view":"src/widget/notice-view.js","./air":"src/widget/air.js","./market":"src/widget/market.js","./focus":"src/widget/focus.js"}],
 
 "src/widget/countdown.js": [function (module, exports, require) {
 'use strict';
@@ -1504,10 +1610,11 @@ async function loadWidgetData(adapter, cfg, opts = {}) {
   const place = await loadPlace(adapter, cfg, now, state);
   const at = place ? `-${place.lat}_${place.lng}` : '';
   const cal = (cfg.watchlist && cfg.watchlist.calendar) || {};
+  const year = T.dateKey(now).slice(0, 4);
   const none = Promise.resolve({ json: null });
   const pages = (f) => `${C.PAGES_BASE}/data/${f}?v=${Math.floor(now.getTime() / 300000)}`;
   const refresh = !!opts.forceRefresh;
-  const [calendar, weather, stocks, notices, courseState, activities, reminders, air, twseEx, tpexEx, holidays] = await Promise.all([
+  const [calendar, weather, stocks, notices, courseState, activities, reminders, air, twseEx, tpexEx, holidays, holidaysNow] = await Promise.all([
     loadCalendar(adapter, now),
     cachedJson(adapter, `weather${at}`, moveUrl(cfg.location.weather.forecastUrl, place), {
       ttl: 30,
@@ -1524,7 +1631,7 @@ async function loadWidgetData(adapter, cfg, opts = {}) {
     cachedJson(adapter, 'activities', pages('activities.json'), { ttl: 30, allow404: true, forceRefresh: refresh }),
     loadReminders(adapter, now, state),
     cfg.location.air ? cachedJson(adapter, `air${at}`, moveUrl(cfg.location.air.url, place), { ttl: 60, forceRefresh: refresh, validate: (j) => !!(j && (j.hourly || j.current)) || '空品資料格式不對' }) : none,
-    ...[['twse-ex', cal.twseExUrl], ['tpex-ex', cal.tpexExUrl], ['twse-holidays', cal.holidayUrl]].map(([key, url]) => (url ? cachedJson(adapter, key, url, { ttl: 12 * 60, validate: (j) => Array.isArray(j) || '台股日程格式不對' }) : none)),
+    ...[['twse-ex', cal.twseExUrl], ['tpex-ex', cal.tpexExUrl], ['twse-holidays', cal.holidayUrl], [`twse-holidays-${year}`, cal.holidayYearUrl && cal.holidayYearUrl.replace('{year}', year)]].map(([key, url]) => (url ? cachedJson(adapter, key, url, { ttl: 24 * 60, validate: (j) => Array.isArray(j) || Array.isArray(j && j.data) || '台股日程格式不對' }) : none)),
   ]);
   let stockHistory = null;
   try {
@@ -1534,7 +1641,7 @@ async function loadWidgetData(adapter, cfg, opts = {}) {
   } catch (e) {
     stockHistory = null;
   }
-  return { calendar, weather, stocks, stockHistory, notices, courseState, activities, reminders, air, market: { twseEx: twseEx.json, tpexEx: tpexEx.json, holidays: holidays.json }, place, state };
+  return { calendar, weather, stocks, stockHistory, notices, courseState, activities, reminders, air, market: { twseEx: twseEx.json, tpexEx: tpexEx.json, holidays: [holidays.json, holidaysNow.json] }, place, state };
 }
 
 // Live YouBike for the in-app dashboard: the full ~6 MB feed, only on demand, cached 2 minutes
@@ -3362,6 +3469,227 @@ async function run(opts = {}) {
 module.exports = { run, version: BUILD.version, build: BUILD, familyOf, scriptableGlobals };
 }, {"../lib/time":"src/lib/time.js","./constants":"src/widget/constants.js","./data":"src/widget/data.js","./context":"src/widget/context.js","./layout":"src/widget/layout.js","./render-widget":"src/widget/render-widget.js","./app":"src/widget/app.js","./adapter-scriptable":"src/widget/adapter-scriptable.js","./large":"src/widget/large.js","./art":"src/widget/art.js","./lock":"src/widget/lock.js","./state":"src/widget/state.js","./reminders":"src/widget/reminders.js","./mode":"src/widget/mode.js","./rotation":"src/widget/rotation.js"}],
 
+"src/widget/market.js": [function (module, exports, require) {
+'use strict';
+// Dates for the Taiwan stock watchlist: ex-dividend days, market closures, revenue deadlines.
+// Sources are in config/watchlist.json → calendar (called from the phone).
+// Information only: no buy/sell suggestions, signals or scores anywhere.
+
+const T = require('../lib/time');
+const { symbolsOf } = require('./stocks');
+
+function isKey(v) {
+  // The round trip also rejects dates that don't exist, such as 2027-02-30.
+  return typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) && T.dateKey(T.at(v)) === v;
+}
+
+// ROC date "1160107" → "2027-01-07" (year 1 = 1912), or null.
+function rocDate(v) {
+  const m = /^(\d{2,3})(\d{2})(\d{2})$/.exec(String(v == null ? '' : v).trim());
+  const key = m && `${Number(m[1]) + 1911}-${m[2]}-${m[3]}`;
+  return isKey(key) ? key : null;
+}
+
+function objects(v) {
+  return Array.isArray(v) ? v.filter((x) => x && typeof x === 'object') : [];
+}
+
+// Array.sort is stable, so entries on the same day keep the order they were added in.
+function byKey(a, b) {
+  return a.key < b.key ? -1 : a.key > b.key ? 1 : 0;
+}
+
+// ------------------------------------------------------------ ex-dividend / ex-rights
+
+// TWSE writes 息 / 權 / 權息, TPEx writes 除息 / 除權 / 除權息.
+function exType(text) {
+  const rights = /權/.test(text);
+  const dividend = /息/.test(text);
+  if (rights) return dividend ? '除權息' : '除權';
+  return dividend ? '除息' : null;
+}
+
+// Rights issues carry "0" and undecided dividends "": both mean there is no amount to show.
+function cashOf(v) {
+  const n = parseFloat(String(v).replace(/,/g, ''));
+  return isFinite(n) && n > 0 ? n : null;
+}
+
+// Pinned and theme stocks; a half-edited watchlist.json must not throw here.
+function stocksOf(watchlist) {
+  const w = watchlist || {};
+  return symbolsOf({
+    pinned: objects(w.pinned),
+    themes: objects(w.themes).map((t) => ({ name: t.name, stocks: objects(t.stocks) })),
+  });
+}
+
+// [{ code, name, key, type, cash }] for watchlist stocks, by date (same day: watchlist order).
+// Both feeds keep days that are already over for a while; marketEvents drops those.
+function parseEx(twseJson, tpexJson, watchlist) {
+  const rows = [
+    ...objects(twseJson).map((r) => ({ code: r.Code, name: r.Name, date: r.Date, type: r.Exdividend, cash: r.CashDividend })),
+    // "ExRrights" is TPEx's own spelling.
+    ...objects(tpexJson).map((r) => ({ code: r.SecuritiesCompanyCode, name: r.CompanyName, date: r.ExRrightsExDividendDate, type: r.ExRrightsExDividend, cash: r.CashDividend })),
+  ];
+  const out = [];
+  for (const s of stocksOf(watchlist)) {
+    const code = String(s.code);
+    for (const r of rows) {
+      const key = rocDate(r.date);
+      const type = exType(r.type);
+      if (!key || !type || String(r.code).trim() !== code) continue;
+      const cash = cashOf(r.cash);
+      const same = out.find((x) => x.code === code && x.key === key);
+      if (!same) out.push({ code, name: s.name || r.name || code, key, type, cash });
+      else {
+        if (same.type !== type) same.type = '除權息'; // 除息 and 除權 listed as two rows
+        if (same.cash == null) same.cash = cash;
+      }
+    }
+  }
+  return out.sort(byKey);
+}
+
+// ------------------------------------------------------------ market closures
+
+function isWeekend(key) {
+  const w = T.weekdayOf(key);
+  return w === 0 || w === 6;
+}
+
+function nextWeekday(key) {
+  let k = T.addDays(key, 1);
+  while (isWeekend(k)) k = T.addDays(k, 1);
+  return k;
+}
+
+// Everyday names for the long official ones; the rest are shown as published.
+const SHORT_NAMES = [
+  [/無交易/, null], // settlement-only days before 春節: closed, but not a holiday of their own
+  [/春節/, '春節'],
+  [/開國紀念日/, '元旦'],
+  [/掃墓/, '清明節'],
+  [/教師節/, '教師節'],
+  [/光復/, '光復節'],
+];
+
+function holidayName(official) {
+  const hit = SHORT_NAMES.find(([re]) => re.test(official));
+  return hit ? hit[1] : official.trim();
+}
+
+// { key, name } per row, from either TWSE list: the open-data one (objects with ROC dates) or the
+// website's per-year one ({ data: [[ISO date, name, description], …] }).
+function holidayRows(json) {
+  const rows = json && Array.isArray(json.data)
+    ? json.data.filter(Array.isArray).map(([date, name]) => ({ key: isKey(date) ? date : null, name }))
+    : objects(json).map((r) => ({ key: rocDate(r.Date), name: r.Name }));
+  return rows.filter((r) => r.key && typeof r.name === 'string' && r.name.trim());
+}
+
+// [{ start, end, name, days }]: weekdays without trading, by date. A weekend inside a stretch
+// belongs to it, one at either end doesn't (2/28 Sunday + 3/1 Monday off → just 3/1).
+// days counts calendar days from start to end.
+// The open-data list holds a single year and moves on to the next before the old one is over (on
+// 2026-12-23 it had already lost 2026-12-25). The website's list for the current year can be
+// passed along to fill that gap; days found in both count once.
+function parseHolidays(...lists) {
+  const closed = lists.flatMap(holidayRows)
+    // The same lists also name trading days: 開始交易日, 最後交易日.
+    .filter((r) => !/交易日/.test(r.name) && !isWeekend(r.key))
+    .sort(byKey);
+  const out = [];
+  for (const r of closed) {
+    const last = out[out.length - 1];
+    const joins = last && r.key <= nextWeekday(last.end);
+    const stretch = joins ? last : { start: r.key, names: [] };
+    if (!joins) out.push(stretch);
+    stretch.end = r.key;
+    const name = holidayName(r.name);
+    if (name && !stretch.names.includes(name)) stretch.names.push(name);
+  }
+  return out.map(({ start, end, names }) => ({ start, end, name: names.join('、') || null, days: T.diffDays(start, end) + 1 }));
+}
+
+// ------------------------------------------------------------ events
+
+// Listed companies publish a month's revenue by the 10th of the next month. That is the statutory
+// date only: a holiday moves it to the next working day, and for 春節 the regulator sets a later
+// one (for January 2027: 2/15, not 2/10). None of the feeds carries that.
+// → { key: the next 10th (today included), month: the month (1–12) whose revenue is due }, or
+// null when todayKey isn't a date.
+// The next revenue deadline: the 10th, moved to the next trading day when the market is closed that
+// day. `special` holds dates the regulator moved, by month: { '2027-02': '2027-02-15' }.
+function revenueDue(todayKey, closures = [], special = {}) {
+  if (!isKey(todayKey)) return null;
+  const closed = (key) => [0, 6].includes(T.weekdayOf(key)) || objects(closures).some((h) => isKey(h.start) && isKey(h.end) && h.start <= key && key <= h.end);
+  let [y, m] = todayKey.split('-').map(Number);
+  for (let i = 0; i < 3; i++) {
+    const ym = `${y}-${T.pad2(m)}`;
+    let key = isKey(special && special[ym]) ? special[ym] : `${ym}-10`;
+    for (let n = 0; n < 20 && closed(key); n++) key = T.addDays(key, 1);
+    if (key >= todayKey) return { key, month: m > 1 ? m - 1 : 12 };
+    m += 1;
+    if (m > 12) { m = 1; y += 1; }
+  }
+  return null;
+}
+
+// 24.5 → "24.5", 3.321435 → "3.321"
+function amountText(n) {
+  return String(Math.round(n * 1000) / 1000);
+}
+
+// { ex: parseEx(…), holidays: parseHolidays(…) } → [{ key, title, short, note, kind }] from today
+// to `days` days ahead, by date. note is null when there is nothing to add. While the market is
+// closed, that closure's key is today.
+function marketEvents(data, now, days = 14) {
+  const today = T.dateKey(now);
+  const last = Math.min(days, 366); // keeps the revenue loop finite whatever is passed in
+  const soon = (key) => {
+    const n = T.diffDays(today, key);
+    return n >= 0 && n <= last;
+  };
+  const out = [];
+  for (const h of objects(data && data.holidays)) {
+    if (!isKey(h.start) || !isKey(h.end) || h.end < today) continue;
+    const key = h.start < today ? today : h.start;
+    if (!soon(key)) continue;
+    out.push({
+      key,
+      title: h.name ? `台股休市（${h.name}）` : '台股休市',
+      short: `${h.name || '台股'}休市`,
+      note: h.start === h.end ? T.mdw(h.start) : `${T.md(h.start)}–${T.md(h.end)}`,
+      kind: 'holiday',
+    });
+  }
+  for (const e of objects(data && data.ex)) {
+    if (!isKey(e.key) || !soon(e.key)) continue;
+    out.push({
+      key: e.key,
+      title: `${e.name} ${e.type}`,
+      short: `${e.name}${e.type}`,
+      note: e.cash ? `每股 ${amountText(e.cash)} 元` : null,
+      kind: 'ex',
+    });
+  }
+  const due = (key) => revenueDue(key, data && data.holidays, data && data.revenueSpecial);
+  for (let r = due(today); r && soon(r.key); r = due(T.addDays(r.key, 1))) {
+    out.push({
+      key: r.key,
+      title: `${r.month} 月營收公布期限`,
+      short: `${r.month} 月營收`,
+      note: `觀察清單的公司 ${T.md(r.key)} 前公布`,
+      kind: 'revenue',
+    });
+  }
+  return out.sort(byKey);
+}
+
+module.exports = { rocDate, parseEx, parseHolidays, revenueDue, marketEvents };
+}, {"../lib/time":"src/lib/time.js","./stocks":"src/widget/stocks.js"}],
+
 "src/widget/mode.js": [function (module, exports, require) {
 'use strict';
 // Mode selection: which layout the widget shows, from Taipei time, weekday, timetable and semester.
@@ -4757,6 +5085,7 @@ function parseForecast(json) {
       precip: num(h.precipitation && h.precipitation[i]),
       code: num(h.weather_code && h.weather_code[i]),
       uv: num(h.uv_index && h.uv_index[i]),
+      cloud: num(h.cloud_cover && h.cloud_cover[i]), // null in forecasts cached before this was requested
       isDay: h.is_day ? h.is_day[i] === 1 : p.hh >= 6 && p.hh < 18,
     };
   }).filter(Boolean);
@@ -4881,6 +5210,31 @@ function sunWindow(wx, key, blocks, now) {
   return null;
 }
 
+// Today's sunrise and sunset, and whichever comes next (after sunset: tomorrow's sunrise).
+// cloud = average cloud cover (%) of the forecast hours either side of today's sunset.
+// null when a needed time is missing, e.g. in the evening with a forecast cached yesterday.
+function sunTimes(wx, now) {
+  if (!wx) return null;
+  const today = T.dateKey(now);
+  const dayOf = (key) => wx.days.find((d) => d.key === key) || {};
+  const { sunrise, sunset } = dayOf(today);
+  if (!sunrise || !sunset || sunset <= sunrise) return null;
+  const isUp = now >= sunrise && now < sunset;
+  const nextAt = isUp ? sunset : now < sunrise ? sunrise : dayOf(T.addDays(today, 1)).sunrise;
+  if (!nextAt) return null;
+  const clouds = wx.hours.filter((h) => h.cloud != null && Math.abs(h.time - sunset) < 3600000).map((h) => h.cloud);
+  return {
+    sunrise,
+    sunset,
+    isUp,
+    next: isUp ? 'sunset' : 'sunrise',
+    nextAt,
+    minutes: Math.ceil((nextAt - now) / 60000),
+    cloud: clouds.length ? Math.round(clouds.reduce((a, c) => a + c, 0) / clouds.length) : null,
+    dayProgress: Math.min(1, Math.max(0, (now - sunrise) / (sunset - sunrise))),
+  };
+}
+
 // What to do with the 07:30 umbrella reminder. null = no data, leave the existing one alone.
 function notificationPlan(wx, now) {
   if (!wx) return null;
@@ -4971,6 +5325,7 @@ module.exports = {
   eveningRain,
   rangeText,
   sunWindow,
+  sunTimes,
   notificationPlan,
   describeCode,
   daySummary,

@@ -147,11 +147,21 @@ function parseHolidays(...lists) {
 // one (for January 2027: 2/15, not 2/10). None of the feeds carries that.
 // → { key: the next 10th (today included), month: the month (1–12) whose revenue is due }, or
 // null when todayKey isn't a date.
-function revenueDue(todayKey) {
+// The next revenue deadline: the 10th, moved to the next trading day when the market is closed that
+// day. `special` holds dates the regulator moved, by month: { '2027-02': '2027-02-15' }.
+function revenueDue(todayKey, closures = [], special = {}) {
   if (!isKey(todayKey)) return null;
-  const [y, m, d] = todayKey.split('-').map(Number);
-  const due = d <= 10 ? m : m + 1; // 13 = January of next year
-  return { key: `${due > 12 ? y + 1 : y}-${T.pad2(due > 12 ? 1 : due)}-10`, month: due > 1 ? due - 1 : 12 };
+  const closed = (key) => [0, 6].includes(T.weekdayOf(key)) || objects(closures).some((h) => isKey(h.start) && isKey(h.end) && h.start <= key && key <= h.end);
+  let [y, m] = todayKey.split('-').map(Number);
+  for (let i = 0; i < 3; i++) {
+    const ym = `${y}-${T.pad2(m)}`;
+    let key = isKey(special && special[ym]) ? special[ym] : `${ym}-10`;
+    for (let n = 0; n < 20 && closed(key); n++) key = T.addDays(key, 1);
+    if (key >= todayKey) return { key, month: m > 1 ? m - 1 : 12 };
+    m += 1;
+    if (m > 12) { m = 1; y += 1; }
+  }
+  return null;
 }
 
 // 24.5 → "24.5", 3.321435 → "3.321"
@@ -192,7 +202,8 @@ function marketEvents(data, now, days = 14) {
       kind: 'ex',
     });
   }
-  for (let r = revenueDue(today); r && soon(r.key); r = revenueDue(T.addDays(r.key, 1))) {
+  const due = (key) => revenueDue(key, data && data.holidays, data && data.revenueSpecial);
+  for (let r = due(today); r && soon(r.key); r = due(T.addDays(r.key, 1))) {
     out.push({
       key: r.key,
       title: `${r.month} 月營收公布期限`,

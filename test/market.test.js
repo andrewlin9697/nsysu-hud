@@ -133,15 +133,33 @@ test('the open-data list drops the rest of the year early; the website\'s list f
 
 // --- monthly revenue ---
 
-test('revenueDue: the next 10th and the month it is about, across the new year', () => {
-  assert.deepEqual(M.revenueDue('2026-12-23'), { key: '2027-01-10', month: 12 });
+test('revenueDue: the 10th, moved past weekends, and the month it is about, across the new year', () => {
+  assert.deepEqual(M.revenueDue('2026-12-23'), { key: '2027-01-11', month: 12 }); // 1/10 is a Sunday
   assert.deepEqual(M.revenueDue('2026-12-10'), { key: '2026-12-10', month: 11 }); // due today
-  assert.deepEqual(M.revenueDue('2026-12-11'), { key: '2027-01-10', month: 12 });
-  assert.deepEqual(M.revenueDue('2026-12-31'), { key: '2027-01-10', month: 12 });
-  assert.deepEqual(M.revenueDue('2027-01-01'), { key: '2027-01-10', month: 12 });
-  assert.deepEqual(M.revenueDue('2027-01-11'), { key: '2027-02-10', month: 1 });
-  assert.deepEqual(M.revenueDue('2027-09-30'), { key: '2027-10-10', month: 9 });
+  assert.deepEqual(M.revenueDue('2026-12-11'), { key: '2027-01-11', month: 12 });
+  assert.deepEqual(M.revenueDue('2026-12-31'), { key: '2027-01-11', month: 12 });
+  assert.deepEqual(M.revenueDue('2027-01-11'), { key: '2027-01-11', month: 12 }); // still due on the moved day
+  assert.deepEqual(M.revenueDue('2027-01-12'), { key: '2027-02-10', month: 1 });
+  assert.deepEqual(M.revenueDue('2027-09-30'), { key: '2027-10-11', month: 9 }); // 10/10 is a Sunday
   for (const bad of [null, undefined, '', '2026-13-01', 'abc', 5]) assert.equal(M.revenueDue(bad), null);
+});
+
+test('revenueDue: market closures push it back, a date set by the regulator wins', () => {
+  const newYear = [{ start: '2027-02-02', end: '2027-02-10', name: '春節' }];
+  assert.deepEqual(M.revenueDue('2027-01-20', newYear), { key: '2027-02-11', month: 1 });
+  assert.deepEqual(M.revenueDue('2027-01-20', newYear, { '2027-02': '2027-02-15' }), { key: '2027-02-15', month: 1 });
+  assert.deepEqual(M.revenueDue('2027-02-15', newYear, { '2027-02': '2027-02-15' }), { key: '2027-02-15', month: 1 });
+  assert.deepEqual(M.revenueDue('2027-02-16', newYear, { '2027-02': '2027-02-15' }), { key: '2027-03-10', month: 2 });
+  assert.deepEqual(M.revenueDue('2027-01-20', 'junk', { '2027-02': 'soon' }), { key: '2027-02-10', month: 1 });
+  assert.deepEqual(M.revenueDue('2027-01-20', null, null), { key: '2027-02-10', month: 1 });
+  // A closure that never ends cannot hang the widget.
+  assert.ok(M.revenueDue('2027-01-20', [{ start: '2027-01-01', end: '2099-12-31' }]));
+});
+
+test('the shipped configuration carries the moved date for January 2027 revenue', () => {
+  assert.equal(watchlist.calendar.revenueSpecial['2027-02'], '2027-02-15');
+  const list = M.marketEvents({ holidays: M.parseHolidays(openData), revenueSpecial: watchlist.calendar.revenueSpecial }, tp('2027-02-03 08:00'));
+  assert.deepEqual(list.filter((e) => e.kind === 'revenue').map((e) => [e.key, e.title, e.note]), [['2027-02-15', '1 月營收公布期限', '觀察清單的公司 2/15 前公布']]);
 });
 
 // --- events ---
@@ -155,7 +173,7 @@ test('event wording', () => {
     { key: '2027-01-01', title: '台股休市（元旦）', short: '元旦休市', note: '1/1（五）', kind: 'holiday' },
     { key: '2027-01-06', title: '台達電 除息', short: '台達電除息', note: '每股 7 元', kind: 'ex' },
     { key: '2027-01-07', title: '華邦電 除權', short: '華邦電除權', note: null, kind: 'ex' },
-    { key: '2027-01-10', title: '12 月營收公布期限', short: '12 月營收', note: '觀察清單的公司 1/10 前公布', kind: 'revenue' },
+    { key: '2027-01-11', title: '12 月營收公布期限', short: '12 月營收', note: '觀察清單的公司 1/11 前公布', kind: 'revenue' },
   ]);
   assert.deepEqual(events('2027-01-25 08:00', { holidays })[0], { key: '2027-02-02', title: '台股休市（春節）', short: '春節休市', note: '2/2–2/10', kind: 'holiday' });
   assert.equal(events('2027-02-01 08:00', { holidays: [{ start: '2027-02-02', end: '2027-02-02', name: null, days: 1 }] })[0].title, '台股休市');
@@ -191,16 +209,16 @@ test('while the market is closed, the closure stays listed under today', () => {
 });
 
 test('sorted by date; on the same day closures, then stocks, then revenue', () => {
-  const ex = [{ name: '乙', key: '2027-02-10', type: '除息' }, { name: '甲', key: '2027-02-08', type: '除息' }];
+  const ex = [{ name: '乙', key: '2027-02-10', type: '除息' }, { name: '丁', key: '2027-02-11', type: '除息' }, { name: '甲', key: '2027-02-08', type: '除息' }];
   const list = events('2027-02-06 08:00', { ex, holidays: [{ start: '2027-02-10', end: '2027-02-10', name: '丙' }] });
-  assert.deepEqual(list.map((e) => `${e.key} ${e.short}`), ['2027-02-08 甲除息', '2027-02-10 丙休市', '2027-02-10 乙除息', '2027-02-10 1 月營收']);
+  assert.deepEqual(list.map((e) => `${e.key} ${e.short}`), ['2027-02-08 甲除息', '2027-02-10 丙休市', '2027-02-10 乙除息', '2027-02-11 丁除息', '2027-02-11 1 月營收']);
 });
 
 test('a longer window repeats the revenue deadline every month; odd values never hang', () => {
   const due = (days) => events('2026-12-23 08:00', null, days).map((e) => `${e.key} ${e.short}`);
-  assert.deepEqual(due(14), []); // 1/10 is 18 days away
-  assert.deepEqual(due(18), ['2027-01-10 12 月營收']);
-  assert.deepEqual(due(60), ['2027-01-10 12 月營收', '2027-02-10 1 月營收']);
+  assert.deepEqual(due(18), []); // 1/11 is 19 days away
+  assert.deepEqual(due(19), ['2027-01-11 12 月營收']);
+  assert.deepEqual(due(60), ['2027-01-11 12 月營收', '2027-02-10 1 月營收']);
   assert.equal(due(Infinity).length, 12);
   assert.deepEqual(due(NaN), []);
   assert.deepEqual(due(-1), []);

@@ -120,6 +120,14 @@ function activitiesFeed(now, cfg) {
   return r.state;
 }
 
+// The real air-quality sample, moved to the preview's day.
+function airFeed(today) {
+  const j = readJson('fixtures/open-meteo-air.json');
+  const shift = T.diffDays(j.hourly.time[0].slice(0, 10), today);
+  const move = (t) => `${T.addDays(t.slice(0, 10), shift)}${t.slice(10)}`;
+  return { ...j, current: null, hourly: { ...j.hourly, time: j.hourly.time.map(move) } };
+}
+
 const DEFAULT_RAIN = (key) => ({ [key]: { from: 15, to: 17, pop: 70, mm: 1.2 } });
 
 /**
@@ -130,6 +138,10 @@ function scenarioAdapter(now, opts = {}) {
   const cfg = loadConfigs();
   const today = T.dateKey(now);
   const routes = [];
+  // Before the forecast route: its host name is part of this one.
+  if (opts.air !== false) routes.push({ match: 'air-quality-api.open-meteo.com', json: airFeed(today) });
+  routes.push({ match: 'TWT48U_ALL', json: readJson('fixtures/twse-exdividend.json') }, { match: 'tpex_exright_prepost', json: readJson('fixtures/tpex-exdividend.json') });
+  routes.push({ match: 'openapi.twse.com.tw/v1/holidaySchedule', json: readJson('fixtures/twse-holidays.json') }, { match: 'www.twse.com.tw/rwd/zh/holidaySchedule', json: readJson('fixtures/twse-holidays-2026.json') });
   if (opts.weather !== false) {
     const w = opts.weather || {};
     routes.push({ match: 'api.open-meteo.com', json: makeForecast(today, { rain: w.rain || DEFAULT_RAIN(today), uvPeak: w.uvPeak, currentHour: T.parts(now).hh }) });

@@ -127,10 +127,11 @@ async function loadWidgetData(adapter, cfg, opts = {}) {
   const place = await loadPlace(adapter, cfg, now, state);
   const at = place ? `-${place.lat}_${place.lng}` : '';
   const cal = (cfg.watchlist && cfg.watchlist.calendar) || {};
+  const year = T.dateKey(now).slice(0, 4);
   const none = Promise.resolve({ json: null });
   const pages = (f) => `${C.PAGES_BASE}/data/${f}?v=${Math.floor(now.getTime() / 300000)}`;
   const refresh = !!opts.forceRefresh;
-  const [calendar, weather, stocks, notices, courseState, activities, reminders, air, twseEx, tpexEx, holidays] = await Promise.all([
+  const [calendar, weather, stocks, notices, courseState, activities, reminders, air, twseEx, tpexEx, holidays, holidaysNow] = await Promise.all([
     loadCalendar(adapter, now),
     cachedJson(adapter, `weather${at}`, moveUrl(cfg.location.weather.forecastUrl, place), {
       ttl: 30,
@@ -147,7 +148,7 @@ async function loadWidgetData(adapter, cfg, opts = {}) {
     cachedJson(adapter, 'activities', pages('activities.json'), { ttl: 30, allow404: true, forceRefresh: refresh }),
     loadReminders(adapter, now, state),
     cfg.location.air ? cachedJson(adapter, `air${at}`, moveUrl(cfg.location.air.url, place), { ttl: 60, forceRefresh: refresh, validate: (j) => !!(j && (j.hourly || j.current)) || '空品資料格式不對' }) : none,
-    ...[['twse-ex', cal.twseExUrl], ['tpex-ex', cal.tpexExUrl], ['twse-holidays', cal.holidayUrl]].map(([key, url]) => (url ? cachedJson(adapter, key, url, { ttl: 12 * 60, validate: (j) => Array.isArray(j) || '台股日程格式不對' }) : none)),
+    ...[['twse-ex', cal.twseExUrl], ['tpex-ex', cal.tpexExUrl], ['twse-holidays', cal.holidayUrl], [`twse-holidays-${year}`, cal.holidayYearUrl && cal.holidayYearUrl.replace('{year}', year)]].map(([key, url]) => (url ? cachedJson(adapter, key, url, { ttl: 24 * 60, validate: (j) => Array.isArray(j) || Array.isArray(j && j.data) || '台股日程格式不對' }) : none)),
   ]);
   let stockHistory = null;
   try {
@@ -157,7 +158,7 @@ async function loadWidgetData(adapter, cfg, opts = {}) {
   } catch (e) {
     stockHistory = null;
   }
-  return { calendar, weather, stocks, stockHistory, notices, courseState, activities, reminders, air, market: { twseEx: twseEx.json, tpexEx: tpexEx.json, holidays: holidays.json }, place, state };
+  return { calendar, weather, stocks, stockHistory, notices, courseState, activities, reminders, air, market: { twseEx: twseEx.json, tpexEx: tpexEx.json, holidays: [holidays.json, holidaysNow.json] }, place, state };
 }
 
 // Live YouBike for the in-app dashboard: the full ~6 MB feed, only on demand, cached 2 minutes

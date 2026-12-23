@@ -13,6 +13,8 @@ const { selectMode } = require('./mode');
 const A = require('./activities-view');
 const G = require('./agenda');
 const N = require('./notice-view');
+const Q = require('./air');
+const D = require('./market');
 const { buildFocus } = require('./focus');
 
 const WEATHER_STALE_MIN = 180;
@@ -104,6 +106,19 @@ function buildActivities(feed, now, today, tomorrow) {
   };
 }
 
+// { aqi, pm25, level, index, peak } for the current hour, or null. A model estimate, not a station.
+function airInfo(src, now) {
+  const air = src && src.json ? Q.parseAir(src.json) : null;
+  const cur = air && Q.airNow(air, now);
+  return cur ? { ...cur, peak: Q.airPeak(air, now) } : null;
+}
+
+// Ex-dividend days, revenue deadlines and market holidays for the next two weeks. Dates only.
+function marketDates(src, watchlist, now) {
+  const m = src || {};
+  return D.marketEvents({ ex: D.parseEx(m.twseEx, m.tpexEx, watchlist), holidays: D.parseHolidays(...(m.holidays || [])), revenueSpecial: (watchlist.calendar || {}).revenueSpecial }, now, 14);
+}
+
 function buildContext(now, cfg, data = {}) {
   const p = T.parts(now);
   const today = p.dateKey;
@@ -167,10 +182,13 @@ function buildContext(now, cfg, data = {}) {
     tomorrowBlocks,
     term: safe(() => termProgress(today, sem), null),
     done: (data.state && data.state.done) || {},
-    air: data.air || null,
-    market: data.market || null,
+    airNow: safe(() => airInfo(data.air, now), null),
+    sun: null,
+    market: { events: safe(() => marketDates(data.market, cfg.watchlist || {}, now), []) },
     place: data.place || null,
   };
+  ctx.sun = safe(() => W.sunTimes(ctx.weather.wx, now), null);
+  ctx.stocks.history = data.stockHistory && typeof data.stockHistory === 'object' ? data.stockHistory : {};
   ctx.focus = buildFocus(ctx);
   return ctx;
 }
