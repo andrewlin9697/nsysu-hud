@@ -21,6 +21,7 @@ const TABS = [
   ['notices', '公告'],
   ['activities', '活動'],
   ['weather', '天氣'],
+  ['settings', '設定'],
 ];
 
 // Names used by the widget's links → tabs here.
@@ -135,8 +136,12 @@ function createApp(deps) {
   function agendaTab(ctx) {
     const f = ctx.focus;
     const raw = new Map(ctx.countdown.items.map((e) => [`cal:${e.title}|${e.startKey}`, e]));
-    const all = [...f.items];
-    if (f.hero.id && !all.some((i) => i.id === f.hero.id)) all.unshift({ id: f.hero.id, title: f.hero.title, when: f.hero.when, dateText: '', place: f.hero.place, note: f.hero.placeNote, color: f.hero.color, days: f.hero.days, at: f.hero.target || ctx.now, kind: f.hero.kind, url: f.hero.url, canDone: !['exam', 'class', 'now', 'term', 'opening'].includes(f.hero.kind), first: true });
+    const all = f.items.filter((i) => i.kind !== 'macro'); // they have their own section below
+    const h = f.hero;
+    if (h.id && !all.some((i) => i.id === h.id)) {
+      const key = T.addDays(ctx.today, h.days || 0);
+      all.unshift({ id: h.id, title: h.title, when: h.unit === '天' ? `${h.big} 天後` : h.when, dateText: T.mdw(key), place: h.place, note: h.placeNote, color: h.color, days: h.days || 0, at: h.target || T.at(key, '00:00'), kind: h.kind, url: h.url, canDone: !['exam', 'class', 'now', 'term', 'opening'].includes(h.kind), first: true });
+    }
     const show = (i) => {
       const e = raw.get(i.id);
       const range = e ? (e.allDay ? `${T.mdw(e.startKey)}${e.lastKey !== e.startKey ? `–${T.mdw(e.lastKey)}` : ''}（全天）` : `${T.mdw(e.startKey)} ${T.hm(e.start)}–${T.hm(e.end)}`) : i.when;
@@ -155,7 +160,7 @@ function createApp(deps) {
     const groups = [['今天', all.filter((i) => i.days <= 0)], ['明天', all.filter((i) => i.days === 1)], ['接下來', all.filter((i) => i.days > 1)]];
     for (const [name, list] of groups) {
       if (!list.length && name !== '今天') continue;
-      section(`${name}${name === '接下來' ? '' : ` ${T.mdw(name === '今天' ? ctx.today : ctx.tomorrow)}`}（${list.length}）`);
+      section(`${name}${name === '接下來' ? '' : ` ${T.mdw(name === '今天' ? ctx.today : ctx.tomorrow)}`}${list.length ? ` · ${list.length} 項` : ''}`);
       if (!list.length) note('今天沒有安排');
       list.sort((x, y) => x.at - y.at).slice(0, 40).forEach(show);
     }
@@ -211,7 +216,7 @@ function createApp(deps) {
     const dates = (ctx.market && ctx.market.events) || [];
     if (dates.length) {
       section('台股日程');
-      for (const e of dates) item({ title: e.title, subtitle: e.note || null, value: T.md(e.key), valueColor: 'secondary' });
+      for (const e of dates) item({ title: e.title, subtitle: e.note === T.mdw(e.key) ? null : e.note, value: T.mdw(e.key), valueColor: 'secondary' });
     }
     section(`台股觀察清單 · ${s.status.label || '—'}`);
     if (!s.ok) {
@@ -320,7 +325,7 @@ function createApp(deps) {
 
   function weatherTab(ctx) {
     const w = ctx.weather;
-    section(`天氣（${ctx.place && ctx.place.name ? `${ctx.place.name}，現在的位置` : ctx.cfg.location.name}）${w.fetchedAt ? ` · ${T.hm(w.fetchedAt)} 更新` : ''}`);
+    section(`${ctx.place && ctx.place.name ? `${ctx.place.name}（現在的位置）` : ctx.cfg.location.name}天氣${w.fetchedAt ? ` · ${T.hm(w.fetchedAt)} 更新` : ''}`);
     if (!w.ok) {
       note(`天氣暫時抓不到${w.error ? `（${w.error}）` : ''}`);
       return;
@@ -347,9 +352,7 @@ function createApp(deps) {
     }
   }
 
-  // ------------------------------------------------------------ footer
-
-  function footer(ctx) {
+  function settingsTab(ctx) {
     if (deps.previewWidget) {
       section(`大尺寸小工具的風格（今天：${STYLE_NAMES[deps.styleName ? deps.styleName() : ''] || '—'}）`);
       const looks = rotationOf(ctx.cfg.styles);
@@ -381,6 +384,11 @@ function createApp(deps) {
       const done = Object.keys(ctx.done || {}).length;
       if (done) item({ title: `恢復已完成的 ${done} 項`, subtitle: '只影響小工具，不會動到 iPhone 提醒事項', titleColor: 'blue', onSelect: () => deps.clearDone() });
     }
+  }
+
+  // ------------------------------------------------------------ footer
+
+  function footer(ctx) {
     section('其他');
     if (deps.refresh) item({ title: '重新抓所有資料', titleColor: 'blue', onSelect: () => deps.refresh() });
     if (deps.updateScript) item({ title: '立即更新主程式與設定', subtitle: '平常一天自動檢查一次', titleColor: 'blue', onSelect: () => deps.updateScript() });
@@ -388,7 +396,7 @@ function createApp(deps) {
     const builtin = Object.keys(src).filter((k) => src[k] === 'builtin');
     item({
       title: `NSYSU HUD ${deps.version || ''}`,
-      subtitle: builtin.length ? `設定檔使用內建版本：${builtin.join('、')}` : `模式：${ctx.mode.title}（${ctx.mode.reason}）`,
+      subtitle: builtin.length ? `設定檔使用內建版本：${builtin.join('、')}` : `模式：${ctx.mode.reason.startsWith(ctx.mode.title) ? ctx.mode.reason : `${ctx.mode.title}（${ctx.mode.reason}）`}`,
       titleColor: 'secondary',
     });
   }
@@ -406,7 +414,7 @@ function createApp(deps) {
     render();
   }
 
-  const TAB_RENDER = { agenda: agendaTab, schedule: scheduleTab, stocks: stocksTab, youbike: youbikeTab, notices: noticesTab, activities: activitiesTab, weather: weatherTab };
+  const TAB_RENDER = { agenda: agendaTab, schedule: scheduleTab, stocks: stocksTab, youbike: youbikeTab, notices: noticesTab, activities: activitiesTab, weather: weatherTab, settings: settingsTab };
 
   function render() {
     const ctx = deps.getContext();

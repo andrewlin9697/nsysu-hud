@@ -187,7 +187,7 @@ function listItems(ctx, counted) {
   }
   for (const e of (ctx.market && ctx.market.events) || []) {
     if (T.diffDays(ctx.today, e.key) > 14) continue;
-    out.push(makeItem({ id: `market:${e.key}:${e.title}`, kind: 'market', title: e.title, key: e.key, color: 'secondary', tab: 'stocks', note: e.note }, ctx));
+    out.push(makeItem({ id: `market:${e.key}:${e.title}`, kind: 'market', title: e.title, key: e.key, color: 'secondary', tab: 'stocks', note: e.note === T.mdw(e.key) ? null : e.note }, ctx));
   }
   const seen = new Set();
   return out

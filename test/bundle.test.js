@@ -101,7 +101,7 @@ test('in the app: dashboard tabs, notices open in Safari, live YouBike', async (
   const table = r.record.table;
   const tabsRow = table.rows[1];
   const labels = tabsRow.cells.map((c) => c.title);
-  assert.deepEqual(labels, ['行程', '課表', '台股', '單車', '公告', '活動', '天氣']);
+  assert.deepEqual(labels, ['行程', '課表', '台股', '單車', '公告', '活動', '天氣', '設定']);
   const cellTitles = () => table.rows.flatMap((row) => row.cells.map((c) => c.title || ''));
   for (const [i, expect] of [[1, /09:10–12:00/], [2, /台積電/], [5, /EEARS 活動/], [6, /逐時預報/], [0, /BESTEP 說寫場/]]) {
     table.rows[1].cells[i].onTap();

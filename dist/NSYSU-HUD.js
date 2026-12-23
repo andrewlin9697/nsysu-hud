@@ -1,9 +1,9 @@
-// NSYSU-HUD 主程式 v1.0.0（build bafab9c174）
+// NSYSU-HUD 主程式 v1.0.0（build efdb2ee501）
 // 這個檔案是 `npm run build` 自動產生的，請不要直接修改；原始碼在 src/。
 // 安裝：只要把 install/HUD-Loader.js 貼到 Scriptable，它會自動下載並每天更新這個檔案。
 // https://github.com/andrewlin9697/nsysu-hud
 'use strict';
-const __HUD_BUILD__ = {"version":"1.0.0","hash":"bafab9c174"};
+const __HUD_BUILD__ = {"version":"1.0.0","hash":"efdb2ee501"};
 const __HUD_MODULES__ = {
 "config/courses.json": [function (module, exports, require) {
 module.exports = {"_source":"NSYSU-OpenDev NSYSUCourseAPI 1151/20261021_160131/all.json（2026-10-22 取得），課號與教室已核對","semester":"1151","timezone":"Asia/Taipei","periods":{"1":["08:10","09:00"],"2":["09:10","10:00"],"3":["10:10","11:00"],"4":["11:10","12:00"],"5":["13:10","14:00"],"6":["14:10","15:00"],"7":["15:10","16:00"],"8":["16:10","17:00"],"9":["17:10","18:00"],"C":["12:10","13:00"]},"courses":[{"id":"EE1700B","name":"數位系統設計","short":"數位設計","nameEn":"Design of Digital Systems","teacher":"王朝欽","weekday":1,"periods":"234","room":"工EC 3009","building":"EC"},{"id":"CHEM115","name":"學術英語：化學實驗寫作與表達","short":"英語化學","nameEn":"Academic Writing for Experimental Reports in Chemistry","teacher":"傅安德","weekday":1,"periods":"567","room":"西SW 1007","building":"SW"},{"id":"GENL0001J","name":"中文思辨與表達（一）","short":"中文思辨","nameEn":"Critical Thinking and Expression in Chinese (I)","teacher":"陳明聖","weekday":2,"periods":"234","room":"醫IL 3017","building":"IL"},{"id":"GESP408","name":"國際商務領導英語（高級）","short":"商務英文","nameEn":"English for International Business Leadership (Advanced)","teacher":"傅安德","weekday":2,"periods":"567","room":"管CM 1019","building":"CM"},{"id":"EE1300B","name":"計算機概論","short":"計概","nameEn":"Introduction to Computers","teacher":"翁愷貽","weekday":3,"periods":"234","room":"工EC 2002","building":"EC"},{"id":"EE1301B","name":"計算機程式","short":"C++","nameEn":"Computer Programming","teacher":"魏家博","weekday":4,"periods":"234","room":"工EC 3014","building":"EC"},{"id":"EE1003B","name":"微積分（一）","short":"微積分","nameEn":"Calculus (I)","teacher":"陳美如","weekday":5,"periods":"234","room":"工EC 2011","building":"EC"},{"id":"PHY102E","name":"普通物理（一）","short":"普物","nameEn":"General Physics (I)","teacher":"岩本祥","weekday":5,"periods":"567","room":"工EC 3013","building":"EC"}],"buildingToYouBike":{"EC":"501209051","CM":"501209039","SW":"501209070","IL":"501209052","_note":"EC=工學院、CM=管理學院（社科院與管院之間的站）。SW、IL 沒有確認過最近的站，先用西灣藝廊、圖資大樓，之後可改。"}};
@@ -642,6 +642,7 @@ const TABS = [
   ['notices', '公告'],
   ['activities', '活動'],
   ['weather', '天氣'],
+  ['settings', '設定'],
 ];
 
 // Names used by the widget's links → tabs here.
@@ -756,8 +757,12 @@ function createApp(deps) {
   function agendaTab(ctx) {
     const f = ctx.focus;
     const raw = new Map(ctx.countdown.items.map((e) => [`cal:${e.title}|${e.startKey}`, e]));
-    const all = [...f.items];
-    if (f.hero.id && !all.some((i) => i.id === f.hero.id)) all.unshift({ id: f.hero.id, title: f.hero.title, when: f.hero.when, dateText: '', place: f.hero.place, note: f.hero.placeNote, color: f.hero.color, days: f.hero.days, at: f.hero.target || ctx.now, kind: f.hero.kind, url: f.hero.url, canDone: !['exam', 'class', 'now', 'term', 'opening'].includes(f.hero.kind), first: true });
+    const all = f.items.filter((i) => i.kind !== 'macro'); // they have their own section below
+    const h = f.hero;
+    if (h.id && !all.some((i) => i.id === h.id)) {
+      const key = T.addDays(ctx.today, h.days || 0);
+      all.unshift({ id: h.id, title: h.title, when: h.unit === '天' ? `${h.big} 天後` : h.when, dateText: T.mdw(key), place: h.place, note: h.placeNote, color: h.color, days: h.days || 0, at: h.target || T.at(key, '00:00'), kind: h.kind, url: h.url, canDone: !['exam', 'class', 'now', 'term', 'opening'].includes(h.kind), first: true });
+    }
     const show = (i) => {
       const e = raw.get(i.id);
       const range = e ? (e.allDay ? `${T.mdw(e.startKey)}${e.lastKey !== e.startKey ? `–${T.mdw(e.lastKey)}` : ''}（全天）` : `${T.mdw(e.startKey)} ${T.hm(e.start)}–${T.hm(e.end)}`) : i.when;
@@ -776,7 +781,7 @@ function createApp(deps) {
     const groups = [['今天', all.filter((i) => i.days <= 0)], ['明天', all.filter((i) => i.days === 1)], ['接下來', all.filter((i) => i.days > 1)]];
     for (const [name, list] of groups) {
       if (!list.length && name !== '今天') continue;
-      section(`${name}${name === '接下來' ? '' : ` ${T.mdw(name === '今天' ? ctx.today : ctx.tomorrow)}`}（${list.length}）`);
+      section(`${name}${name === '接下來' ? '' : ` ${T.mdw(name === '今天' ? ctx.today : ctx.tomorrow)}`}${list.length ? ` · ${list.length} 項` : ''}`);
       if (!list.length) note('今天沒有安排');
       list.sort((x, y) => x.at - y.at).slice(0, 40).forEach(show);
     }
@@ -832,7 +837,7 @@ function createApp(deps) {
     const dates = (ctx.market && ctx.market.events) || [];
     if (dates.length) {
       section('台股日程');
-      for (const e of dates) item({ title: e.title, subtitle: e.note || null, value: T.md(e.key), valueColor: 'secondary' });
+      for (const e of dates) item({ title: e.title, subtitle: e.note === T.mdw(e.key) ? null : e.note, value: T.mdw(e.key), valueColor: 'secondary' });
     }
     section(`台股觀察清單 · ${s.status.label || '—'}`);
     if (!s.ok) {
@@ -941,7 +946,7 @@ function createApp(deps) {
 
   function weatherTab(ctx) {
     const w = ctx.weather;
-    section(`天氣（${ctx.place && ctx.place.name ? `${ctx.place.name}，現在的位置` : ctx.cfg.location.name}）${w.fetchedAt ? ` · ${T.hm(w.fetchedAt)} 更新` : ''}`);
+    section(`${ctx.place && ctx.place.name ? `${ctx.place.name}（現在的位置）` : ctx.cfg.location.name}天氣${w.fetchedAt ? ` · ${T.hm(w.fetchedAt)} 更新` : ''}`);
     if (!w.ok) {
       note(`天氣暫時抓不到${w.error ? `（${w.error}）` : ''}`);
       return;
@@ -968,9 +973,7 @@ function createApp(deps) {
     }
   }
 
-  // ------------------------------------------------------------ footer
-
-  function footer(ctx) {
+  function settingsTab(ctx) {
     if (deps.previewWidget) {
       section(`大尺寸小工具的風格（今天：${STYLE_NAMES[deps.styleName ? deps.styleName() : ''] || '—'}）`);
       const looks = rotationOf(ctx.cfg.styles);
@@ -1002,6 +1005,11 @@ function createApp(deps) {
       const done = Object.keys(ctx.done || {}).length;
       if (done) item({ title: `恢復已完成的 ${done} 項`, subtitle: '只影響小工具，不會動到 iPhone 提醒事項', titleColor: 'blue', onSelect: () => deps.clearDone() });
     }
+  }
+
+  // ------------------------------------------------------------ footer
+
+  function footer(ctx) {
     section('其他');
     if (deps.refresh) item({ title: '重新抓所有資料', titleColor: 'blue', onSelect: () => deps.refresh() });
     if (deps.updateScript) item({ title: '立即更新主程式與設定', subtitle: '平常一天自動檢查一次', titleColor: 'blue', onSelect: () => deps.updateScript() });
@@ -1009,7 +1017,7 @@ function createApp(deps) {
     const builtin = Object.keys(src).filter((k) => src[k] === 'builtin');
     item({
       title: `NSYSU HUD ${deps.version || ''}`,
-      subtitle: builtin.length ? `設定檔使用內建版本：${builtin.join('、')}` : `模式：${ctx.mode.title}（${ctx.mode.reason}）`,
+      subtitle: builtin.length ? `設定檔使用內建版本：${builtin.join('、')}` : `模式：${ctx.mode.reason.startsWith(ctx.mode.title) ? ctx.mode.reason : `${ctx.mode.title}（${ctx.mode.reason}）`}`,
       titleColor: 'secondary',
     });
   }
@@ -1027,7 +1035,7 @@ function createApp(deps) {
     render();
   }
 
-  const TAB_RENDER = { agenda: agendaTab, schedule: scheduleTab, stocks: stocksTab, youbike: youbikeTab, notices: noticesTab, activities: activitiesTab, weather: weatherTab };
+  const TAB_RENDER = { agenda: agendaTab, schedule: scheduleTab, stocks: stocksTab, youbike: youbikeTab, notices: noticesTab, activities: activitiesTab, weather: weatherTab, settings: settingsTab };
 
   function render() {
     const ctx = deps.getContext();
@@ -2107,7 +2115,7 @@ function listItems(ctx, counted) {
   }
   for (const e of (ctx.market && ctx.market.events) || []) {
     if (T.diffDays(ctx.today, e.key) > 14) continue;
-    out.push(makeItem({ id: `market:${e.key}:${e.title}`, kind: 'market', title: e.title, key: e.key, color: 'secondary', tab: 'stocks', note: e.note }, ctx));
+    out.push(makeItem({ id: `market:${e.key}:${e.title}`, kind: 'market', title: e.title, key: e.key, color: 'secondary', tab: 'stocks', note: e.note === T.mdw(e.key) ? null : e.note }, ctx));
   }
   const seen = new Set();
   return out
