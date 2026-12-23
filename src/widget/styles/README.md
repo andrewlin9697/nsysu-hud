@@ -11,6 +11,11 @@ module.exports = {
 ```
 
 `f`（focus）的欄位：`hero`、`items`、`weather`、`date`、`tag`、`temp`、`noticeCount`、`notice`、`night`。
-`env`：`ctx`（全部資料）、`now`、`day`（每輪不同，拿來換配色）、`art`、`link(tab)`、`bar(widget, look)`。
+`env`：`ctx`（全部資料）、`now`、`day`（這套風格第幾次出場，0、1、2…，拿來換配色：`day % 幾種`）、`art`、`link(tab)`、`bar(widget, look)`。
 
 沒有 iPhone 也能看：`npm run preview:html -- --style aurora`，用瀏覽器打開 `preview.html`。
+
+注意：
+- `art/` 的圖在手機上用檔名快取，永遠不會重抓。改了圖就要換檔名。
+- 圓角不能超過邊長的一半，不然 iOS 會直接結束小工具（用 `cv.round()` 就不會）。
+- 畫完跑 `node --test test/large-matrix.test.js` 和 `npm run preview:html`，用瀏覽器逐張看。
