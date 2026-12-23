@@ -20,6 +20,10 @@
     "keep": ["學士班", "大學部", "大一", "新生", "全校", "工讀"],
     "important": ["停水", "停電", "停網", "斷網", "水塔", "停課", "補考", "選課", "加退選", "棄選", "宿舍.*(?:申請|抽籤|退宿|關閉)"]
   },
+  "articlePages": {
+    "_note": "標題沒寫截止日的公告，會打開內文找一次（每則只看一次，每輪最多 12 則）。只看這裡列的網站，它們的內文都實際讀過、確認日期抓得準。學校首頁的公告文章放在別的站（oia、ag-osa、osa、la、pam…），還沒讀過，所以先不列；要加的話先看過抓出來的日期對不對。",
+    "hosts": ["web.ee.nsysu.edu.tw", "oaa.nsysu.edu.tw", "siwan.nsysu.edu.tw", "housing-osa.nsysu.edu.tw"]
+  },
   "courseWatch": {
     "_note": "每天比對使用者 8 門課在 NSYSUCourseAPI 最新版的教室、時間、change 欄位，有變動就推播。",
     "versionUrl": "https://nsysu-opendev.github.io/NSYSUCourseAPI/1151/version.json",

@@ -9,6 +9,15 @@ const OLD_DAYS = 14; // an unseen item dated older than this is recorded quietly
 const MAX_PUSH_LINES = 8;
 const FAIL_ALERT_HOURS = 6; // a source failing this long is announced once (it used to be silent)
 
+// An edited title usually comes with an edited text ("延長至…"): let the article be read once more.
+function forgetPage(item) {
+  delete item.pageChecked;
+  delete item.pageTries;
+  if (item.deadlineFrom !== 'page') return;
+  delete item.deadline;
+  delete item.deadlineFrom;
+}
+
 // results: [{ source, items }] or [{ source, error }]; prev: previous notices.json or null (first run).
 function mergeNotices(prev, results, now, filter) {
   const nowIso = now.toISOString();
@@ -54,7 +63,9 @@ function mergeNotices(prev, results, now, filter) {
       if (old) {
         const sources = old.sources ? old.sources.slice() : [old.source];
         if (!sources.includes(src.id)) sources.push(src.id);
-        seen.set(it.id, { ...old, title: it.title || old.title, url: it.url || old.url, date: it.date || old.date || null, sources });
+        const next = { ...old, title: it.title || old.title, url: it.url || old.url, date: it.date || old.date || null, sources };
+        if (next.title !== old.title) forgetPage(next);
+        seen.set(it.id, next);
         continue;
       }
       const tooOld = !!it.date && T.diffDays(it.date, today) > OLD_DAYS;
@@ -119,7 +130,9 @@ function noticesDue(prev, now, minMinutes = 25) {
 function noticesPayload(newItems) {
   if (!newItems || !newItems.length) return null;
   const n = newItems.length;
-  const lines = newItems.slice(0, MAX_PUSH_LINES).map((i) => `【${i.group}】${i.title}${i.deadline && !i.title.includes('截止') ? `（${T.md(i.deadline)} 截止）` : ''}`);
+  // A title that says 截止 has the date already, unless the date had to come from the article.
+  const due = (i) => (i.deadline && (i.deadlineFrom === 'page' || !i.title.includes('截止')) ? `（${T.md(i.deadline)} 截止）` : '');
+  const lines = newItems.slice(0, MAX_PUSH_LINES).map((i) => `【${i.group}】${i.title}${due(i)}`);
   if (n > MAX_PUSH_LINES) lines.push(`…還有 ${n - MAX_PUSH_LINES} 則，打開小工具看完整列表`);
   return {
     title: `中山公告 ${n} 則`,
