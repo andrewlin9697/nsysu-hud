@@ -1,9 +1,9 @@
-// NSYSU-HUD 主程式 v1.0.0（build 03f114d8e0）
+// NSYSU-HUD 主程式 v1.0.0（build 484bb497da）
 // 這個檔案是 `npm run build` 自動產生的，請不要直接修改；原始碼在 src/。
 // 安裝：只要把 install/HUD-Loader.js 貼到 Scriptable，它會自動下載並每天更新這個檔案。
 // https://github.com/andrewlin9697/nsysu-hud
 'use strict';
-const __HUD_BUILD__ = {"version":"1.0.0","hash":"03f114d8e0"};
+const __HUD_BUILD__ = {"version":"1.0.0","hash":"484bb497da"};
 const __HUD_MODULES__ = {
 "config/courses.json": [function (module, exports, require) {
 module.exports = {"_source":"NSYSU-OpenDev NSYSUCourseAPI 1151/20261021_160131/all.json（2026-10-22 取得），課號與教室已核對","semester":"1151","timezone":"Asia/Taipei","periods":{"1":["08:10","09:00"],"2":["09:10","10:00"],"3":["10:10","11:00"],"4":["11:10","12:00"],"5":["13:10","14:00"],"6":["14:10","15:00"],"7":["15:10","16:00"],"8":["16:10","17:00"],"9":["17:10","18:00"],"C":["12:10","13:00"]},"courses":[{"id":"EE1700B","name":"數位系統設計","short":"數位設計","nameEn":"Design of Digital Systems","teacher":"王朝欽","weekday":1,"periods":"234","room":"工EC 3009","building":"EC"},{"id":"CHEM115","name":"學術英語：化學實驗寫作與表達","short":"英語化學","nameEn":"Academic Writing for Experimental Reports in Chemistry","teacher":"傅安德","weekday":1,"periods":"567","room":"西SW 1007","building":"SW"},{"id":"GENL0001J","name":"中文思辨與表達（一）","short":"中文思辨","nameEn":"Critical Thinking and Expression in Chinese (I)","teacher":"陳明聖","weekday":2,"periods":"234","room":"醫IL 3017","building":"IL"},{"id":"GESP408","name":"國際商務領導英語（高級）","short":"商務英文","nameEn":"English for International Business Leadership (Advanced)","teacher":"傅安德","weekday":2,"periods":"567","room":"管CM 1019","building":"CM"},{"id":"EE1300B","name":"計算機概論","short":"計概","nameEn":"Introduction to Computers","teacher":"翁愷貽","weekday":3,"periods":"234","room":"工EC 2002","building":"EC"},{"id":"EE1301B","name":"計算機程式","short":"C++","nameEn":"Computer Programming","teacher":"魏家博","weekday":4,"periods":"234","room":"工EC 3014","building":"EC"},{"id":"EE1003B","name":"微積分（一）","short":"微積分","nameEn":"Calculus (I)","teacher":"陳美如","weekday":5,"periods":"234","room":"工EC 2011","building":"EC"},{"id":"PHY102E","name":"普通物理（一）","short":"普物","nameEn":"General Physics (I)","teacher":"岩本祥","weekday":5,"periods":"567","room":"工EC 3013","building":"EC"}],"buildingToYouBike":{"EC":"501209051","CM":"501209039","SW":"501209070","IL":"501209052","_note":"EC=工學院、CM=管理學院（社科院與管院之間的站）。SW、IL 沒有確認過最近的站，先用西灣藝廊、圖資大樓，之後可改。"}};
@@ -3847,21 +3847,972 @@ module.exports = { shortTitle, recentVisible, deadlines };
 
 "src/widget/pages.js": [function (module, exports, require) {
 'use strict';
-// Pages opened with the buttons (行程、課表、台股、天氣), dressed in today's style.
+// Pages opened with the buttons (行程、課表、台股、天氣), dressed in today's style: the style gives a
+// skin, pages/look.js makes sure everything on it can be read, and each page draws its own cards.
 
+const { createLook } = require('./pages/look');
+const { SIZE } = require('./pages/parts');
+
+const PAGES = {
+  agenda: require('./pages/agenda'),
+  class: require('./pages/timetable'),
+};
+
+/** skin: { bg | gradient, card, text, sec, ter, accent, bar } and optionally { r, border, bw } for cards */
 function render(ui, env, skin) {
   const w = new ui.sc.ListWidget();
-  w.setPadding(12, 14, 12, 14);
+  w.setPadding(SIZE.pad, SIZE.side, SIZE.pad, SIZE.side);
   if (skin.gradient) w.backgroundGradient = skin.gradient;
   else w.backgroundColor = skin.bg;
-  ui.text(w, env.tab, 15, skin.text, { weight: 'bold' });
-  ui.fill(w);
+  (PAGES[env.tab] || PAGES.agenda).render(ui, env, createLook(ui, skin), w);
   env.bar(w, skin.bar);
   return w;
 }
 
 module.exports = { render };
+}, {"./pages/look":"src/widget/pages/look.js","./pages/parts":"src/widget/pages/parts.js","./pages/agenda":"src/widget/pages/agenda.js","./pages/timetable":"src/widget/pages/timetable.js"}],
+
+"src/widget/pages/agenda.js": [function (module, exports, require) {
+'use strict';
+// 行程: today and tomorrow, then what comes after. It draws the same ranked list as the main view
+// (ctx.focus), so nothing is missing or listed twice. Classes are folded into one line per day.
+
+const T = require('../../lib/time');
+const { estimate } = require('../draw');
+const { baseName } = require('../focus');
+const { hueOf } = require('./look');
+const { SIZE, BODY, WIDTH, header, message, countdown } = require('./parts');
+
+const ROW = 24; // smallest row height; rows grow a little when there is room
+const ROW_MAX = 29;
+const PAD = 4; // above and below the rows of a group
+const SIDE = 11;
+const LABEL_W = 37;
+const LEAD_W = 26;
+const TIME_W = 45;
+const TOP_H = 57;
+const LISTED = new Set(['exam', 'opening', 'event', 'deadline', 'date', 'todo', 'review']);
+const FIXED = new Set(['date:term', 'date:break', 'setup:term']);
+const LABELS = { today: '今天', tomorrow: '明天', later: '之後', dates: '寒假', notices: '公告' };
+
+const isTime = (s) => /^\d{1,2}:\d{2}$/.test(String(s || ''));
+const shown = (title) => String(title || '').replace(/^(?:考試|小考)\s*[:：]\s*/, '');
+
+// "計算機概論/計算機程式 期中考" → "計概/C++ 期中考"
+function brief(title, courses) {
+  let s = shown(title);
+  for (const c of (courses && courses.courses) || []) {
+    const name = baseName(c.name);
+    if (c.short && c.short.length < name.length && s.includes(name)) s = s.replace(name, c.short);
+  }
+  return s;
+}
+// The longest form of a title that fits `room` points (it may still shrink a little).
+const fitTitle = (i, room, size, courses) => {
+  const forms = [shown(i.title), brief(i.title, courses), shown(i.short)];
+  return forms.find((t) => t && estimate(t, size) <= room * 1.1) || forms.filter(Boolean).sort((a, b) => a.length - b.length)[0];
+};
+
+// ---------------------------------------------------------------- model
+
+// The hero is left out of focus.items; this turns it back into a list item. Classes and the countdown
+// to the new term are drawn differently, so they give null.
+function heroItem(h, ctx) {
+  if (!h || !LISTED.has(h.kind)) return null;
+  const running = h.kind === 'exam' && h.label === '考試中';
+  return {
+    id: h.id, kind: h.kind, icon: h.icon, title: h.title, short: h.name, key: T.addDays(ctx.today, h.days), days: h.days,
+    time: isTime(h.big) && !running ? h.big : null, at: h.target, place: h.place, note: h.placeNote, color: h.color, url: h.url, tab: h.tab,
+    canDone: !!h.id && h.kind !== 'exam' && h.kind !== 'opening' && !FIXED.has(h.id), overdue: false, tentative: false,
+    pill: running ? `到 ${h.big}` : isTime(h.big) ? `${h.day} ${h.big}` : h.unit ? `${h.big} ${h.unit}後` : h.big,
+    target: h.target, verb: h.verb, when: h.kind === 'exam' ? h.when : T.mdw(T.addDays(ctx.today, h.days)), label: h.label,
+  };
+}
+
+// An exam in the next two days that isn't the hero right now (you're in class) still gets the big card.
+function topOf(ctx) {
+  const f = ctx.focus;
+  if (f.hero.kind === 'term') return { term: true, days: f.hero.days, name: f.hero.name, when: f.hero.when, label: f.hero.label, progress: f.hero.progress, height: 54 };
+  const own = heroItem(f.hero, ctx);
+  if (own) return { ...own, height: TOP_H };
+  const e = f.items.find((i) => i.kind === 'exam' && !i.tentative && i.days <= 2);
+  if (!e) return null;
+  const day = e.when.split(' ')[0];
+  return { ...e, pill: e.time ? `${day} ${e.time}` : e.when, target: e.time && e.at > ctx.now ? e.at : null, verb: '後開始', when: e.time ? '' : `${e.dateText} 全天`, height: TOP_H };
+}
+
+// Classes of a day that are not over, without the ones replaced by an exam.
+function classLine(ctx, blocks) {
+  const exams = ctx.countdown.items.filter((e) => e.kind === 'exam' && !e.uncertain && !e.allDay);
+  return (blocks || [])
+    .filter((b) => b.endAt > ctx.now && !exams.some((e) => e.start < b.endAt && e.end > b.startAt))
+    .map((b) => ({ start: b.start, end: b.end, name: b.course.short || baseName(b.course.name), hue: hueOf(b.course, ctx.courses), on: b.startAt <= ctx.now }));
+}
+
+const groupOf = (i, ctx) => (ctx.todayInfo.winterBreak && i.kind === 'date' ? 'dates' : i.key <= ctx.today ? 'today' : i.key === ctx.tomorrow ? 'tomorrow' : 'later');
+
+/** → { top, groups: [{ key, label, date, classes, rows }], hidden, rowH } — exactly what fits. */
+function agendaModel(ctx) {
+  const top = topOf(ctx);
+  const winter = ctx.todayInfo.winterBreak;
+  const order = winter ? ['dates', 'today', 'tomorrow', 'later'] : ['today', 'tomorrow', 'later'];
+  const groups = {};
+  const classes = { today: classLine(ctx, ctx.status.blocks), tomorrow: classLine(ctx, ctx.tomorrowBlocks) };
+  let used = SIZE.gap + (top ? top.height + SIZE.gap : 0);
+  let lines = 0;
+  const open = (key) => {
+    if (groups[key]) return;
+    const day = { today: ctx.today, tomorrow: ctx.tomorrow }[key];
+    groups[key] = { key, label: LABELS[key], date: day ? T.md(day) : null, classes: [], rows: [] };
+    used += 2 * PAD + SIZE.gap;
+  };
+  const cost = (key) => ROW + (groups[key] ? 0 : 2 * PAD + SIZE.gap);
+  for (const key of ['today', 'tomorrow']) {
+    if (!classes[key].length) continue;
+    open(key);
+    groups[key].classes = classes[key];
+    used += ROW;
+    lines += 1;
+  }
+
+  const covered = (i) => i.kind === 'class' && i.key <= ctx.tomorrow; // already in the class line
+  const all = ctx.focus.items.filter((i) => !covered(i) && !(top && i.id === top.id) && !(top && top.term && i.id === 'date:term'));
+  // In the break the dates not to miss (course selection, train tickets) come first, but leave room
+  // for what is on today and tomorrow.
+  const dates = winter ? all.filter((i) => i.kind === 'date') : [];
+  const soon = all.filter((i) => i.days <= 1 && !dates.includes(i));
+  const need = soon.length * ROW + new Set(soon.map((i) => i.key)).size * (2 * PAD + SIZE.gap);
+  const spare = Math.floor((BODY - used - need - 2 * PAD - SIZE.gap) / ROW);
+  const first = dates.slice(0, Math.min(4, Math.max(2, spare)));
+  const queue = [...first, ...all.filter((i) => !first.includes(i))];
+  let hidden = 0;
+  for (const i of queue) {
+    const key = groupOf(i, ctx);
+    if (hidden || used + cost(key) > BODY) { hidden += 1; continue; }
+    open(key);
+    used += ROW;
+    lines += 1;
+    groups[key].rows.push(i);
+  }
+  // A quiet week: the latest notices fill the space instead of a hole.
+  if (!hidden) {
+    const listed = new Set(ctx.focus.items.map((i) => i.id));
+    for (const n of ctx.notices.recent) {
+      if (listed.has(`notice:${n.id}`)) continue;
+      if (used + cost('notices') > BODY) break;
+      open('notices');
+      used += ROW;
+      lines += 1;
+      groups.notices.rows.push({ id: `new:${n.id}`, kind: 'news', icon: 'megaphone.fill', title: n.short, key: ctx.today, at: ctx.now, group: n.group, url: n.url, color: 'secondary' });
+    }
+  }
+  const list = [...order, 'notices'].filter((k) => groups[k]).map((k) => groups[k]);
+  for (const g of list) if (g.key !== 'notices') g.rows.sort((a, b) => Number(!!b.overdue) - Number(!!a.overdue) || a.at - b.at);
+  const rowH = lines ? Math.min(ROW_MAX, ROW + Math.floor(((BODY - used) / lines) * 2) / 2) : ROW;
+  return { top, groups: list, hidden, rowH };
+}
+
+// What a row says: { time, title, sub, right, live, tone }. Short enough for one line.
+function rowText(i, group, ctx) {
+  const near = group === 'today' || group === 'tomorrow';
+  const tone = { red: 'red', orange: 'orange', blue: 'blue', gray: 'gray' }[i.color] || null;
+  if (group === 'notices') return { time: '', title: i.title, sub: '', right: i.group, live: null, tone: null };
+  let time;
+  let right = '';
+  let live = null;
+  if (near) {
+    time = i.overdue ? overdueSince(i, ctx) : i.time || (i.kind === 'notice' ? '截止' : i.kind === 'todo' || i.kind === 'deadline' ? `${LABELS[group]}內` : '全天');
+    if (i.overdue) right = '已過期';
+    else if (i.tentative) right = '日期未定';
+    else if (i.time && i.at > ctx.now && i.at - ctx.now < 36 * 3600000) live = i.at;
+  } else {
+    time = T.md(i.key);
+    right = i.kind === 'notice' ? `剩 ${i.days} 天` : i.when.split(' ').slice(0, i.tentative ? 3 : 2).join(' ');
+  }
+  const room = WIDTH - 2 * SIDE - LABEL_W - LEAD_W - TIME_W - 12 - (live ? 50 : estimate(right, 12));
+  const title = fitTitle(i, room, 14, ctx.courses);
+  const extra = [near ? null : i.time, i.place, i.note && i.note !== '已過期' ? (i.kind === 'opening' || i.kind === 'activity' || i.kind === 'date' || i.kind === 'macro' || i.kind === 'market' ? i.note : null) : null].filter(Boolean);
+  let sub = '';
+  for (const x of extra) if (estimate(title, 14) + estimate(`${sub} ${x}`, 12) + 6 <= room) sub = sub ? `${sub} ${x}` : x;
+  return { time, title, sub, right, live, tone };
+}
+
+// Reminders keep their day in ctx.agenda; the list only says "today" for overdue ones.
+function overdueSince(i, ctx) {
+  const r = ctx.agenda.reminders.find((x) => `rem:${x.id}` === i.id);
+  return !r ? '過期' : r.dateKey === ctx.today ? T.hm(r.due) : T.md(r.dateKey);
+}
+
+// ---------------------------------------------------------------- drawing
+
+function tick(ui, env, L, parent, i, h, size, p, tone) {
+  const s = ui.row(parent, { w: LEAD_W, h });
+  ui.icon(s, 'circle', size, tone && tone !== 'gray' ? p.tone(tone, 3) : p.ring);
+  ui.fill(s);
+  return ui.tap(s, { id: `done:${i.id}` }, `完成：${i.title}`, env.link('agenda'));
+}
+
+function drawTop(ui, env, L, w, t) {
+  const tone = t.color === 'red' || t.color === 'orange' ? t.color : 'blue';
+  const p = L.tile(tone, 0.16, L.page);
+  const c = L.box(w, p, { pad: [0, SIDE, 0, SIDE], h: t.height, v: false, edge: true });
+  if (t.canDone) tick(ui, env, L, c, t, t.height, 20, p, tone);
+  else {
+    const s = ui.row(c, { w: LEAD_W, h: t.height });
+    ui.icon(s, t.icon, 18, p.tone(tone, 3));
+    ui.fill(s);
+  }
+  const b = ui.col(c, { gap: 3 });
+  ui.tap(b, { url: t.url || env.link(t.tab) }, t.title);
+  const a = ui.row(b, { h: 22 });
+  ui.text(a, fitTitle(t, 190, 16.5, env.ctx.courses), 16.5, p.text, { weight: 'semibold', scale: 0.6 });
+  ui.space(a, 6);
+  ui.fill(a);
+  const q = L.tile(tone, 0.34, L.page);
+  const pill = ui.row(a, { pad: [2, 8, 2, 8], r: 9, bg: q.bg });
+  ui.text(pill, t.pill, 14, q.tone(tone), { weight: 'semibold', design: 'Rounded' });
+  const z = ui.row(b, { h: 17 });
+  ui.text(z, t.place ? `${t.place}${t.note && t.kind !== 'opening' ? `（${t.note}）` : ''}` : t.when || t.note || '', 12.5, p.sec, { scale: 0.7 });
+  ui.space(z, 6);
+  ui.fill(z);
+  if (t.target) {
+    countdown(ui, env, z, t.target, 13.5, p.tone(tone), { weight: 'semibold' });
+    ui.space(z, 2);
+    ui.text(z, t.verb, 11.5, p.sec);
+  }
+}
+
+function drawTerm(ui, env, L, w, t) {
+  const p = L.card;
+  const c = L.box(w, p, { v: false, pad: [0, SIDE + 2, 0, SIDE + 2], h: t.height });
+  ui.tap(c, { url: env.link('agenda') }, '開學倒數');
+  ui.text(c, String(t.days), 38, p.text, { weight: 'bold', design: 'Rounded' });
+  ui.space(c, 7);
+  const a = ui.col(c, { gap: 1 });
+  ui.text(a, `天後${t.name.replace('明天', '')}`, 14.5, p.text, { weight: 'semibold' });
+  ui.text(a, t.when, 12, p.sec);
+  ui.fill(c);
+  const b = ui.col(c, { gap: 6, w: 112 });
+  const l = ui.row(b);
+  ui.fill(l);
+  ui.text(l, t.label, 12, p.sec, { weight: 'medium' });
+  ui.meter(b, Math.max(0.05, t.progress), { w: 112, h: 6, color: p.tone(L.accent, 3), track: p.well });
+}
+
+function drawClasses(ui, env, L, parent, list, h) {
+  const p = L.card;
+  const line = ui.row(parent, { h });
+  ui.tap(line, { url: env.link('class') }, '課表');
+  const s = ui.row(line, { w: LEAD_W, h });
+  ui.space(s, 1);
+  ui.icon(s, 'book.fill', 14, p.sec);
+  ui.fill(s);
+  list.forEach((c, n) => {
+    if (n) ui.space(line, 5);
+    const q = L.tile(c.hue, c.on ? 0.55 : 0.26);
+    const chip = ui.row(line, { pad: [3, 7, 3, 7], r: 7, bg: q.bg, gap: 4 });
+    if (c.on || n === 0 || list.length < 3) ui.text(chip, c.on ? `到 ${c.end}` : c.start, 11.5, q.sec, { design: 'Rounded', weight: 'medium' });
+    ui.text(chip, c.name, 12, q.text, { weight: 'semibold', scale: 0.6 });
+  });
+  ui.fill(line);
+}
+
+function drawRow(ui, env, L, parent, i, group, h) {
+  const p = L.card;
+  const t = rowText(i, group, env.ctx);
+  const line = ui.row(parent, { h });
+  if (i.canDone) tick(ui, env, L, line, i, h, 17, p, i.overdue ? 'red' : null);
+  else {
+    const s = ui.row(line, { w: LEAD_W, h });
+    ui.space(s, 1);
+    ui.icon(s, i.icon, 14, t.tone ? p.tone(t.tone, 3) : p.sec);
+    ui.fill(s);
+  }
+  const b = ui.row(line, { h });
+  ui.tap(b, { url: i.url || env.link(i.tab || 'agenda') }, i.title);
+  if (t.time) {
+    const k = ui.row(b, { w: TIME_W, h });
+    ui.text(k, t.time, isTime(t.time) || /\d/.test(t.time) ? 13 : 12, t.tone && t.tone !== 'gray' ? p.tone(t.tone) : p.sec, { weight: 'medium', design: 'Rounded', scale: 0.8 });
+    ui.fill(k);
+  }
+  ui.text(b, t.title, 14, p.text, { scale: 0.75 });
+  if (t.sub) {
+    ui.space(b, 6);
+    ui.text(b, t.sub, 12, p.sec, { scale: 0.8 });
+  }
+  ui.space(b, 5);
+  ui.fill(b);
+  if (t.live) countdown(ui, env, b, t.live, 12.5, t.tone ? p.tone(t.tone) : p.sec);
+  else if (t.right) L.say(b, t.right, 12, p, i.overdue ? 'red' : t.tone === 'orange' || t.tone === 'red' ? t.tone : null, { color: p.sec, scale: 0.8 });
+}
+
+function drawGroup(ui, env, L, w, g, h, o) {
+  const p = L.card;
+  const n = g.rows.length + (g.classes.length ? 1 : 0);
+  const c = L.box(w, p, { pad: [PAD, SIDE, PAD, SIDE] });
+  const r = ui.row(c, { align: 'top' });
+  const side = ui.col(r, { w: LABEL_W, h: n * h });
+  ui.space(side, (h - 16) / 2);
+  ui.text(side, g.label, 13, g.key === 'today' ? p.tone(L.accent) : p.text, { weight: 'bold' });
+  if (g.date && n > 1) ui.text(side, g.date, 10.5, p.sec, { design: 'Rounded', weight: 'medium' });
+  if (o.hidden) {
+    ui.fill(side);
+    ui.text(side, '還有', 10.5, p.sec);
+    ui.text(side, `${o.hidden} 項`, 10.5, p.sec, { weight: 'semibold' });
+    ui.space(side, (h - 16) / 2);
+    ui.tap(side, { url: env.link('agenda') }, `還有 ${o.hidden} 項`);
+  }
+  const rows = ui.col(r);
+  if (g.classes.length) drawClasses(ui, env, L, rows, g.classes, h);
+  for (const i of g.rows) drawRow(ui, env, L, rows, i, g.key, h);
+  if (o.last) ui.fill(c); // the last card takes up what a taller phone has to spare
+}
+
+function render(ui, env, L, w) {
+  const { ctx } = env;
+  const f = ctx.focus;
+  const m = agendaModel(ctx);
+  const tag = ctx.todayInfo.exam ? ctx.todayInfo.exam.label : ctx.todayInfo.winterBreak ? '寒假' : ctx.todayInfo.holiday ? '放假' : '';
+  const last = m.groups[m.groups.length - 1];
+  const tall = !!last && last.rows.length + (last.classes.length ? 1 : 0) > 2;
+  header(ui, env, L, w, { icon: 'calendar', title: '行程', sub: [f.date, tag, m.hidden && !tall ? `還有 ${m.hidden} 項` : ''].filter(Boolean).join('・') });
+  ui.space(w, SIZE.gap);
+  if (m.top) {
+    (m.top.term ? drawTerm : drawTop)(ui, env, L, w, m.top);
+    ui.space(w, SIZE.gap);
+  }
+  if (!m.groups.length) message(ui, L, w, { icon: 'sun.max.fill', title: '這兩天沒有安排', text: '行事曆和提醒事項裡的事會排在這裡', url: env.link('agenda') });
+  m.groups.forEach((g, n) => {
+    if (n) ui.space(w, SIZE.gap);
+    drawGroup(ui, env, L, w, g, m.rowH, { last: g === last, hidden: g === last && tall ? m.hidden : 0 });
+  });
+  ui.space(w, SIZE.gap);
+}
+
+module.exports = { render, agendaModel, heroItem, rowText, classLine, drawRow };
+}, {"../../lib/time":"src/lib/time.js","../draw":"src/widget/draw.js","../focus":"src/widget/focus.js","./look":"src/widget/pages/look.js","./parts":"src/widget/pages/parts.js"}],
+
+"src/widget/pages/look.js": [function (module, exports, require) {
+'use strict';
+// Colours for the pages. A page wears the skin of the day's style, which can be near-black glass, a
+// loud orange poster or cream paper, while some colours carry meaning (red = exam, red/green = up/down,
+// one hue per course). So every colour is checked against the surface it lands on and nudged, or put
+// on a dark chip, until it can be read.
+
+const TONES = { red: '#FF453A', orange: '#FF9F0A', yellow: '#FFD60A', green: '#30D158', blue: '#409CFF', teal: '#64D2FF', indigo: '#7D7AFF', purple: '#BF5AF2', pink: '#FF6482', gray: '#8E8E93' };
+// One hue per course, in the order of config/courses.json.
+const HUES = ['#0A84FF', '#64D2FF', '#FF9F0A', '#FF6482', '#30D158', '#7D7AFF', '#FF453A', '#FFD60A', '#BF5AF2', '#63E6E2'];
+
+const WHITE = [255, 255, 255];
+const BLACK = [0, 0, 0];
+const INK = [24, 24, 27]; // what coloured tiles are mixed into when the surface itself is loud
+const TEXT_MIN = 4.5; // WCAG AA for small text
+
+// ---------------------------------------------------------------- colour maths ([r, g, b])
+
+// "#1C1C1E", "fff" or a Scriptable Color → [r, g, b, alpha], or null.
+function rgba(c) {
+  const isColor = c && typeof c === 'object';
+  let h = String((isColor ? c.hex : c) || '').replace('#', '');
+  if (h.length === 3) h = h.split('').map((x) => x + x).join('');
+  if (!/^[0-9a-f]{6}/i.test(h)) return null;
+  const n = parseInt(h.slice(0, 6), 16);
+  return [(n >> 16) & 255, (n >> 8) & 255, n & 255, isColor && Number.isFinite(c.alpha) ? c.alpha : 1];
+}
+
+const mix = (a, b, t) => [0, 1, 2].map((i) => a[i] + (b[i] - a[i]) * t);
+const over = (c, base) => mix(base, c, c[3] == null ? 1 : c[3]);
+const hexOf = (c) => `#${[0, 1, 2].map((i) => Math.max(0, Math.min(255, Math.round(c[i]))).toString(16).padStart(2, '0')).join('')}`.toUpperCase();
+
+function luminance(c) {
+  const [r, g, b] = [0, 1, 2].map((i) => { const v = c[i] / 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+function contrast(a, b) {
+  const [x, y] = [luminance(a), luminance(b)].sort((p, q) => q - p);
+  return (x + 0.05) / (y + 0.05);
+}
+
+// Moves `c` towards `to` until it has `min` contrast on `on`. → { rgb, moved: 0–1, ok }
+function readable(c, on, min, to) {
+  for (let t = 0; t <= 1.0001; t += 0.05) {
+    const rgb = mix(c, to, t);
+    if (contrast(rgb, on) >= min) return { rgb, moved: t, ok: true };
+  }
+  return { rgb: to.slice(0, 3), moved: 1, ok: false };
+}
+
+// Strong colour of medium brightness: red, green and orange get lost on it.
+function isLoud(c) {
+  const hi = Math.max(c[0], c[1], c[2]);
+  const lo = Math.min(c[0], c[1], c[2]);
+  const l = luminance(c);
+  return hi > 0 && (hi - lo) / hi > 0.45 && l > 0.07 && l < 0.75;
+}
+
+// ---------------------------------------------------------------- panels
+
+/**
+ * A panel is a surface plus the colours that work on it:
+ * { rgb, bg, text, sec, ter, well, ring, loud, tone(name), solid(name) } — Colors, except rgb and loud.
+ */
+function createLook(ui, skin) {
+  const color = (rgb) => ui.c(hexOf(rgb));
+  const mean = (list) => [0, 1, 2].map((i) => list.reduce((a, c) => a + c[i], 0) / list.length);
+  const stops = skin.gradient ? (skin.gradient.colors || []).map(rgba).filter(Boolean) : [];
+  const page = stops.length ? mean(stops.map((c) => over(c, BLACK))) : over(rgba(skin.bg) || [28, 28, 30, 1], BLACK);
+  const cardRaw = over(rgba(skin.card) || [255, 255, 255, 0.09], page);
+  const skinText = over(rgba(skin.text) || [255, 255, 255, 1], cardRaw);
+  const lightText = luminance(skinText) >= luminance(cardRaw);
+  // Text the style picked but that is too weak on its own card: shade the card, not the text.
+  const cardRgb = contrast(skinText, cardRaw) >= TEXT_MIN ? cardRaw : shade(cardRaw, skinText, lightText);
+
+  function shade(rgb, text, light) {
+    for (let t = 0; t <= 0.7; t += 0.03) if (contrast(text, mix(rgb, light ? BLACK : WHITE, t)) >= TEXT_MIN) return mix(rgb, light ? BLACK : WHITE, t);
+    return mix(rgb, light ? BLACK : WHITE, 0.7);
+  }
+
+  // opts.skin: use the skin's own text colours (when they are readable here).
+  function panel(rgb, opts = {}) {
+    const own = opts.skin ? skinText : WHITE;
+    const text = opts.skin || contrast(WHITE, rgb) >= 3.4 ? own : contrast(BLACK, rgb) > contrast(WHITE, rgb) ? [17, 17, 17] : WHITE;
+    const to = luminance(text) >= luminance(rgb) ? WHITE : BLACK;
+    const fade = (c, alpha, min) => {
+      const start = c ? over(c, rgb) : mix(rgb, text, alpha);
+      return readable(start, rgb, Math.min(min, contrast(text, rgb)), text).rgb;
+    };
+    const fitted = {};
+    const fit = (name, min = TEXT_MIN) => {
+      const k = `${name}|${min}`;
+      if (!fitted[k]) fitted[k] = readable(rgba(TONES[name] || name) || text, rgb, min, to);
+      return fitted[k];
+    };
+    const p = {
+      rgb, loud: isLoud(rgb), light: to === BLACK,
+      bg: opts.bg || color(rgb),
+      text: color(text),
+      sec: color(fade(opts.skin ? rgba(skin.sec) : null, 0.66, TEXT_MIN)),
+      ter: color(fade(opts.skin ? rgba(skin.ter) : null, 0.45, 3)),
+      well: to === WHITE ? ui.c(p2(rgb) ? '#000000' : '#FFFFFF', p2(rgb) ? 0.22 : 0.09) : ui.c('#000000', 0.09),
+      wellRgb: to === WHITE ? mix(rgb, p2(rgb) ? BLACK : WHITE, p2(rgb) ? 0.22 : 0.09) : mix(rgb, BLACK, 0.09),
+      ring: color(fade(null, 0.5, 3)),
+      // A meaningful colour as text or icon; falls back to the text colour when the hue would be gone.
+      tone: (name, min) => { const f = fit(name, min); return color(f.moved <= 0.4 ? f.rgb : text); },
+      keeps: (name, min) => fit(name, min).moved <= 0.4,
+    };
+    return p;
+  }
+  const p2 = (rgb) => isLoud(rgb);
+
+  const L = {
+    ui, skin,
+    r: Number.isFinite(skin.r) ? skin.r : 15,
+    page: panel(page, { skin: true }),
+    card: panel(cardRgb, { skin: true, bg: cardRgb === cardRaw && skin.card ? skin.card : null }),
+    mix, hexOf,
+  };
+  const accent = rgba(skin.accent) || rgba(TONES.blue);
+  L.accent = hexOf(accent);
+  // Coloured tile: `hue` mixed into the surface, or into dark ink when the surface is loud itself.
+  L.tile = (hue, k, on = L.card) => panel(mix(on.loud ? INK : on.rgb, rgba(TONES[hue] || hue), k));
+  L.dim = (on = L.card) => panel(mix(on.loud ? INK : on.rgb, on.light ? BLACK : WHITE, 0.035));
+  const chips = new Map();
+  const chipOn = (p) => { const k = hexOf(p.rgb); if (!chips.has(k)) chips.set(k, panel(mix(p.rgb, [10, 10, 12], 0.82))); return chips.get(k); };
+
+  // A rounded box with the panel's colour. o: like ui.box.
+  L.box = (parent, p, o = {}) => ui.box(parent, { v: true, r: L.r, bg: p.bg, ...(skin.border && (p === L.card || o.edge) ? { border: skin.border, bw: skin.bw || 1 } : {}), ...o });
+  // Text whose colour means something. Where that colour can't be read, it sits on a dark chip.
+  L.say = (parent, str, size, p, tone, o = {}) => {
+    if (!tone || p.keeps(tone)) return ui.text(parent, str, size, tone ? p.tone(tone) : o.color || p.text, o);
+    const c = chipOn(p);
+    const s = ui.row(parent, { pad: [1, 5, 1, 5], r: size * 0.5, bg: c.bg });
+    return ui.text(s, str, size, c.tone(tone), o);
+  };
+  return L;
+}
+
+const hueOf = (course, courses) => {
+  const i = Math.max(0, ((courses && courses.courses) || []).findIndex((c) => c.id === (course && course.id)));
+  return HUES[i % HUES.length];
+};
+
+module.exports = { TONES, HUES, createLook, hueOf, rgba, mix, over, hexOf, luminance, contrast, readable, isLoud };
 }, {}],
+
+"src/widget/pages/parts.js": [function (module, exports, require) {
+'use strict';
+// Shared pieces of the pages: measurements, the title row, and the card shown when data is missing.
+
+// Points on the user's phone (352 × 351). Other iPhones differ by a few points, which the flexible
+// spacers take up; text is measured against the narrowest one.
+const SIZE = { h: 351, pad: 12, side: 14, bar: 28, header: 20, gap: 8 };
+// What is left for cards and the gaps around them.
+const BODY = SIZE.h - 2 * SIZE.pad - SIZE.bar - SIZE.header;
+const WIDTH = 324;
+
+// o: { icon, title, sub, right: { icon, text, muted } | undefined → the temperature }
+function header(ui, env, L, w, o) {
+  const f = env.ctx.focus;
+  const p = L.page;
+  const row = ui.row(w, { h: SIZE.header });
+  ui.icon(row, o.icon, 16, p.tone(L.accent, 3));
+  ui.space(row, 6);
+  ui.text(row, o.title, 16, p.text, { weight: 'bold', scale: 0.8 });
+  if (o.sub) {
+    ui.space(row, 7);
+    ui.text(row, o.sub, 12, p.sec, { weight: 'medium', scale: 0.7 });
+  }
+  ui.fill(row);
+  const r = o.right || (f.temp ? { icon: f.tempIcon, text: f.temp } : null);
+  if (!r) return row;
+  const side = ui.row(row, { h: SIZE.header, gap: 4 });
+  if (r.icon) ui.icon(side, r.icon, 14, p.sec);
+  ui.text(side, r.text, r.muted ? 11 : 13.5, r.muted ? p.ter : p.text, r.muted ? {} : { weight: 'semibold' });
+  ui.tap(side, { url: env.link('weather') }, '天氣');
+  return row;
+}
+
+// ui.timer leaves a little air after the digits; a tighter box lines them up with the other right edges.
+const countdown = (ui, env, parent, at, size, color, o = {}) => ui.timer(parent, at, env.now, size, color, { design: 'Rounded', weight: 'medium', w: Math.ceil(ui.timerWidth(at, env.now, size) * 0.93), ...o });
+
+// A calm card for "nothing here" or "couldn't load": icon, one line, one explanation. Fills the height.
+function message(ui, L, parent, o) {
+  const c = L.box(parent, L.card, { pad: [10, 16, 10, 16] });
+  ui.fill(c);
+  ui.centered(c, (r) => ui.icon(r, o.icon, 34, o.tone ? L.card.tone(o.tone, 3) : L.card.tone(L.accent, 3)));
+  ui.space(c, 10);
+  ui.centered(c, (r) => ui.text(r, o.title, 17, L.card.text, { weight: 'semibold', scale: 0.7 }));
+  if (o.text) {
+    ui.space(c, 4);
+    ui.centered(c, (r) => ui.text(r, o.text, 12.5, L.card.sec, { lines: 2, scale: 0.7 }));
+  }
+  ui.fill(c);
+  if (o.url) ui.tap(c, { url: o.url }, o.title);
+  return c;
+}
+
+module.exports = { SIZE, BODY, WIDTH, header, message, countdown };
+}, {}],
+
+"src/widget/pages/timetable.js": [function (module, exports, require) {
+'use strict';
+// 課表: the day as a timeline (today, or the next day with classes), the whole week as a grid, and how
+// far the term is. In the winter break: days until the next term and the course selection dates.
+
+const T = require('../../lib/time');
+const S = require('../schedule');
+const { dayInfo } = require('../semester');
+const { createCanvas, estimate } = require('../draw');
+const { describe, baseName } = require('../focus');
+const { hueOf } = require('./look');
+const { SIZE, header, message, countdown } = require('./parts');
+
+const AXIS = { from: 8, to: 18, w: 270 }; // fits the narrowest iPhone; the bar itself runs on to the edge
+const BAR_H = 36;
+const GRID_H = 82; // both rows of the week together
+const NAMES = ['一', '二', '三', '四', '五'];
+
+// ---------------------------------------------------------------- model
+
+const withTimes = (b, key) => ({ ...b, dateKey: key, startAt: T.at(key, b.startMin), endAt: T.at(key, b.endMin) });
+
+// "工EC 3009" → "EC 3009"
+const roomShort = (room) => String(room || '').replace(/^[\u4E00-\u9FFF](?=[A-Z])/, '').trim();
+const nameOf = (c, max = 7) => (baseName(c.name).length <= max ? baseName(c.name) : c.short || baseName(c.name));
+const shortOf = (c) => c.short || baseName(c.name);
+
+// The exam that takes place in this class slot, if the calendar has one: { type, place, end }.
+function examIn(ctx, b) {
+  for (const e of ctx.countdown.items) {
+    if (e.kind !== 'exam' || e.uncertain || e.startKey > b.dateKey || e.lastKey < b.dateKey) continue;
+    const d = describe(e, ctx.courses);
+    if (e.allDay ? d.course && d.course.id === b.course.id : e.start < b.endAt && e.end > b.startAt) return { type: (d.type || '考試').replace(/（.*）$/, ''), place: d.place, start: e.allDay ? b.startAt : e.start, end: e.allDay ? b.endAt : e.end };
+  }
+  return null;
+}
+
+/** The day on the timeline: today until the last class is over, then the next day with classes. */
+function timelineDay(ctx) {
+  const { today, status, now } = ctx;
+  const left = status.blocks.some((b) => b.endAt > now);
+  const key = left ? today : status.next && status.next.dateKey;
+  if (!key) return null;
+  const blocks = (key === today ? status.blocks : S.blocksForDate(key, ctx.courses, ctx.cfg.semester || {}).map((b) => withTimes(b, key)))
+    .map((b) => ({ ...b, exam: examIn(ctx, b) }));
+  const rel = T.relDayLabel(today, key);
+  const wd = T.weekdayName(key);
+  const title = key === today ? `今天的課・週${wd}` : /週/.test(rel) ? `${rel}的課・${T.md(key)}` : /^\d/.test(rel) ? `${rel}的課` : `${rel}的課・週${wd}`;
+  const done = status.blocks.length > 0 && !left;
+  return { key, today: key === today, blocks, title, note: key === today ? '' : done ? '今天上完了' : ctx.todayInfo.holiday ? '今天放假' : '' };
+}
+
+// Overlapping classes go on separate lanes, so both stay visible.
+function lanesOf(blocks) {
+  const lanes = [];
+  for (const b of [...blocks].sort((a, c) => a.startMin - c.startMin || a.endMin - c.endMin)) {
+    const lane = lanes.find((l) => l[l.length - 1].endMin <= b.startMin);
+    if (lane) lane.push(b);
+    else lanes.push([b]);
+  }
+  return lanes;
+}
+
+// The hours shown: 08–18, more if a class starts earlier or ends later.
+function axisOf(blocks) {
+  const from = Math.min(AXIS.from, ...blocks.map((b) => Math.floor(b.startMin / 60)));
+  const to = Math.max(AXIS.to, ...blocks.map((b) => Math.ceil(b.endMin / 60)));
+  const perMin = AXIS.w / ((to - from) * 60);
+  return { from, to, w: AXIS.w, x: (min) => Math.round((min - from * 60) * perMin * 2) / 2 };
+}
+
+/** One lane as pieces from left to right: { w } for a gap, { w, block } for a class. */
+function piecesOf(lane, axis) {
+  const out = [];
+  let x = 0;
+  for (const b of lane) {
+    const a = axis.x(b.startMin);
+    const z = axis.x(b.endMin);
+    if (a > x) out.push({ x, w: a - x });
+    out.push({ x: a, w: z - a, block: b });
+    x = z;
+  }
+  return out;
+}
+
+/** What to say under the timeline: { name, place, at, verb, time, exam } for the class now or next. */
+function nextLine(ctx, day) {
+  const b = day.blocks.find((x) => x.endAt > ctx.now);
+  if (!b) return null;
+  const on = b.startAt <= ctx.now;
+  const e = b.exam;
+  const at = on ? (e ? e.end : b.endAt) : e ? e.start : b.startAt;
+  return {
+    name: e ? `${nameOf(b.course)} ${e.type}` : nameOf(b.course, 9), place: (e && e.place) || b.course.room || '', changed: !!b.course.roomChanged, exam: !!e, course: b.course,
+    at: at - ctx.now < 36 * 3600000 && at > ctx.now ? at : null, verb: on ? (e ? '後考完' : '後下課') : e ? '後開始' : '後上課', time: T.hm(at), on,
+  };
+}
+
+/** Monday to Friday of the week around `key`: { days, rows, monday } with each day's blocks per row. */
+function weekModel(ctx, key) {
+  const sem = ctx.cfg.semester || {};
+  const monday = T.weekStart(key);
+  const table = [1, 2, 3, 4, 5].map((wd) => S.blocksForWeekday(ctx.courses, wd));
+  const partOf = (b) => (b.startMin < 12 * 60 ? 0 : b.startMin < 18 * 60 ? 1 : 2);
+  const used = [0, 1, 2].filter((r) => table.some((bs) => bs.some((b) => partOf(b) === r)));
+  const rows = used.map((r) => {
+    const all = table.flat().filter((b) => partOf(b) === r);
+    const starts = [...new Set(all.map((b) => b.start))];
+    return { part: r, label: starts.length === 1 ? starts[0] : ['上午', '下午', '晚上'][r], most: Math.max(...table.map((bs) => bs.filter((b) => partOf(b) === r).length)) };
+  });
+  const days = table.map((bs, i) => {
+    const k = T.addDays(monday, i);
+    const info = dayInfo(k, sem);
+    const off = info.classDay ? null : info.holiday ? { label: '放假', name: info.holiday.replace(/(?:補假|放假)$/, '') } : info.winterBreak ? { label: '寒假', name: '' } : info.beforeStart ? { label: '開學前', name: '' } : { label: '', name: '' };
+    return { key: k, name: NAMES[i], md: T.md(k), today: k === ctx.today, past: k < ctx.today, exam: !!info.exam, off, cells: rows.map((r) => (off ? [] : bs.filter((b) => partOf(b) === r.part).map((b) => ({ ...withTimes(b, k), exam: examIn(ctx, withTimes(b, k)) })))) };
+  });
+  return { monday, days, rows };
+}
+
+// A row with more classes in one half-day gets more of the height.
+function rowHeights(rows, total, gap) {
+  const free = total - gap * (rows.length - 1);
+  const weight = rows.map((r) => 2 + Math.min(3, r.most));
+  const sum = weight.reduce((a, b) => a + b, 0);
+  return rows.map((r, i) => Math.floor((free * weight[i]) / sum));
+}
+
+const termSegments = (term) => Array.from({ length: term.total }, (_, i) => ({ week: i + 1, state: i + 1 < term.week ? 'done' : i + 1 === term.week ? 'now' : 'next', exam: term.exams.includes(i + 1) }));
+
+// ---------------------------------------------------------------- timeline
+
+function marker(ui, parent, color) {
+  const cv = createCanvas(ui, 9, 6, { scale: 3 });
+  cv.fill([['M', 0, 0], ['L', 9, 0], ['L', 4.5, 6], ['Z']], color);
+  const img = parent.addImage(cv.done());
+  img.imageSize = new ui.sc.Size(9, 6);
+}
+
+function drawBlock(ui, L, parent, piece, h, now) {
+  const b = piece.block;
+  const hue = b.exam ? 'red' : b.hue;
+  const past = b.endAt <= now;
+  const on = b.startAt <= now && !past;
+  const p = L.tile(hue, past ? 0.2 : on ? 0.62 : 0.5);
+  const s = ui.col(parent, { w: piece.w, h, r: 7, bg: p.bg, pad: [0, 0, 0, piece.w < 34 ? 5 : 8] });
+  if (on) {
+    // The part that is over is darker, with a line at "now".
+    const v = Math.min(0.985, Math.max(0.01, (now - b.startAt) / (b.endAt - b.startAt)));
+    const edge = Math.min(1, v + 1.6 / piece.w);
+    const old = L.tile(hue, 0.34).bg;
+    s.backgroundGradient = ui.gradient([[0, old], [v, old], [v, p.text], [edge, p.text], [edge, p.bg], [1, p.bg]], 'h');
+  }
+  const color = past ? p.sec : p.text;
+  const room = b.exam && b.exam.place ? b.exam.place : b.course.room;
+  const inner = piece.w - (piece.w < 34 ? 6 : 12);
+  const name = shortOf(b.course);
+  const text = estimate(name, 12) * 0.72 <= inner ? name : [...name].slice(0, Math.max(1, Math.floor(inner / 12))).join('');
+  const two = h >= 30 && piece.w >= 48;
+  ui.space(s, two ? (h - 27) / 2 : (h - 15) / 2);
+  ui.text(s, text, 12, color, { weight: 'semibold', scale: 0.7 });
+  if (two) ui.text(s, b.exam ? b.exam.type : room || '', 10, b.exam ? p.text : p.sec, { weight: 'medium', scale: 0.7 });
+}
+
+function drawTimeline(ui, env, L, w, day) {
+  const { ctx, now } = env;
+  const p = L.card;
+  const c = L.box(w, p, { pad: [8, 11, 8, 11] });
+  ui.tap(c, { url: env.link('class') }, '課表');
+  const a = ui.row(c, { h: 14 });
+  ui.text(a, day.title, 11.5, p.sec, { weight: 'semibold' });
+  ui.fill(a);
+  if (day.note) ui.text(a, day.note, 11.5, p.ter);
+
+  const axis = axisOf(day.blocks);
+  const min = T.parts(now).minutes;
+  const showNow = day.today && min >= axis.from * 60 && min <= axis.to * 60;
+  const m = ui.row(c, { h: 9, align: 'bottom' });
+  if (showNow) {
+    ui.space(m, Math.max(0, axis.x(min) - 4.5));
+    marker(ui, m, p.tone('red', 3));
+  }
+  ui.fill(m);
+  ui.space(c, 1);
+  const lanes = lanesOf(day.blocks).slice(0, 3);
+  const h = lanes.length > 1 ? (BAR_H - 2 * (lanes.length - 1)) / lanes.length : BAR_H;
+  const bar = ui.col(c, { r: 9, bg: p.well, h: BAR_H, gap: lanes.length > 1 ? 2 : 0 });
+  for (const lane of lanes) {
+    const r = ui.row(bar, { h });
+    for (const q of piecesOf(lane, axis)) {
+      if (q.block) drawBlock(ui, L, r, { ...q, block: { ...q.block, hue: hueOf(q.block.course, ctx.courses) } }, h, now);
+      else {
+        const x = showNow ? axis.x(min) - q.x - 0.75 : -1;
+        if (x > 0 && x < q.w - 1.5) { ui.space(r, x); ui.row(r, { w: 1.5, h, bg: p.tone('red', 3) }); ui.space(r, q.w - x - 1.5); } else ui.space(r, q.w);
+      }
+    }
+    ui.fill(r);
+  }
+  ui.space(c, 2);
+  const k = ui.row(c, { h: 12 });
+  const step = axis.to - axis.from > 12 ? 3 : 2;
+  for (let x = axis.from; x <= axis.to; x += step) {
+    const last = x + step > axis.to;
+    const q = ui.row(k, last ? {} : { w: axis.x((x + step) * 60) - axis.x(x * 60) });
+    ui.text(q, T.pad2(x), 9.5, p.ter, { weight: 'medium', design: 'Rounded' });
+    if (!last) ui.fill(q);
+  }
+  ui.fill(k);
+  ui.space(c, 3);
+  drawNext(ui, env, L, c, nextLine(ctx, day), day);
+}
+
+function drawNext(ui, env, L, c, n, day) {
+  const p = L.card;
+  const r = ui.row(c, { h: 20 });
+  if (!n) return ui.fill(r);
+  const hue = n.exam ? 'red' : hueOf(n.course, env.ctx.courses);
+  ui.row(r, { w: 4, h: 15, r: 2, bg: p.tone(hue, 2) });
+  ui.space(r, 7);
+  ui.text(r, n.name, 15, p.text, { weight: 'semibold', scale: 0.7 });
+  ui.space(r, 6);
+  ui.text(r, n.place, 12, p.sec, { scale: 0.7 });
+  if (n.changed) { ui.space(r, 5); L.say(r, '教室有改', 11, p, 'orange', { weight: 'semibold' }); }
+  ui.space(r, 5);
+  ui.fill(r);
+  if (n.at) {
+    countdown(ui, env, r, n.at, 15, p.tone(n.exam ? 'red' : L.accent), { weight: 'semibold' });
+    ui.space(r, 2);
+    ui.text(r, n.verb, 12, p.sec);
+  } else ui.text(r, `${day.today ? '' : `${T.relDayLabel(env.ctx.today, day.key)} `}${n.time}`, 14, p.tone(L.accent), { weight: 'semibold', design: 'Rounded' });
+  return r;
+}
+
+// ---------------------------------------------------------------- week grid
+
+function drawCell(ui, L, parent, list, h, day, ctx) {
+  if (!list.length) return ui.fill(ui.row(parent, { h, r: 9, bg: L.dim(L.page).bg }));
+  const gap = 2;
+  const show = list.length > 3 ? list.slice(0, 2) : list;
+  const parts = show.length + (list.length > 3 ? 1 : 0);
+  const each = (h - gap * (parts - 1)) / parts;
+  const box = parts > 1 ? ui.col(parent, { h, gap }) : parent;
+  for (const b of show) {
+    const on = b.startAt <= ctx.now && ctx.now < b.endAt;
+    const p = L.tile(b.exam ? 'red' : hueOf(b.course, ctx.courses), on ? 0.6 : day.today ? 0.38 : day.past ? 0.13 : 0.22, L.page);
+    const text = day.past && !day.today ? p.sec : p.text;
+    const q = ui.col(box, { h: each, r: parts > 1 ? 6 : 9, bg: p.bg, pad: [0, 5, 0, 6] });
+    const second = b.exam ? b.exam.type : roomShort(b.course.room);
+    const two = each >= 30;
+    ui.space(q, two ? (each - 28) / 2 : Math.max(0, (each - (each < 15 ? 11 : 13)) / 2));
+    ui.text(q, shortOf(b.course), two ? 12 : each < 15 ? 9 : 10.5, text, { weight: 'semibold', scale: 0.7 });
+    if (two) { ui.space(q, 1); ui.text(q, second, 10, b.exam ? text : p.sec, { weight: 'medium', scale: 0.7 }); }
+    ui.fill(ui.row(q)); // stretches the cell to the column
+  }
+  if (parts > show.length) {
+    const p = L.dim(L.page);
+    const q = ui.row(box, { h: each, r: 6, bg: p.bg, pad: [0, 5, 0, 6] });
+    ui.text(q, `還有 ${list.length - show.length} 堂`, 9, p.sec, { scale: 0.7 });
+    ui.fill(q);
+  }
+  return box;
+}
+
+function drawWeek(ui, env, L, w, week, o = {}) {
+  const { ctx } = env;
+  const p = L.page;
+  const heights = rowHeights(week.rows, GRID_H, 4);
+  const r = ui.row(w, { gap: 4, align: 'top' });
+  ui.tap(r, { url: env.link('class') }, '課表');
+  const lab = ui.col(r, { w: 30, gap: 4 });
+  ui.space(lab, 16);
+  week.rows.forEach((row, i) => {
+    const q = ui.col(lab, { h: heights[i] });
+    ui.text(q, row.label, 9.5, p.ter, { weight: 'medium', design: 'Rounded', scale: 0.8 });
+  });
+  for (const d of week.days) {
+    const c = ui.col(r, { gap: 4 });
+    const on = d.today && !o.plain;
+    const t = on ? L.tile(L.accent, 1, L.page) : p;
+    const hd = ui.row(c, { h: 16, r: 8, ...(on ? { bg: t.bg } : {}) });
+    ui.fill(hd);
+    ui.text(hd, d.name, 11.5, t.text, { weight: on ? 'bold' : 'semibold' });
+    ui.space(hd, 3);
+    ui.text(hd, d.md, 9.5, on ? t.text : p.sec, { design: 'Rounded', weight: 'medium' });
+    if (d.exam && !d.off) { ui.space(hd, 3); ui.row(hd, { w: 4, h: 4, r: 2, bg: on ? t.text : p.tone('orange', 3) }); }
+    ui.fill(hd);
+    if (d.off) {
+      const q = L.dim(L.page);
+      const s = ui.col(c, { h: heights.reduce((a, b) => a + b, 0) + 4 * (heights.length - 1), r: 9, bg: q.bg, pad: [0, 3, 0, 3] });
+      ui.fill(s);
+      ui.centered(s, (x) => ui.text(x, d.off.label, 12, q.sec, { weight: 'semibold' }));
+      if (d.off.name) { ui.space(s, 2); ui.centered(s, (x) => ui.text(x, d.off.name, 9.5, q.ter, { scale: 0.6 })); }
+      ui.fill(s);
+    } else d.cells.forEach((list, i) => drawCell(ui, L, c, list, heights[i], d, ctx));
+  }
+}
+
+// ---------------------------------------------------------------- term
+
+function segments(ui, L, parent, list, p, h = 8) {
+  const r = ui.row(parent, { gap: 3, h });
+  for (const s of list) {
+    const color = s.state === 'now' ? p.text : s.exam && s.state === 'next' ? p.tone('orange', 3) : s.state === 'done' ? p.tone(L.accent, 3) : p.well;
+    ui.fill(ui.row(r, { h, r: 3, bg: color }));
+  }
+}
+
+function drawTerm(ui, env, L, w, term) {
+  const p = L.card;
+  const c = L.box(w, p, { pad: [7, 11, 8, 11] });
+  ui.tap(c, { url: env.link('class') }, '學期進度');
+  const a = ui.row(c, { h: 17 });
+  ui.text(a, `第 ${term.week} 週`, 13.5, p.text, { weight: 'semibold', design: 'Rounded' });
+  ui.text(a, `／共 ${term.total} 週`, 12, p.sec);
+  ui.fill(a);
+  ui.text(a, term.text, 12, p.sec, { weight: 'medium' });
+  ui.space(c, 5);
+  segments(ui, L, c, termSegments(term), p);
+}
+
+// ---------------------------------------------------------------- winter break and after
+
+// Weeks of the break as segments, like the term's.
+function breakModel(ctx) {
+  const sem = ctx.cfg.semester || {};
+  if (!sem.nextSemesterStart) return null;
+  const from = sem.winterBreakStart || ctx.today;
+  const total = Math.max(1, Math.ceil(T.diffDays(from, sem.nextSemesterStart) / 7));
+  const week = Math.floor(T.diffDays(from, ctx.today) / 7) + 1;
+  return { days: T.diffDays(ctx.today, sem.nextSemesterStart), day: T.diffDays(from, ctx.today) + 1, when: T.mdw(sem.nextSemesterStart), term: { week, total, exams: [] } };
+}
+
+function drawBreak(ui, env, L, w, b) {
+  const p = L.card;
+  const c = L.box(w, p, { pad: [10, 14, 12, 14] });
+  ui.tap(c, { url: env.link('agenda') }, '開學倒數');
+  const a = ui.row(c);
+  ui.text(a, String(b.days), 50, p.text, { weight: 'bold', design: 'Rounded' });
+  ui.space(a, 8);
+  const t = ui.col(a, { gap: 2 });
+  ui.text(t, '天後開學', 17, p.text, { weight: 'semibold' });
+  ui.text(t, b.when, 13, p.sec);
+  ui.fill(a);
+  const r = ui.col(a, { gap: 2 });
+  ui.text(r, `寒假第 ${b.day} 天`, 13, p.tone(L.accent), { weight: 'semibold' });
+  ui.text(r, `第 ${b.term.week} 週／共 ${b.term.total} 週`, 11.5, p.sec);
+  ui.space(c, 9);
+  segments(ui, L, c, termSegments(b.term), p, 9);
+}
+
+function drawDates(ui, env, L, w) {
+  const agenda = require('./agenda');
+  const f = env.ctx.focus;
+  const own = agenda.heroItem(f.hero, env.ctx);
+  const list = [...(own && own.kind === 'date' ? [own] : []), ...f.items.filter((i) => i.kind === 'date' && i.id !== 'date:term')].slice(0, 5);
+  const p = L.card;
+  if (!list.length) return false;
+  const c = L.box(w, p, { pad: [8, 11, 8, 11] });
+  const a = ui.row(c, { h: 16 });
+  ui.text(a, '這個寒假別忘了', 12, p.sec, { weight: 'semibold' });
+  ui.fill(a);
+  ui.text(a, '按圓圈就算完成', 11, p.ter);
+  ui.space(c, 2);
+  for (const i of list) agenda.drawRow(ui, env, L, c, i, 'dates', 27);
+  ui.fill(c);
+  return true;
+}
+
+function drawHint(ui, env, L, w) {
+  const p = L.card;
+  const c = L.box(w, p, { v: false, h: 32, pad: [0, 11, 0, 11] });
+  ui.tap(c, { url: env.link('class') }, '新學期課表');
+  ui.icon(c, 'pencil.circle.fill', 16, p.tone(L.accent, 3));
+  ui.space(c, 7);
+  ui.text(c, '選完課把課號給 Claude，這裡就會換成新課表', 12.5, p.sec, { scale: 0.7 });
+  ui.fill(c);
+}
+
+function render(ui, env, L, w) {
+  const { ctx } = env;
+  const info = ctx.todayInfo;
+  const head = (title, sub) => { header(ui, env, L, w, { icon: 'book.fill', title, sub }); ui.space(w, SIZE.gap); };
+  if (info.afterTerm) {
+    head('課表', ctx.focus.date);
+    message(ui, L, w, { icon: 'pencil.circle.fill', title: '新學期課表還沒設定', text: '選完課把課號給 Claude，這裡就會換成新課表', url: env.link('class') });
+    ui.space(w, SIZE.gap);
+    return;
+  }
+  const b = info.winterBreak ? breakModel(ctx) : null;
+  if (b) {
+    head('課表', `${ctx.focus.date}・寒假`);
+    drawBreak(ui, env, L, w, b);
+    ui.space(w, SIZE.gap);
+    if (drawDates(ui, env, L, w)) ui.space(w, SIZE.gap);
+    else { drawWeek(ui, env, L, w, weekModel(ctx, T.addDays(ctx.cfg.semester.winterBreakStart || ctx.today, -14)), { plain: true }); ui.fill(w); }
+    drawHint(ui, env, L, w);
+    ui.space(w, SIZE.gap);
+    return;
+  }
+  const day = timelineDay(ctx);
+  const key = day ? day.key : ctx.today;
+  const week = weekModel(ctx, key);
+  const weeks = Math.round(T.diffDays(T.weekStart(ctx.today), week.monday) / 7);
+  const range = `${T.md(week.monday)}–${T.md(T.addDays(week.monday, 4))}`;
+  const exam = week.days.map((d) => dayInfo(d.key, ctx.cfg.semester || {}).exam).find(Boolean);
+  head(weeks === 1 ? '下週課表' : weeks > 1 ? '課表' : '本週課表', `${range}${exam ? `・${exam.label}` : ''}`);
+  if (day) drawTimeline(ui, env, L, w, day);
+  else message(ui, L, w, { icon: 'checkmark.circle.fill', title: '這學期的課上完了', text: ctx.cfg.semester && ctx.cfg.semester.winterBreakStart ? `寒假 ${T.mdw(ctx.cfg.semester.winterBreakStart)}開始` : '' });
+  ui.fill(w);
+  drawWeek(ui, env, L, w, week);
+  ui.fill(w);
+  if (ctx.term) {
+    drawTerm(ui, env, L, w, ctx.term);
+    ui.fill(w);
+  }
+}
+
+module.exports = { render, timelineDay, lanesOf, axisOf, piecesOf, nextLine, weekModel, rowHeights, termSegments, breakModel, examIn, roomShort };
+}, {"../../lib/time":"src/lib/time.js","../schedule":"src/widget/schedule.js","../semester":"src/widget/semester.js","../draw":"src/widget/draw.js","../focus":"src/widget/focus.js","./look":"src/widget/pages/look.js","./parts":"src/widget/pages/parts.js","./agenda":"src/widget/pages/agenda.js"}],
 
 "src/widget/reminders.js": [function (module, exports, require) {
 'use strict';
@@ -4923,11 +5874,695 @@ module.exports = require('./bento');
 module.exports = require('./bento');
 }, {"./bento":"src/widget/styles/bento.js"}],
 
+"src/widget/styles/play-covers.js": [function (module, exports, require) {
+'use strict';
+// Album covers for 正在播放: one per course, plus one per kind of thing that can be "played".
+// Each cover is a few flat shapes on a 120×120 sheet, drawn through a small painter, so the same
+// drawing becomes the textured picture in art/ (scripts/art/play.js), the 34 pt covers in the queue,
+// and the big cover whenever its picture hasn't been downloaded yet.
+
+const RAD = Math.PI / 180;
+const at = (cx, cy, r, deg) => [cx + r * Math.cos(deg * RAD), cy + r * Math.sin(deg * RAD)];
+
+// Circular arc as Bézier curves; angles in degrees, clockwise from 3 o'clock.
+function arc(cx, cy, r, a0, a1) {
+  const n = Math.max(1, Math.ceil(Math.abs(a1 - a0) / 90 - 1e-9));
+  const d = (a1 - a0) / n;
+  const k = (4 / 3) * Math.tan((d * RAD) / 4) * r;
+  const out = [];
+  for (let i = 0; i < n; i++) {
+    const [s, e] = [a0 + d * i, a0 + d * (i + 1)];
+    const [x0, y0] = at(cx, cy, r, s);
+    const [x1, y1] = at(cx, cy, r, e);
+    out.push(['C', x0 - k * Math.sin(s * RAD), y0 + k * Math.cos(s * RAD), x1 + k * Math.sin(e * RAD), y1 - k * Math.cos(e * RAD), x1, y1]);
+  }
+  return out;
+}
+
+// Everything is built from the painter's fill / circle / ring / rect.
+function kit(p) {
+  const poly = (pts, color, a) => p.fill([...pts.map(([x, y], i) => [i ? 'L' : 'M', x, y]), ['Z']], color, a);
+  return {
+    ...p,
+    poly,
+    // Straight bar with round (default) or square ends.
+    bar(x0, y0, x1, y1, w, color, square) {
+      const len = Math.hypot(x1 - x0, y1 - y0) || 1;
+      const [nx, ny] = [(-(y1 - y0) / len) * (w / 2), ((x1 - x0) / len) * (w / 2)];
+      poly([[x0 + nx, y0 + ny], [x1 + nx, y1 + ny], [x1 - nx, y1 - ny], [x0 - nx, y0 - ny]], color);
+      if (!square) { p.circle(x0, y0, w / 2, color); p.circle(x1, y1, w / 2, color); }
+    },
+    // Part of a disc from angle a0 to a1; a half disc is cut straight, a quarter goes to the centre.
+    slice(cx, cy, r, a0, a1, color, a) {
+      const [x, y] = at(cx, cy, r, a0);
+      const start = Math.abs(a1 - a0) === 180 ? [['M', x, y]] : [['M', cx, cy], ['L', x, y]];
+      p.fill([...start, ...arc(cx, cy, r, a0, a1), ['Z']], color, a);
+    },
+    // Thick arc between two radii.
+    band(cx, cy, r0, r1, a0, a1, color, a) {
+      p.fill([['M', ...at(cx, cy, r1, a0)], ...arc(cx, cy, r1, a0, a1), ['L', ...at(cx, cy, r0, a1)], ...arc(cx, cy, r0, a1, a0), ['Z']], color, a);
+    },
+    plus(cx, cy, size, w, color) {
+      p.rect(cx - w / 2, cy - size / 2, w, size, color);
+      p.rect(cx - size / 2, cy - w / 2, size, w, color);
+    },
+  };
+}
+
+const COVERS = {
+  // ---- courses
+  cpp: { // C++: the C is the ring, with its two plus signs
+    glow: ['#FF5A36', '#7B2FF0', '#1180A6', '#4A149A', '#2A0F48'],
+    draw(p) {
+      p.bg('#FF4F2E');
+      p.circle(30, 96, 62, '#1B1464');
+      p.band(30, 96, 18, 41, 34, 326, '#FFB400');
+      p.circle(30, 96, 18, '#FF4F2E');
+      p.plus(90, 34, 40, 12, '#FFF4E0');
+      p.plus(90, 86, 40, 12, '#FFF4E0');
+    },
+  },
+  calc: { // an integral sign over the bars of its sum
+    glow: ['#F0566C', '#A8184E', '#2C4BB4', '#2A1450', '#2A0B24'],
+    draw(p) {
+      p.bg('#F3EADB');
+      [18, 27, 39, 52, 62, 68, 70, 67].forEach((h, i) => p.rect(i * 15, 120 - h, 15.2, h, i % 2 ? '#2B3FBF' : '#16204F'));
+      p.stroke([['M', 82, 25], ['C', 76, 9, 61, 12, 57.5, 34], ['C', 54.5, 53, 53, 67, 50.5, 86], ['C', 47.5, 108, 32, 111, 26, 95]], '#E4263D', 12.5);
+      p.circle(82, 25, 9.4, '#E4263D');
+      p.circle(26, 95, 9.4, '#E4263D');
+    },
+  },
+  digital: { // a NAND gate
+    glow: ['#4A6BFF', '#0E93B4', '#4B22C8', '#0C1F78', '#0A1140'],
+    draw(p) {
+      p.bg('#2742F5');
+      p.rect(0, 35, 40, 11, '#FFD23F');
+      p.rect(0, 74, 40, 11, '#FFD23F');
+      p.fill([['M', 28, 16], ['L', 52, 16], ...arc(52, 60, 44, -90, 90), ['L', 28, 104], ['Z']], '#FFF6E6');
+      p.slice(52, 60, 25, -90, 90, '#0D1440');
+      p.rect(41, 35, 11.2, 50, '#0D1440');
+      p.circle(103, 60, 10, '#FF5A3C');
+      p.rect(112, 55, 8, 10, '#FF5A3C');
+    },
+  },
+  chem: { // a flask at work
+    glow: ['#FF7DA3', '#7E3CC4', '#0E8496', '#5A1650', '#2C0B38'],
+    draw(p) {
+      p.bg('#FF9DB4');
+      p.circle(96, 26, 15, '#FFD23F');
+      p.poly([[48, 16], [72, 16], [72, 46], [106, 106], [14, 106], [48, 46]], '#FFF6EA');
+      p.poly([[37.8, 64], [82.2, 64], [106, 106], [14, 106]], '#0B6E78');
+      p.rect(42, 10, 36, 9, '#0D2E3E');
+      p.circle(52, 88, 9, '#FFD23F');
+      p.circle(73, 80, 5.5, '#FF9DB4');
+      p.circle(80, 95, 4, '#FFF6EA');
+      p.circle(61, 72, 3.4, '#FFF6EA');
+    },
+  },
+  chinese: { // 「」 around two halves of one question
+    glow: ['#8C2418', '#D0301C', '#86143A', '#260A0C', '#1C080A'],
+    draw(p) {
+      p.bg('#16130F');
+      p.rect(16, 16, 46, 14, '#F5EBD8');
+      p.rect(16, 16, 14, 60, '#F5EBD8');
+      p.rect(58, 90, 46, 14, '#F5EBD8');
+      p.rect(90, 44, 14, 60, '#F5EBD8');
+      p.slice(60, 55, 21, 90, 270, '#F0452F');
+      p.slice(60, 65, 21, -90, 90, '#B4281B');
+    },
+  },
+  business: { // collar and tie
+    glow: ['#21A070', '#0F6E92', '#0C6A52', '#06362A', '#07281F'],
+    draw(p) {
+      p.bg('#0E4A39');
+      p.poly([[22, 0], [98, 0], [60, 92]], '#FFF3DF');
+      p.poly([[0, 0], [22, 0], [60, 92], [60, 120], [0, 120]], '#0A372B');
+      p.poly([[22, 0], [46, 0], [60, 20], [38, 44]], '#F4C9A8');
+      p.poly([[98, 0], [74, 0], [60, 20], [82, 44]], '#F4C9A8');
+      p.poly([[50, 17], [70, 17], [66, 33], [54, 33]], '#D94F30');
+      p.poly([[54, 33], [66, 33], [75, 92], [60, 108], [45, 92]], '#FF7A55');
+      p.poly([[52.3, 44], [68, 51.5], [69.2, 59.5], [51.1, 52]], '#FFD27A');
+      p.poly([[49.6, 62], [71.3, 71], [72.5, 79], [48.4, 70]], '#FFD27A');
+    },
+  },
+  computer: { // 0 1 / 1 0
+    glow: ['#FFA51E', '#E4461C', '#9A2078', '#5C1430', '#38101C'],
+    draw(p) {
+      p.bg('#FFC814');
+      p.rect(60, 0, 60, 60, '#141210');
+      p.rect(0, 60, 60, 60, '#F6EFE2');
+      p.rect(60, 60, 60, 60, '#F0502B');
+      p.ring(30, 30, 15.5, 11, '#141210');
+      p.rect(84.5, 9, 11, 42, '#FFC814');
+      p.rect(24.5, 69, 11, 42, '#141210');
+      p.ring(90, 90, 15.5, 11, '#F6EFE2');
+    },
+  },
+  physics: { // one swing of a pendulum
+    glow: ['#7E52FF', '#E23E80', '#2458E6', '#2A1078', '#1C0C48'],
+    draw(p) {
+      p.bg('#5B2CEB');
+      const swing = [-38, -25.5, -12.8, 0, 12.8, 25.5, 38];
+      swing.forEach((d) => p.bar(60, 14, ...at(60, 14, 77, 90 - d), 1.6, '#C9B6FF', true));
+      ['#7C55F2', '#9A5CE8', '#BE5FD0', '#E063A8', '#F96E7C', '#FF8A55', '#FFC93C'].forEach((color, i) => p.circle(...at(60, 14, 77, 90 - swing[i]), 10.8, color));
+      p.rect(34, 9, 52, 6.5, '#FFF4E0');
+      p.circle(60, 16, 5, '#FFF4E0');
+    },
+  },
+  // ---- everything else
+  exam: { // an answer sheet
+    glow: ['#FF5266', '#7A22BC', '#B0123A', '#3C0820', '#2C0714'],
+    draw(p) {
+      p.bg('#DB2340');
+      const marked = [1, 3, 0, 2, 4];
+      for (let y = 0; y < 5; y++) for (let x = 0; x < 5; x++) p.circle(18 + x * 21, 18 + y * 21, 8.4, marked[y] === x ? '#1A0A10' : '#FFEDE3');
+      p.circle(18 + 4 * 21, 18 + 4 * 21, 8.4, '#FFC93C');
+    },
+  },
+  deadline: { // the sand is running
+    glow: ['#FF9A30', '#E03418', '#962070', '#521030', '#340D18'],
+    draw(p) {
+      p.bg('#FF8E1C');
+      p.poly([[22, 18], [98, 18], [64, 60], [98, 102], [22, 102], [56, 60]], '#241208');
+      p.poly([[42, 31], [78, 31], [60, 53.5]], '#FFF1DA');
+      p.rect(59, 50, 2, 40, '#FFF1DA');
+      p.slice(60, 95, 22, 180, 360, '#FFF1DA');
+      p.rect(16, 11, 88, 9, '#FFF1DA');
+      p.rect(16, 100, 88, 9, '#FFF1DA');
+    },
+  },
+  table: { // a round table seen from above, also a speech bubble
+    glow: ['#5FB6F4', '#4657E6', '#0F8494', '#0C2A6C', '#0A1C48'],
+    draw(p) {
+      p.bg('#7CC9F8');
+      p.poly([[109, 42], [84, 68], [111, 88]], '#17317C');
+      p.circle(77, 42, 32, '#17317C');
+      p.poly([[10, 69], [40, 97], [8, 112]], '#FFF6E6');
+      p.circle(45, 69, 35, '#FFF6E6');
+      ['#FF5A3C', '#FFC02E', '#17317C'].forEach((color, i) => p.circle(27 + i * 18, 69, 6.4, color));
+    },
+  },
+  todo: { // done!
+    glow: ['#32CF8C', '#0E86AA', '#17804A', '#074030', '#062C1E'],
+    draw(p) {
+      p.bg('#13B36B');
+      p.circle(60, 60, 47, '#0B3B2A');
+      p.bar(35, 61, 53, 79, 14, '#FFF3DC');
+      p.bar(53, 79, 87, 42, 14, '#FFF3DC');
+    },
+  },
+  notice: { // megaphone
+    glow: ['#FF55A8', '#7D32F2', '#CC1C66', '#4A0838', '#34072C'],
+    draw(p) {
+      p.bg('#E32B82');
+      for (const r of [22, 38, 54]) p.band(64, 56, r, r + 8, -36, 36, '#FFC93C');
+      p.poly([[34, 78], [50, 78], [56, 106], [42, 106]], '#2A0B2E');
+      p.poly([[24, 42], [76, 18], [76, 94], [24, 70]], '#FFF3E4');
+      p.rect(12, 42, 18, 28, '#2A0B2E');
+    },
+  },
+  market: { // bars and a line
+    glow: ['#5AA2FF', '#2B50CC', '#0F7486', '#0C2458', '#0A1838'],
+    draw(p) {
+      p.bg('#10204A');
+      [58, 40, 66, 48, 74, 54].forEach((h, i) => p.rect(9 + i * 18, 120 - h, 12, h, i % 2 ? '#F2B63D' : '#FFF1D6'));
+      p.stroke([['M', 15, 46], ['L', 33, 24], ['L', 51, 40], ['L', 69, 18], ['L', 87, 34], ['L', 105, 22]], '#5AA2FF', 5);
+      p.circle(15, 46, 5, '#5AA2FF');
+      p.circle(105, 22, 7.5, '#5AA2FF');
+    },
+  },
+  train: { // high-speed rail, coming in
+    glow: ['#4C8CDC', '#3A4FCC', '#0F7C9A', '#0C2C5C', '#0A1C38'],
+    draw(p) {
+      p.bg('#17365C');
+      p.circle(84, 44, 27, '#FF8129');
+      p.fill([['M', 0, 46], ['L', 50, 46], ['C', 80, 46, 103, 64, 113, 84], ['C', 116, 91, 112, 96, 104, 96], ['L', 0, 96], ['Z']], '#FFF8EE');
+      p.fill([['M', 60, 53], ['C', 76, 55, 87, 62, 95, 71], ['L', 71, 71], ['C', 64, 71, 60, 67, 60, 61], ['Z']], '#0C1E36');
+      p.rect(6, 56, 15, 13, '#0C1E36');
+      p.rect(28, 56, 15, 13, '#0C1E36');
+      p.fill([['M', 0, 79], ['L', 110, 79], ['C', 112, 82, 113.5, 85, 114, 88], ['L', 0, 88], ['Z']], '#FF8129');
+      p.rect(0, 102, 120, 4, '#FFF8EE');
+      p.rect(0, 14, 40, 3.4, '#6F93BE');
+      p.rect(14, 24, 34, 3.4, '#6F93BE');
+    },
+  },
+  school: { // a new book
+    glow: ['#B49CFF', '#D64A92', '#3F54DC', '#2A1C7C', '#1C144C'],
+    draw(p) {
+      p.bg('#C3B1FF');
+      p.circle(60, 40, 25, '#FF7A3D');
+      p.poly([[60, 52], [12, 38], [12, 94], [60, 108]], '#FFF6E6');
+      p.poly([[60, 52], [108, 38], [108, 94], [60, 108]], '#1C2261');
+      for (const k of [0, 1, 2]) {
+        p.poly([[21, 55 + k * 13], [51, 63.75 + k * 13], [51, 69.75 + k * 13], [21, 61 + k * 13]], '#1C2261');
+        p.poly([[99, 55 + k * 13], [69, 63.75 + k * 13], [69, 69.75 + k * 13], [99, 61 + k * 13]], '#C3B1FF');
+      }
+    },
+  },
+  break: { // 西子灣, evening
+    glow: ['#1BB2B2', '#EC4E78', '#0E70A8', '#064C64', '#063048'],
+    draw(p) {
+      p.bg('#0E8A92');
+      p.circle(60, 72, 34, '#FFD166');
+      p.rect(0, 76, 120, 44, '#073B4C');
+      [[84, 60], [92, 44], [100, 28], [108, 14]].forEach(([y, w]) => p.rect(60 - w / 2, y - 1.6, w, 3.2, '#FFD166'));
+      p.rect(0, 26, 34, 3.4, '#BDEBE4');
+      p.rect(12, 34, 44, 3.4, '#BDEBE4');
+      p.rect(84, 18, 36, 3.4, '#BDEBE4');
+    },
+  },
+  free: { // a cup of coffee from above
+    glow: ['#F07A40', '#C2302C', '#84225A', '#481420', '#2C0F16'],
+    draw(p) {
+      p.bg('#D9603B');
+      p.circle(57, 63, 48, '#FFF3E0');
+      p.bar(80, 40, 91, 29, 13, '#1E5F5B');
+      p.circle(57, 63, 34, '#1E5F5B');
+      p.circle(57, 63, 27, '#3A1C10');
+      p.band(57, 63, 14, 20, 150, 285, '#C98550');
+    },
+  },
+  // ---- patterns for courses that aren't listed above, and for ordinary events
+  mix0: {
+    glow: ['#FF6B6E', '#C62C7C', '#2F6FE8', '#201C68', '#181844'],
+    draw(p) {
+      p.bg('#FFF1DC');
+      p.rect(0, 0, 60, 60, '#1B2A6B');
+      p.slice(60, 60, 60, 180, 270, '#FF5A5F');
+      p.circle(90, 30, 22, '#FFB92E');
+      p.slice(0, 120, 60, -90, 0, '#2D7DD2');
+      p.slice(0, 120, 28, -90, 0, '#FFF1DC');
+      p.rect(60, 60, 60, 60, '#FF5A5F');
+      p.slice(60, 90, 30, -90, 90, '#1B2A6B');
+      p.slice(90, 90, 30, -90, 90, '#FFB92E');
+    },
+  },
+  mix1: {
+    glow: ['#21B7A8', '#3560DC', '#A82C8C', '#0C3458', '#0A2440'],
+    draw(p) {
+      p.bg('#0FA396');
+      for (const [r, color] of [[104, '#FFF1DC'], [82, '#F2578A'], [60, '#1C2561'], [38, '#FFC233'], [17, '#FFF1DC']]) p.slice(0, 120, r, -90, 0, color);
+      p.circle(96, 24, 14, '#1C2561');
+    },
+  },
+  mix2: {
+    glow: ['#4660F0', '#7E32CC', '#D22C60', '#2A1258', '#1E0E40'],
+    draw(p) {
+      p.bg('#F4B02E');
+      p.poly([[0, 0], [120, 0], [0, 120]], '#1D2B8C');
+      p.circle(60, 60, 34, '#FFF1DC');
+      p.slice(60, 60, 34, -45, 135, '#E23D5C');
+      p.circle(20, 20, 9, '#F4B02E');
+      p.circle(100, 100, 9, '#1D2B8C');
+    },
+  },
+  mix3: {
+    glow: ['#7FCB3C', '#1F8FD6', '#7A3FE8', '#143470', '#10224C'],
+    draw(p) {
+      p.bg('#FFF1DC');
+      const petal = (x, y, dx, dy, color) => p.fill([['M', x, y], ...(dx * dy > 0 ? arc(x + dx * 52, y, 52, dx > 0 ? 180 : 0, dx > 0 ? 90 : -90) : arc(x + dx * 52, y, 52, dx > 0 ? 180 : 0, dx > 0 ? 270 : 90)), ...(dx * dy > 0 ? arc(x, y + dy * 52, 52, dx > 0 ? 0 : 180, dx > 0 ? -90 : 90) : arc(x, y + dy * 52, 52, dx > 0 ? 0 : 180, dx > 0 ? 90 : 270)), ['Z']], color);
+      petal(60, 60, -1, -1, '#6C3BE4');
+      petal(60, 60, 1, -1, '#1F8FE0');
+      petal(60, 60, 1, 1, '#17B07A');
+      petal(60, 60, -1, 1, '#FF5A5F');
+      p.circle(60, 60, 13, '#FFB92E');
+    },
+  },
+};
+
+module.exports = { COVERS, kit, arc };
+}, {}],
+
 "src/widget/styles/play.js": [function (module, exports, require) {
 'use strict';
-// Placeholder until this style is drawn; looks like 資訊磚.
-module.exports = require('./bento');
-}, {"./bento":"src/widget/styles/bento.js"}],
+// 正在播放: a music player. The hero is the track, its album cover is the course (or the kind of
+// thing it is), the scrubber is the time passing, and the queue is what comes next. ⏮ ⏭ step through
+// the queue (state.play.n); every other day the record comes out of its sleeve.
+
+const T = require('../../lib/time');
+const { createCanvas, estimate } = require('../draw');
+const { matchCourses } = require('../focus');
+const { COVERS, kit } = require('./play-covers');
+
+const HOUR = 3600000;
+const COVER = 108;
+const DISC = 26; // how far the record sticks out
+const CONTENT = 312; // width between the margins on the user's phone
+
+// ---------------------------------------------------------------- covers
+
+const COURSE = { EE1301B: 'cpp', EE1003B: 'calc', EE1700B: 'digital', CHEM115: 'chem', GENL0001J: 'chinese', GESP408: 'business', EE1300B: 'computer', PHY102E: 'physics' };
+// Next term's courses find a cover by name; the rest get one of the patterns, always the same one.
+const SUBJECTS = [
+  [/微積分|calculus/i, 'calc'], [/物理|physics/i, 'physics'], [/化學|chem/i, 'chem'], [/數位|邏輯|digital|logic/i, 'digital'], [/程式|C\+\+|programming/i, 'cpp'],
+  [/計算機|計概|computer/i, 'computer'], [/商務|business/i, 'business'], [/中文|國文|chinese/i, 'chinese'], [/英文|英語|english/i, 'table'],
+];
+const THINGS = [[/高鐵|[台臺]鐵|火車|車票/, 'train'], [/吃飯|聚餐|咖啡|[早午晚]餐/, 'free'], [/寒假|暑假|放假|連假|春節|過年/, 'break'], [/English|Job Talk|英文|英語/i, 'table']];
+const KINDS = { exam: 'exam', review: 'exam', deadline: 'deadline', opening: 'table', activity: 'table', todo: 'todo', notice: 'notice', market: 'market', macro: 'market', term: 'break', date: 'school', free: 'free' };
+
+const pattern = (s) => `mix${[...String(s)].reduce((a, ch) => (a * 31 + ch.codePointAt(0)) % 9973, 7) % 4}`;
+const byName = (list, s) => (list.find(([re]) => re.test(s)) || [])[1];
+const courseCover = (c) => COURSE[c.id] || byName(SUBJECTS, `${c.name} ${c.nameEn || ''}`) || pattern(c.id);
+
+// o: a hero or a list item. A course wins ("微積分 閱卷" gets the calculus cover), then what the title
+// says ("高鐵…"), then the kind.
+function coverOf(o, courses) {
+  const title = String(o.title || o.name || '');
+  let course = o.course || null;
+  if (!course && o.kind === 'class') course = courses.find((c) => String(o.id).endsWith(`:${c.id}`)) || null;
+  if (!course && ['exam', 'review', 'deadline', 'todo'].includes(o.kind)) {
+    const hits = matchCourses(title, courses);
+    if (hits.length === 1) course = hits[0];
+  }
+  if (course) return courseCover(course);
+  const word = ['event', 'date', 'todo', 'deadline', 'notice'].includes(o.kind) ? byName(THINGS, title) : null;
+  return word || KINDS[o.kind] || pattern(title);
+}
+
+// ---------------------------------------------------------------- the track
+
+const dayName = (i) => (i.days <= 0 ? '今天' : i.days === 1 ? '明天' : i.days === 2 ? '後天' : i.dateText);
+const START = { exam: '開演', class: '上課', opening: '開放預約', macro: '公布' };
+const startWord = (kind) => (kind in START ? START[kind] : ['event', 'activity', 'review', 'date'].includes(kind) ? '開始' : '');
+const spaced = (...parts) => parts.filter(Boolean).join(' ');
+
+// { kicker, name, type, sub, extra, progress, left, since, mid, target, right, playing, url, tab }
+function heroTrack(h, env) {
+  const t = { name: h.name, type: h.type, sub: h.place ? `${h.place}${h.placeNote ? `（${h.placeNote}）` : ''}` : '', extra: '', progress: h.progress, left: h.progressLabel, since: null, mid: '', target: h.target, right: '', playing: false, url: h.url, tab: h.tab };
+  const timed = /^\d{1,2}:\d{2}$/.test(h.big);
+  if (!h.target) t.right = h.unit ? `剩 ${h.big} ${h.unit}` : h.day;
+  if (h.kind === 'now' || h.verb === '後結束') {
+    // Where the class or exam began, from how far along it is.
+    const p = Math.min(0.999, h.progress);
+    t.playing = true;
+    t.since = new Date((env.now.getTime() - p * h.target.getTime()) / (1 - p));
+    t.kicker = `正在播放・${h.label}`;
+    t.mid = `${h.big} ${h.kind === 'now' ? '下課' : '結束'}`;
+    t.extra = h.course && h.course.teacher ? h.course.teacher : '';
+  } else if (h.kind === 'term') {
+    const nth = /第 \d+ 天/.exec(h.label);
+    Object.assign(t, { playing: true, kicker: '正在播放', name: '寒假', sub: nth ? nth[0] : h.label, extra: h.name === '開學' ? `${h.when} 開學` : h.name });
+  } else if (h.kind === 'free') {
+    const min = T.parts(env.now).minutes;
+    Object.assign(t, { kicker: `${h.label}・${h.when}`, playing: true, progress: min / 1440, left: `今天過了 ${Math.round((min / 1440) * 100)}%`, right: '', sub: '想做什麼都可以' });
+  } else if (h.kind === 'class') {
+    t.kicker = `${h.label} ${h.big} 上課`;
+    t.extra = h.course && h.course.teacher ? h.course.teacher : '';
+  } else if (h.kind === 'deadline') t.kicker = timed ? `快截止了・${h.day} ${h.big}` : `快截止了・${h.day}`;
+  else if (h.kind === 'todo') {
+    t.kicker = timed ? `待辦・${h.day} ${h.big}` : `待辦・${h.day}`;
+    if (h.color === 'red' && !timed) t.sub = '已過期';
+  } else if (timed) t.kicker = spaced(h.day, h.big, startWord(h.kind));
+  else t.kicker = h.when.startsWith(h.day) ? h.when : `${h.day}・${h.when.replace(' ', '')}`;
+  return t;
+}
+
+function itemTrack(i, env) {
+  const left = i.at - env.now;
+  const live = i.time && left > 0 && left < 36 * HOUR;
+  const span = left <= 48 * HOUR ? [48 * HOUR, '48 小時倒數'] : i.days <= 7 ? [7 * T.DAY_MS, '一週倒數'] : i.days <= 30 ? [30 * T.DAY_MS, '30 天倒數'] : [62 * T.DAY_MS, '兩個月倒數'];
+  const about = i.tentative ? '約 ' : '';
+  const word = i.kind === 'deadline' || i.kind === 'notice' ? '截止' : i.time ? startWord(i.kind) : '';
+  return {
+    kicker: i.kind === 'todo' ? `待辦・${spaced(dayName(i), i.time)}` : `${about}${spaced(dayName(i), i.time, word)}`,
+    name: i.title, type: '', sub: i.place ? `${i.place}${i.note === '平常教室' ? '（平常教室）' : ''}` : i.note || '', extra: '',
+    progress: Math.max(0, 1 - left / span[0]), left: span[1], since: null, mid: '', target: live ? i.at : null,
+    right: i.days <= 2 ? `${about}${dayName(i)}` : `${about}剩 ${i.days} 天`, playing: false, url: i.url, tab: i.tab,
+  };
+}
+
+// ---------------------------------------------------------------- title that fits its box
+
+// Lines a text needs at a size: CJK breaks anywhere, words and numbers stay whole.
+function lineCount(text, width, size) {
+  let lines = 1;
+  let x = 0;
+  for (const tok of String(text).match(/[A-Za-z0-9.:+#'’&-]+|\s|[^\s]/g) || []) {
+    const w = estimate(tok, size, 'bold');
+    if (x + w > width && x > 0) { lines += 1; x = tok === ' ' ? 0 : w; } else x += w;
+  }
+  return lines;
+}
+
+// Biggest size at which name and type fit in two lines (three for the longest ones).
+function fitTitle(name, type, width) {
+  const w = width - 3;
+  const need = (size) => lineCount(name, w, size) + (type ? lineCount(type, w, size) : 0);
+  const oneWord = Math.max(...(String(name).match(/[A-Za-z0-9.:+#'’&-]+/g) || ['']).map((s) => estimate(s, 1, 'bold')));
+  for (const [size, lines] of [[24, 2], [22, 2], [20, 2], [18.5, 2], [17, 3], [15.5, 3]]) {
+    if (need(size) <= lines && oneWord * size <= w) return { text: type ? `${name}\n${type}` : name, size, lines: need(size) };
+  }
+  return { text: type ? `${name}\n${type}` : name, size: 15, lines: 3 };
+}
+
+// ---------------------------------------------------------------- drawing
+
+// The flat cover, straight from the shapes.
+function paintCover(ui, cv, id, x, y, size) {
+  const k = size / 120;
+  const X = (n) => x + n * k;
+  const Y = (n) => y + n * k;
+  const move = (cmds) => cmds.map(([c, ...v]) => [c, ...v.map((n, i) => (i % 2 ? Y(n) : X(n)))]);
+  COVERS[id].draw(kit({
+    bg: (c) => cv.rect(x, y, size, size, ui.c(c)),
+    rect: (a, b, w, h, c) => cv.rect(X(a), Y(b), w * k, h * k, ui.c(c)),
+    circle: (a, b, r, c) => cv.circle(X(a), Y(b), r * k, ui.c(c)),
+    ring: (a, b, r, w, c) => cv.circleLine(X(a), Y(b), r * k, ui.c(c), w * k),
+    fill: (cmds, c) => cv.fill(move(cmds), ui.c(c)),
+    stroke: (cmds, c, w) => cv.line(move(cmds), ui.c(c), w * k),
+  }));
+}
+function coverImage(ui, id, size) {
+  const cv = createCanvas(ui, size, size, { scale: 3, opaque: true });
+  paintCover(ui, cv, id, 0, 0, size);
+  return cv.done();
+}
+
+// A 12-inch in its square sleeve, the record a little way out.
+function recordImage(ui, id, art) {
+  const { c } = ui;
+  const cv = createCanvas(ui, COVER + DISC, COVER, { scale: 3 });
+  const R = COVER / 2 - 3;
+  const x = COVER + DISC - R - 1;
+  const y = COVER / 2;
+  cv.circle(x, y, R, c('#0B0B0D'));
+  for (let r = R - 3; r > 20; r -= 2.4) cv.circleLine(x, y, r, c('#FFFFFF', Math.round(r) % 3 ? 0.055 : 0.11), 0.7);
+  // light on the grooves, towards the top right and bottom right
+  for (const mid of [-38, 38]) for (const [spread, a] of [[15, 0.05], [9, 0.06], [4.5, 0.08]]) kit({ fill: (cmds, col) => cv.fill(cmds, col) }).band(x, y, 21, R - 1.5, mid - spread, mid + spread, c('#FFFFFF', a));
+  for (const [w, a] of [[5, 0.10], [3, 0.16], [1.4, 0.22]]) cv.rect(COVER, 0, w, COVER, c('#000000', a));
+  if (art) cv.image(art, 0, 0, COVER, COVER);
+  else paintCover(ui, cv, id, 0, 0, COVER);
+  return cv.done();
+}
+
+// Track, knob, track. One side has a fixed width and the other stretches, so the bar always spans the
+// widget exactly and the knob is right wherever it matters (near both ends).
+function scrubber(ui, parent, value) {
+  const { c } = ui;
+  const [H, h, K] = [16, 6, 7.5]; // row, bar, knob radius
+  const on = c('#FFFFFF');
+  const off = c('#FFFFFF', 0.28);
+  const line = ui.row(parent, { h: H });
+  const v = Math.min(1, Math.max(0, value));
+  const span = CONTENT - 2 * K - 2;
+  const cap = h / 2;
+  const y0 = (H - h) / 2;
+  const early = v < 0.5;
+  // The fixed piece: [bar]knob[bar] in one picture.
+  const fixed = Math.round((early ? v : 1 - v) * span);
+  const w = fixed + 2 * K + 2;
+  const cv = createCanvas(ui, w, H, { scale: 3 });
+  const mid = early ? fixed + K + 1 : K + 1;
+  const bar = (a, b, color, from, to) => {
+    if (b <= a) return;
+    const [l, r] = [from ? cap : 0, to ? cap : 0];
+    cv.rect(a + l, y0, b - a - l - r, h, color);
+    if (from) cv.fill([['M', a + cap, y0], ['C', a + cap - 4, y0, a + cap - 4, y0 + h, a + cap, y0 + h], ['Z']], color);
+    if (to) cv.fill([['M', b - cap, y0], ['C', b - cap + 4, y0, b - cap + 4, y0 + h, b - cap, y0 + h], ['Z']], color);
+  };
+  bar(0, mid, on, early, false);
+  bar(mid, w, off, false, !early);
+  for (const [r, a] of [[K + 0.9, 0.12], [K + 0.45, 0.16]]) cv.circle(mid, H / 2 + 0.5, r, c('#000000', a));
+  cv.circle(mid, H / 2, K - 0.4, on);
+  const stretch = (color) => ui.fill(ui.row(line, { h, bg: color }));
+  const capImage = (color, right) => {
+    const k = createCanvas(ui, cap, h, { scale: 3 });
+    k.fill(right ? [['M', 0, 0], ['C', 4, 0, 4, h, 0, h], ['Z']] : [['M', cap, 0], ['C', cap - 4, 0, cap - 4, h, cap, h], ['Z']], color);
+    const i = line.addImage(k.done());
+    i.imageSize = new ui.sc.Size(cap, h);
+  };
+  const piece = () => { const i = line.addImage(cv.done()); i.imageSize = new ui.sc.Size(w, H); };
+  if (early) { piece(); stretch(off); capImage(off, true); } else { capImage(on, false); stretch(on); piece(); }
+}
+
+// ---------------------------------------------------------------- colour fields
+
+const lin = (n) => (n <= 0.04045 ? n / 12.92 : ((n + 0.055) / 1.055) ** 2.4);
+const srgb = (n) => (n <= 0.0031308 ? n * 12.92 : 1.055 * n ** (1 / 2.4) - 0.055);
+// The same hue, no brighter than `max`, so white text stays readable on it.
+function hold(hex, max) {
+  const v = [1, 3, 5].map((i) => lin(parseInt(hex.slice(i, i + 2), 16) / 255));
+  const l = 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2];
+  const k = l > max ? max / l : 1;
+  return `#${v.map((n) => Math.round(srgb(n * k) * 255).toString(16).padStart(2, '0')).join('')}`;
+}
+function ramp(ui, [x0, y0, x1, y1], stops) {
+  const g = new ui.sc.LinearGradient();
+  g.colors = stops.map(([, color]) => color);
+  g.locations = stops.map(([p]) => p);
+  g.startPoint = new ui.sc.Point(x0, y0);
+  g.endPoint = new ui.sc.Point(x1, y1);
+  return g;
+}
+// Without the picture: three soft lights as gradients on nested full-size stacks.
+function lights(ui, w, glow) {
+  const { c } = ui;
+  const [a, b, d, e] = [hold(glow[0], 0.2), hold(glow[1], 0.1), hold(glow[2], 0.1), hold(glow[3], 0.04)];
+  const fade = (hex) => [[0, c(hex, 0.92)], [0.16, c(hex, 0.74)], [0.34, c(hex, 0.36)], [0.5, c(hex, 0.1)], [0.62, c(hex, 0)]];
+  w.backgroundGradient = ramp(ui, [1, 0.1, 0, 0.95], [[0, c(b)], [0.45, c(hold(glow[1], 0.07))], [1, c(e)]]);
+  w.setPadding(0, 0, 0, 0);
+  const s1 = ui.col(w, { gradient: ramp(ui, [0.85, 1, 0.2, 0.1], fade(d)) });
+  return ui.col(s1, { gradient: ramp(ui, [0, 0, 0.75, 0.9], fade(a)), pad: PAD });
+}
+
+const PAD = [15, 20, 12, 20];
+
+// ---------------------------------------------------------------- style
+
+function current(f, env) {
+  const n = Math.max(0, Math.min((env.state && env.state.play && env.state.play.n) || 0, f.items.length));
+  return { n, source: n ? f.items[n - 1] : f.hero };
+}
+
+const coursesOf = (env) => (env.ctx && env.ctx.courses && env.ctx.courses.courses) || [];
+
+function art(f, env) {
+  const id = coverOf(current(f, env).source, coursesOf(env));
+  return [`play-${id}.jpg`, `play-bg-${id}.jpg`];
+}
+
+function skin(ui, env) {
+  const { c } = ui;
+  const f = env.ctx.focus;
+  const { glow } = COVERS[coverOf(f.hero, coursesOf(env))];
+  const gradient = ramp(ui, [0, 0, 0.8, 1], [[0, c(hold(glow[0], 0.11))], [0.5, c(hold(glow[1], 0.06))], [1, c(hold(glow[3], 0.022))]]);
+  return { bg: c(hold(glow[3], 0.022)), gradient, card: c('#FFFFFF', 0.12), text: c('#FFFFFF'), sec: c('#FFFFFF', 0.76), ter: c('#FFFFFF', 0.5), accent: c('#FFFFFF'), bar: BAR };
+}
+
+const BAR = { bg: ['#FFFFFF', 0.17], fg: ['#FFFFFF', 0.94], onBg: '#FFFFFF', onFg: '#17131F' };
+
+// Up to two rows after the current track: the queue, then a notice and the main stock so the player
+// never has an empty half.
+function queue(f, env, n) {
+  const rows = f.items.slice(n, n + 2).map((i) => ({
+    cover: coverOf(i, coursesOf(env)), title: i.title.length > 13 ? i.short : i.title,
+    sub: spaced(i.days ? i.dateText : '今天', i.time, i.place) || i.dateText, right: i.time && i.days < 2 ? (i.days ? '明天' : i.time) : `${i.tentative ? '約 ' : ''}${i.days <= 2 ? dayName(i) : `${i.days} 天後`}`, url: i.url || env.link(i.tab),
+  }));
+  if (rows.length < 2 && f.notice) rows.push({ cover: 'notice', title: f.notice.short, sub: f.notice.group || '公告', right: `${f.noticeCount} 則公告`, url: f.notice.url || env.link('agenda') });
+  return rows;
+}
+
+function render(ui, f, env) {
+  const { c } = ui;
+  const { n, source } = current(f, env);
+  const t = n ? itemTrack(source, env) : heroTrack(source, env);
+  const id = coverOf(source, coursesOf(env));
+  const white = (a) => c('#FFFFFF', a);
+  const open = { url: t.url || env.link(t.tab) };
+  const w = new ui.sc.ListWidget();
+  let page = w;
+  const field = env.art[`play-bg-${id}.jpg`];
+  if (field) {
+    w.backgroundImage = field;
+    w.setPadding(...PAD);
+  } else page = lights(ui, w, COVERS[id].glow);
+
+  // Cover and title.
+  const vinyl = env.day % 2 === 1;
+  const top = ui.row(page, { h: COVER });
+  const sleeve = ui.row(top, { h: COVER });
+  ui.tap(sleeve, open, t.name);
+  const picture = env.art[`play-${id}.jpg`];
+  const img = sleeve.addImage(vinyl ? recordImage(ui, id, picture) : picture || coverImage(ui, id, COVER));
+  img.imageSize = new ui.sc.Size(COVER + (vinyl ? DISC : 0), COVER);
+  if (!vinyl) img.cornerRadius = 12;
+  ui.space(top, 14);
+  const words = ui.col(top, { h: COVER });
+  ui.tap(words, open, t.name);
+  const title = fitTitle(t.name, t.type, 329 - 40 - COVER - (vinyl ? DISC : 0) - 14);
+  ui.fill(words);
+  ui.text(words, t.kicker, 12, white(0.82), { weight: 'semibold', scale: 0.7 });
+  ui.space(words, 3);
+  ui.text(words, title.text, title.size, white(1), { weight: 'bold', lines: title.lines, scale: 0.75 });
+  if (t.sub) { ui.space(words, 3); ui.text(words, t.sub, 14, white(0.86), { scale: 0.65 }); }
+  if (t.extra && title.lines < 2) { ui.space(words, 1); ui.text(words, t.extra, 12, white(0.78), { scale: 0.7 }); }
+  ui.fill(words);
+  ui.fill(top);
+  ui.fill(page);
+
+  // Scrubber: elapsed (or what is being counted) on the left, the time left ticking on the right.
+  scrubber(ui, page, t.progress);
+  const times = ui.row(page, { h: 16 });
+  if (t.since) ui.timer(times, t.since, env.now, 12, white(0.84), { w: ui.timerWidth(t.since, new Date(env.now.getTime() + 20 * 60000), 12) });
+  else ui.text(times, t.left, 11.5, white(0.8), { scale: 0.7 });
+  ui.fill(times);
+  if (t.mid) { ui.text(times, t.mid, 11.5, white(0.84), { weight: 'medium' }); ui.fill(times); }
+  if (t.target) {
+    ui.text(times, '剩', 11.5, white(0.8));
+    ui.space(times, 4);
+    ui.timer(times, t.target, env.now, 12.5, white(1), { weight: 'semibold' });
+  } else if (t.right) ui.text(times, t.right, 12, white(1), { weight: 'semibold' });
+
+  // Transport: real buttons.
+  const keys = ui.row(page, { h: 34, gap: 8 });
+  ui.fill(keys);
+  const key = (what, label, symbol, size, a) => {
+    const s = ui.row(keys, { w: 76, h: 34 });
+    ui.tap(s, what, label, env.link('agenda'));
+    ui.fill(s);
+    ui.icon(s, symbol, size, white(a));
+    ui.fill(s);
+  };
+  key({ id: 'play:prev' }, '上一首', 'backward.fill', 31, n ? 1 : 0.4);
+  key(open, `打開${t.name}`, t.playing ? 'pause.fill' : 'play.fill', 31, 1);
+  key({ id: 'play:next' }, '下一首', 'forward.fill', 31, n < f.items.length ? 1 : 0.4);
+  ui.fill(keys);
+  ui.fill(page);
+
+  // Queue.
+  const head = ui.row(page, { h: 16 });
+  const rows = queue(f, env, n);
+  ui.text(head, rows.length ? '接著播放' : '後面沒有了', 11.5, white(0.8), { weight: 'semibold' });
+  ui.fill(head);
+  if (f.weather) {
+    const wx = f.weather;
+    const r = ui.row(head, { gap: 4 });
+    ui.tap(r, { url: env.link('weather') }, '天氣');
+    ui.icon(r, wx.icon, 13, white(0.9));
+    ui.text(r, `${wx.day} ${wx.range}`, 11.5, white(0.86), { weight: 'medium' });
+    if (wx.umbrella) ui.text(r, wx.need ? `${wx.umbrella} ${wx.rain || ''}`.trim() : wx.umbrella, 11.5, white(wx.need ? 1 : 0.8), { weight: wx.need ? 'semibold' : 'regular', scale: 0.8 });
+  }
+  ui.space(page, 4);
+  rows.forEach((q, i) => {
+    if (i) ui.space(page, 5);
+    const r = ui.row(page, { gap: 10 });
+    ui.tap(r, { url: q.url }, q.title);
+    const m = r.addImage(coverImage(ui, q.cover, 34));
+    m.imageSize = new ui.sc.Size(34, 34);
+    m.cornerRadius = 6;
+    const s = ui.col(r);
+    ui.text(s, q.title, 14, white(1), { weight: 'semibold', scale: 0.8 });
+    ui.text(s, q.sub, 11, white(0.78), { scale: 0.8 });
+    ui.fill(r);
+    ui.text(r, q.right, 13, white(0.9), { weight: 'medium', design: 'Rounded', scale: 0.8 });
+  });
+  ui.fill(page);
+  env.bar(page, BAR);
+  return w;
+}
+
+module.exports = { art, skin, render, coverOf, fitTitle, heroTrack, itemTrack };
+}, {"../../lib/time":"src/lib/time.js","../draw":"src/widget/draw.js","../focus":"src/widget/focus.js","./play-covers":"src/widget/styles/play-covers.js"}],
 
 "src/widget/styles/poster.js": [function (module, exports, require) {
 'use strict';
@@ -4941,11 +6576,761 @@ module.exports = require('./bento');
 module.exports = require('./bento');
 }, {"./bento":"src/widget/styles/bento.js"}],
 
+"src/widget/styles/shorten.js": [function (module, exports, require) {
+'use strict';
+// Small shared helpers for the drawn styles (邏輯波形、星球軌道): names that fit next to a pulse or a
+// planet, "5 天" / "明天 12:00", and which colour variant comes up this time. Pure.
+
+const { estimate } = require('../draw');
+const { rotationOf } = require('../rotation');
+
+const CJK_RE = /[\u2E80-\u9FFF\uF900-\uFAFF\uFF00-\uFFEF]/;
+const CJK = '[\\u2E80-\\u9FFF\\uF900-\\uFAFF]';
+const CJK_GAP = new RegExp(`(${CJK}) (?=${CJK})`, 'g');
+const em = (s, weight) => estimate(s, 1, weight);
+
+// Whole titles that have a well-known shorter form.
+const SAME = [[/^考試\s*[:：]\s*/, ''], [/新學期課表還沒設定/, '設定新課表'], [/期[中末]考閱卷/, '閱卷'], [/聯準會利率決議/, '利率決議'], [/^美國 (?=[A-Z])/, ''], [/車票開賣/, '開賣']];
+
+/**
+ * A shorter way to say the same thing, at most `max` characters wide (1 = one Chinese character).
+ * Drops asides, uses the courses' short names, closes gaps, then keeps only the first words. What
+ * still doesn't fit is returned as is, for the drawing code to shrink or cut.
+ */
+function brief(title, max, courses, weight = 'semibold') {
+  const fits = (s) => s !== '' && em(s, weight) <= max;
+  let s = String(title == null ? '' : title).replace(/\s+/g, ' ').trim();
+  if (!s || fits(s)) return s;
+  s = s.replace(/\s*[（(][^（）()]*[）)]\s*/g, ' ').trim() || s; // "（英文）"
+  if (fits(s)) return s;
+  for (const c of courses || []) {
+    const name = String(c.name || '').replace(/[（(][^（）()]*[）)]\s*$/, '');
+    if (name && c.short) s = s.split(name).join(c.short);
+  }
+  if (fits(s)) return s;
+  for (const [re, to] of SAME) {
+    s = s.replace(re, to);
+    if (fits(s)) return s;
+  }
+  s = s.replace(CJK_GAP, '$1'); // "微積分 閱卷" → "微積分閱卷"
+  if (fits(s)) return s;
+  if (/期[中末]考$/.test(s)) return s.replace(/ ?(期[中末])考$/, '$1'); // "普物期中考" → "普物期中"
+  // First words that still make sense alone: "學測報名 11/10 截止" → "學測報名", not "English Table" → "English".
+  const words = String(title).replace(/\s*[（(][^（）()]*[）)]\s*/g, ' ').trim().split(' ');
+  for (let n = words.length - 1; n > 0; n--) {
+    const head = words.slice(0, n).join(' ');
+    const latin = /[A-Za-z]$/.test(head) && /^[A-Za-z]/.test(words[n]);
+    if (fits(head) && em(head) >= 2.9 && !latin && !/\d$/.test(head)) return head;
+  }
+  return s;
+}
+
+// Short name of a list item; an exam keeps saying which exam it is.
+function itemName(i, max, courses) {
+  const title = i.id === 'setup:term' ? '設定新課表' : i.title;
+  const base = i.kind === 'exam' && !/考|測驗|exam|quiz/i.test(i.short) && /期[中末]考/.test(title) ? title : i.id === 'setup:term' ? title : i.short || title;
+  return brief(base, max, courses);
+}
+
+// "今天 14:00" / "明天" / "5 天" / "約 5 天" / "可能明天"
+function whenShort(i) {
+  if (i.days >= 2) return `${i.tentative ? '約 ' : ''}${i.days} 天`;
+  return `${i.tentative ? '可能' : ''}${i.days === 1 ? '明天' : '今天'}${i.time ? ` ${i.time}` : ''}`;
+}
+
+/**
+ * Which of `n` looks a style wears this time. A style comes back every `rotation length` days, so
+ * plain `day % n` would show the same one for ever when that length is a multiple of n (8 and 4).
+ */
+function variantOf(env, n) {
+  const len = rotationOf(env.ctx && env.ctx.cfg && env.ctx.cfg.styles).length;
+  return ((env.day % len) + Math.floor(env.day / len)) % n;
+}
+
+module.exports = { brief, itemName, whenShort, variantOf, em, CJK_RE };
+}, {"../draw":"src/widget/draw.js","../rotation":"src/widget/rotation.js"}],
+
+"src/widget/styles/wave-signals.js": [function (module, exports, require) {
+'use strict';
+// 邏輯波形, the data half: one day as digital signals, like a logic analyser would record it.
+// Everything is in minutes after that day's midnight. Pure, so every kind of day can be tested.
+
+const T = require('../../lib/time');
+const W = require('../weather');
+const K = require('../stocks');
+const { describe, baseName } = require('../focus');
+
+const HOUR = 60;
+const FROM = 6 * HOUR;
+const TO = 22 * HOUR;
+const EVENING = 18 * HOUR;
+const MAX_ROWS = 6; // with CLK
+const MIN_ROWS = 5;
+const POINTS = new Set(['opening', 'deadline', 'date', 'todo', 'macro', 'market']); // things with a moment, not a length
+
+const minutesOn = (key, date) => Math.round((date - T.at(key)) / 60000);
+const doneId = (e) => `cal:${e.title}|${e.startKey}`;
+const holds = (e, key) => e.startKey <= key && e.lastKey >= key;
+
+// [{ a, b }] sorted and with overlaps joined.
+function union(list) {
+  const out = [];
+  for (const p of [...list].sort((x, y) => x.a - y.a)) {
+    const last = out[out.length - 1];
+    if (last && p.a <= last.b) last.b = Math.max(last.b, p.b);
+    else out.push({ a: p.a, b: p.b });
+  }
+  return out;
+}
+
+// Sunrise and sunset without a forecast (sunrise equation, good to a couple of minutes), so the
+// diagram is never empty. Kaohsiung unless told otherwise.
+function sunTimes(key, lat = 22.62, lng = 120.27) {
+  const rad = Math.PI / 180;
+  const n = T.diffDays('2000-01-01', key) + 0.0008 - lng / 360;
+  const m = (357.5291 + 0.98560028 * n) % 360;
+  const c = 1.9148 * Math.sin(m * rad) + 0.02 * Math.sin(2 * m * rad) + 0.0003 * Math.sin(3 * m * rad);
+  const l = (m + c + 180 + 102.9372) % 360;
+  const noon = n + 0.0053 * Math.sin(m * rad) - 0.0069 * Math.sin(2 * l * rad); // days since J2000 (12:00 UTC)
+  const dec = Math.asin(Math.sin(l * rad) * Math.sin(23.4397 * rad));
+  const cos = (Math.sin(-0.833 * rad) - Math.sin(lat * rad) * Math.sin(dec)) / (Math.cos(lat * rad) * Math.cos(dec));
+  const half = Math.acos(Math.min(1, Math.max(-1, cos))) / rad / 360;
+  const min = (d) => Math.round(((d + 0.5 + 8 / 24) - T.diffDays('2000-01-01', key)) * 24 * HOUR);
+  return { a: min(noon - half), b: min(noon + half) };
+}
+
+function sunOn(ctx, key) {
+  const d = ctx.weather.wx && ctx.weather.wx.days.find((x) => x.key === key);
+  if (d && d.sunrise && d.sunset && d.sunset > d.sunrise) return { a: minutesOn(key, d.sunrise), b: minutesOn(key, d.sunset) };
+  const loc = (ctx.weather.place || (ctx.cfg && ctx.cfg.location)) || {};
+  const lat = Number(loc.lat == null ? loc.latitude : loc.lat);
+  const lng = Number(loc.lng == null ? loc.longitude : loc.lng);
+  return Number.isFinite(lat) && Number.isFinite(lng) && Math.abs(lat) < 60 ? sunTimes(key, lat, lng) : sunTimes(key);
+}
+
+// Is the Taiwan stock market open that day? Weekends, holidays, announced closures, and — once
+// today's quotes should be moving — a day the exchange itself skipped (typhoon).
+function marketOpen(ctx, key, info) {
+  const wd = T.weekdayOf(key);
+  if (wd === 0 || wd === 6 || info.holiday) return false;
+  const events = (ctx.market && Array.isArray(ctx.market.events) && ctx.market.events) || [];
+  if (events.some((e) => e && /休市/.test(String(e.title)) && String(e.key) <= key && String(e.endKey || e.key) >= key)) return false;
+  const s = ctx.stocks || {};
+  const asked = s.fetchedAt && T.parts(s.fetchedAt);
+  return !(key === ctx.today && s.ok && s.status && !s.status.todayTraded && asked && asked.dateKey === key && asked.minutes > 9 * HOUR + 10);
+}
+
+// "開盤", or how the index did once there are quotes from that day.
+function marketLabel(ctx, key) {
+  const s = ctx.stocks || {};
+  const pct = key === ctx.today && !s.stale && s.status && s.status.todayTraded && s.index ? s.index.changePct : null;
+  return Number.isFinite(pct) ? K.formatPct(pct) : '開盤';
+}
+
+// ---------------------------------------------------------------- one function per signal
+
+function examPulses(ctx, key) {
+  return ctx.countdown.items.filter((e) => e.kind === 'exam' && !e.uncertain && holds(e, key) && !ctx.done[doneId(e)]).map((e) => {
+    const d = describe(e, ctx.courses);
+    const name = d.course ? d.course.short || baseName(d.course.name) : d.name;
+    return { a: minutesOn(key, e.start), b: minutesOn(key, e.end), label: e.allDay ? `${name}（全天）` : name, allDay: e.allDay, id: doneId(e), course: d.course ? d.course.id : null };
+  });
+}
+
+function classPulses(blocks, exams) {
+  const same = (b, e) => !e.allDay && e.a < b.endMin && e.b > b.startMin && (e.course === b.course.id || (Math.abs(e.a - b.startMin) <= 15 && !e.course));
+  return blocks.filter((b) => !exams.some((e) => same(b, e))) // the exam takes the class's place
+    .map((b) => ({ a: b.startMin, b: b.endMin, label: b.course.short || baseName(b.course.name), course: b.course.id, room: b.course.room }));
+}
+
+function eventPulses(ctx, key, list, session) {
+  const out = list.filter((e) => !['exam', 'deadline'].includes(e.kind) && !e.uncertain && !ctx.done[doneId(e)]).map((e) => ({
+    a: minutesOn(key, e.start), b: Math.max(minutesOn(key, e.end), minutesOn(key, e.start)), label: e.display, allDay: e.allDay || (e.start <= T.at(key) && e.end >= T.at(T.addDays(key, 1))), id: doneId(e),
+  }));
+  if (session && session.dateKey === key && !ctx.done[`act:${session.id}`]) {
+    const a = T.toMinutes(session.start);
+    const b = /^\d{1,2}:\d{2}$/.test(String(session.end || '')) ? T.toMinutes(session.end) : a + 50;
+    out.push({ a, b: b > a ? b : a + 50, label: session.name, id: `act:${session.id}` });
+  }
+  return out;
+}
+
+// Booking openings, deadlines, timed to-dos, big market dates: a moment each.
+function pointPulses(ctx, key) {
+  const h = ctx.focus.hero;
+  const out = ctx.focus.items.filter((i) => POINTS.has(i.kind) && i.time && i.key === key && !i.overdue)
+    .map((i) => ({ a: T.toMinutes(i.time), label: i.short || i.title, id: i.id, weak: i.kind === 'macro' || i.kind === 'market' }));
+  if (POINTS.has(h.kind) && h.target && T.dateKey(h.target) === key) out.push({ a: minutesOn(key, h.target), label: h.kind === 'opening' ? `${h.name} 預約` : h.name, id: h.id, hero: true });
+  return out.map((p) => ({ ...p, b: p.a, point: true }));
+}
+
+function rainOn(ctx, key) {
+  const hours = ctx.weather.wx ? ctx.weather.wx.hours.filter((h) => h.key === key) : [];
+  if (!hours.length) return null;
+  const max = (list) => Math.max(...list.map((h) => h.pop || 0));
+  const pulses = union(hours.filter(W.isWet).map((h) => ({ a: h.hour * HOUR, b: (h.hour + 1) * HOUR }))).map((p) => {
+    const pop = max(hours.filter((h) => h.hour * HOUR >= p.a && h.hour * HOUR < p.b));
+    return { ...p, label: pop > 0 ? `${pop}%` : '有雨' };
+  });
+  const day = hours.filter((h) => h.hour >= FROM / HOUR && h.hour < TO / HOUR);
+  return { pulses, dry: max(day.length ? day : hours) };
+}
+
+function uvOn(ctx, key) {
+  const hours = ctx.weather.wx ? ctx.weather.wx.hours.filter((h) => h.key === key && h.uv != null) : [];
+  const strong = hours.filter((h) => Math.round(h.uv) >= 6);
+  if (!strong.length) return null;
+  const top = Math.max(...strong.map((h) => Math.round(h.uv)));
+  return union(strong.map((h) => ({ a: h.hour * HOUR, b: (h.hour + 1) * HOUR }))).map((p) => ({ ...p, label: `最高 ${top}` }));
+}
+
+// Free stretches of an hour or more between 08:00 and 22:00: the NOR of everything planned.
+function freeOn(busy, from) {
+  const out = [];
+  let at = Math.max(8 * HOUR, from);
+  for (const p of [...union(busy.map((b) => ({ a: b.a, b: Math.max(b.b, b.a + 1) }))), { a: TO, b: TO }]) {
+    if (Math.min(p.a, TO) - at >= HOUR) out.push({ a: at, b: Math.min(p.a, TO) });
+    at = Math.max(at, p.b);
+  }
+  if (!out.length) return [];
+  const long = out.reduce((x, y) => (y.b - y.a > x.b - x.a ? y : x));
+  const hours = Math.floor((long.b - long.a) / HOUR);
+  return out.map((p) => ({ ...p, goesOn: p.b === TO, label: p !== long ? '' : !busy.length && from <= 8 * HOUR ? '整天有空' : `空 ${hours} 小時` }));
+}
+
+// ---------------------------------------------------------------- the diagram
+
+// Overlapping pulses can't share a line: what clashes goes to a second one.
+function lanes(pulses) {
+  const first = [];
+  const second = [];
+  let end = -1;
+  for (const p of [...pulses].sort((x, y) => x.a - y.a || (y.b - y.a) - (x.b - x.a))) {
+    if (p.a >= end) { first.push(p); end = Math.max(p.b, p.a); } else second.push(p);
+  }
+  // More than two at once is rare: join them and say how many.
+  const joined = [];
+  for (const p of second) {
+    const last = joined[joined.length - 1];
+    if (last && p.a < last.b) Object.assign(last, { b: Math.max(last.b, p.b), more: (last.more || 0) + 1, hero: last.hero || p.hero });
+    else joined.push({ ...p });
+  }
+  return [first, joined.map((p) => (p.more ? { ...p, label: `${p.label} ＋${p.more}` } : p))];
+}
+
+/** Which day to draw: today, or tomorrow in the evening and once nothing is left today. */
+function pickDay(ctx, left) {
+  const target = ctx.focus.hero.target;
+  const key = target ? T.dateKey(target) : null;
+  if (key === ctx.today) return ctx.today;
+  if (ctx.p.minutes >= EVENING) return ctx.tomorrow;
+  return key === ctx.tomorrow && !left ? ctx.tomorrow : ctx.today;
+}
+
+function rowsFor(ctx, key) {
+  const today = key === ctx.today;
+  const info = today ? ctx.todayInfo : ctx.tomorrowInfo;
+  const now = today ? ctx.p.minutes : -1;
+  const hero = ctx.focus.hero;
+  const agenda = today ? ctx.agenda.today : ctx.agenda.tomorrow;
+  const exams = examPulses(ctx, key);
+  const classes = classPulses(today ? ctx.status.blocks : ctx.tomorrowBlocks, exams);
+  const events = eventPulses(ctx, key, agenda, today ? ctx.activities.today : ctx.activities.tomorrow);
+  const timed = events.filter((e) => !e.allDay);
+  const allDay = events.filter((e) => e.allDay);
+  const points = pointPulses(ctx, key);
+  const rain = rainOn(ctx, key);
+  const day = today ? ctx.weather.today : ctx.weather.tomorrow;
+  const open = marketOpen(ctx, key, info);
+  const rows = [];
+  const add = (id, name, tab, rank, pulses, o = {}) => rows.push({ id, name, tab, rank, pulses, note: null, aside: null, ...o });
+
+  if (exams.length) add('exam', '考試', 'agenda', 100, exams);
+  if (classes.length) add('class', '上課', 'class', 90, classes);
+  const [first, clash] = lanes([...timed, ...points]);
+  if (first.length) add('event', '行程', 'agenda', first.every((p) => p.weak) ? 48 : 80, first);
+  if (clash.length) add('clash', '撞期', 'agenda', 78, clash);
+  if (!classes.length && !exams.length && !info.classDay && info.offLabel) {
+    const why = info.holiday || (info.winterBreak ? `寒假第 ${T.diffDays(ctx.cfg.semester.winterBreakStart, key) + 1} 天` : info.weekend ? '週末' : null);
+    if (why) add('off', '放假', 'agenda', 60, [{ a: 0, b: 24 * HOUR, label: why, allDay: true }]);
+  }
+  if (allDay.length) add('allday', '全天', 'agenda', 58, [{ a: 0, b: 24 * HOUR, label: allDay.map((e) => e.label).join('、'), allDay: true }]);
+  if (open) add('stock', '台股', 'stocks', 45, [{ a: 9 * HOUR, b: 13 * HOUR + 30, label: marketLabel(ctx, key) }]);
+  const sun = sunOn(ctx, key);
+  add('sun', '太陽', 'weather', 50, [{ ...sun, label: day && day.max != null ? `日照 ${Math.round(day.max)}°` : '日照', ends: [T.minutesToHm(sun.a), T.minutesToHm(sun.b)] }]);
+  const umbrella = today ? ctx.weather.umbrellaToday : ctx.weather.umbrellaTomorrow;
+  if (rain && rain.pulses.length) add('rain', '下雨', 'weather', 70, rain.pulses, { aside: umbrella && umbrella.need ? '要帶傘' : null });
+  else if (rain) add('rain', '下雨', 'weather', 30, [], { note: `降雨機率最高 ${rain.dry}%${umbrella && !umbrella.need ? '，不用帶傘' : ''}` });
+  const busy = [...exams, ...classes, ...timed];
+  if (!exams.some((e) => e.allDay)) { const free = freeOn(busy, Math.max(0, now)); if (free.length) add('free', '空檔', 'agenda', 25, free); }
+  const uv = uvOn(ctx, key);
+  if (uv) add('uv', 'UV', 'weather', 20, uv);
+
+  // The hero's own pulse is drawn brighter.
+  for (const r of rows) for (const p of r.pulses) if (hero.id && p.id === hero.id) p.hero = true;
+  const c = hero.course && (hero.kind === 'class' || hero.kind === 'now') ? classes.find((p) => p.course === hero.course.id && hero.target && [p.a, p.b].includes(minutesOn(key, hero.target))) : null;
+  if (c) c.hero = true;
+  return rows;
+}
+
+const ORDER = ['exam', 'class', 'event', 'clash', 'off', 'allday', 'stock', 'sun', 'rain', 'free', 'uv'];
+
+/**
+ * → { key, tomorrow, from, to, cursor: { min, now, row }, edge, rows }
+ * rows: [{ id, name, tab, pulses: [{ a, b, label, hero, point, allDay, ends }], note, aside }], CLK not
+ * included; note: words on a line that stays low, aside: words next to the first pulse still to come.
+ * cursor: where the dashed line goes (now, or the hero's edge on tomorrow's diagram); edge: the hero's
+ * moment on today's diagram, for the Δt between the two.
+ */
+function signals(ctx) {
+  const hero = ctx.focus.hero;
+  let rows = rowsFor(ctx, ctx.today);
+  const left = rows.some((r) => ['exam', 'class', 'event', 'clash', 'stock'].includes(r.id) && r.pulses.some((p) => p.b > ctx.p.minutes || p.a > ctx.p.minutes)) || rows.some((r) => r.id === 'rain' && r.pulses.some((p) => p.b > ctx.p.minutes));
+  const key = pickDay(ctx, left);
+  const tomorrow = key === ctx.tomorrow;
+  if (tomorrow) rows = rowsFor(ctx, key);
+
+  const target = hero.target && T.dateKey(hero.target) === key ? minutesOn(key, hero.target) : null;
+  // The axis runs 06–22 and stretches for anything important outside it.
+  let from = FROM;
+  let to = TO;
+  const main = rows.filter((r) => ['exam', 'class', 'event', 'clash'].includes(r.id)).flatMap((r) => r.pulses).filter((p) => !p.allDay && !p.weak);
+  for (const p of main) {
+    if (p.a >= 0 && p.a < from) from = Math.floor(p.a / HOUR) * HOUR;
+    if (p.b > to || (p.point && p.a >= to)) to = 24 * HOUR;
+  }
+  if (target != null && target < from) from = Math.max(0, Math.floor(target / HOUR) * HOUR);
+  const rise = rows.find((r) => r.id === 'sun').pulses[0].a;
+  if (rise < from - 10) from = Math.min(from, 5 * HOUR); // a summer sunrise still gets its edge
+  if (target != null && target >= to) to = 24 * HOUR;
+  if (!tomorrow) {
+    from = Math.min(from, Math.floor(ctx.p.minutes / HOUR) * HOUR);
+    if (ctx.p.minutes > to - 30) to = 24 * HOUR;
+  }
+
+  const clip = (p) => {
+    const a = Math.max(from, Math.min(to, p.a));
+    const b = Math.max(from, Math.min(to, p.b));
+    return { ...p, a, b, openStart: p.a < from - 10, openEnd: p.b > to || (p.b === to && (!!p.goesOn || to === 24 * HOUR)) };
+  };
+  rows = rows.map((r) => ({ ...r, pulses: r.pulses.filter((p) => (p.point || p.a === p.b ? p.a >= from && p.a <= to : p.b > from && p.a < to)).map(clip) }))
+    .filter((r) => r.pulses.length || r.note);
+  // Two rain warnings of 40 characters don't help: keep the most telling rows, in a fixed order.
+  const byRank = [...rows].sort((x, y) => y.rank - x.rank);
+  const must = byRank.filter((r) => r.rank > 28).slice(0, MAX_ROWS - 1);
+  for (const r of byRank) if (must.length < MIN_ROWS - 1 && !must.includes(r)) must.push(r);
+  rows = must.sort((x, y) => ORDER.indexOf(x.id) - ORDER.indexOf(y.id));
+
+  let cursor;
+  if (!tomorrow) cursor = { min: Math.max(from, Math.min(to, ctx.p.minutes)), now: true, row: null };
+  else {
+    const at = (r) => r.pulses.find((p) => !p.allDay && !p.openStart);
+    const heroRow = target == null ? null : rows.find((r) => r.pulses.some((p) => p.hero)) || rows.find((r) => r.pulses.some((p) => p.a === target || p.b === target));
+    const next = ['exam', 'class', 'event', 'stock', 'sun'].map((id) => rows.find((r) => r.id === id && at(r))).find(Boolean);
+    cursor = target != null ? { min: Math.max(from, Math.min(to, target)), now: false, row: heroRow ? heroRow.id : null }
+      : next ? { min: at(next).a, now: false, row: next.id } : { min: from, now: false, row: null };
+  }
+  const edge = !tomorrow && target != null && target > cursor.min && target <= to ? target : null;
+  return { key, tomorrow, from, to, cursor, edge, rows };
+}
+
+// 1 or 0 at a minute, the way an analyser lists each signal's value at the cursor.
+function valueAt(row, min) {
+  return row.pulses.some((p) => (p.point ? Math.abs(p.a - min) < 1 : p.a <= min && min < p.b)) ? 1 : 0;
+}
+
+module.exports = { signals, valueAt, lanes, union, sunTimes, freeOn, marketOpen, HOUR, FROM, TO, MAX_ROWS, MIN_ROWS };
+}, {"../../lib/time":"src/lib/time.js","../weather":"src/widget/weather.js","../stocks":"src/widget/stocks.js","../focus":"src/widget/focus.js"}],
+
 "src/widget/styles/wave.js": [function (module, exports, require) {
 'use strict';
-// Placeholder until this style is drawn; looks like 資訊磚.
-module.exports = require('./bento');
-}, {"./bento":"src/widget/styles/bento.js"}],
+// 邏輯波形: the day as a timing diagram, the way a logic analyser shows signals. The traces are one
+// drawing behind the widget; the big time, the live countdown and the buttons are native on top.
+
+const T = require('../../lib/time');
+const { createCanvas, estimate, fitSize, clip } = require('../draw');
+const { signals, valueAt, HOUR } = require('./wave-signals');
+const { brief, itemName, whenShort, variantOf, CJK_RE } = require('./shorten');
+
+// Canvas size and where the diagram sits on it, in widget points.
+const W = 352;
+const H = 351;
+const PLOT = { x0: 76, x1: 334, top: 110, bottom: 264, mark: 97, axis: 268 };
+const LABEL = 10.5;
+const SMALL = 9.5;
+
+// One look per visit, all the same instrument. Colours by signal; `exam` is only for exams.
+const LOOKS = [
+  { // 霓虹
+    bg: ['#04090D', '#0A1720'], text: '#FFFFFF', sec: '#8FAAB9', grid: '#9FD8FF', clk: '#6E8EA3', scan: 0,
+    exam: '#FF3D71', class: '#45C8FF', event: '#B58CFF', clash: '#FF9F43', off: '#7DF0A8', allday: '#B58CFF', stock: '#FFC53D', sun: '#37E2D5', rain: '#5B97FF', free: '#7DF0A8', uv: '#FF9F43',
+  },
+  { // 綠磷光
+    bg: ['#020A05', '#04150B'], text: '#E9FFF0', sec: '#6FBF8B', grid: '#3BFF8A', clk: '#2F9A57', scan: 0.3,
+    exam: '#D8FF5E', class: '#4BFF93', event: '#4BFF93', clash: '#D8FF5E', off: '#38D977', allday: '#38D977', stock: '#38D977', sun: '#38D977', rain: '#38D977', free: '#2FC468', uv: '#2FC468',
+  },
+  { // 青與洋紅
+    bg: ['#0A0416', '#170A2C'], text: '#FFFFFF', sec: '#A99BD0', grid: '#FF4FD8', clk: '#8474C0', scan: 0,
+    exam: '#FF3DB8', class: '#28E0FF', event: '#B196FF', clash: '#FFD166', off: '#28E0FF', allday: '#B196FF', stock: '#FFD166', sun: '#FF8A5C', rain: '#6AA5FF', free: '#28E0FF', uv: '#FF8A5C',
+  },
+  { // 琥珀終端
+    bg: ['#0D0702', '#1A0E04'], text: '#FFF4DC', sec: '#C79A5A', grid: '#FFB347', clk: '#A8742F', scan: 0.3,
+    exam: '#FF6A3D', class: '#FFB01F', event: '#FFB01F', clash: '#FF6A3D', off: '#E8962A', allday: '#E8962A', stock: '#E8962A', sun: '#E8962A', rain: '#E8962A', free: '#D08A2C', uv: '#D08A2C',
+  },
+  { // 藍圖
+    bg: ['#08285A', '#0B3577'], text: '#FFFFFF', sec: '#B4CFF4', grid: '#CFE3FF', clk: '#9DBDEB', scan: 0,
+    exam: '#FF9DAC', class: '#FFFFFF', event: '#FFE27A', clash: '#FFB36B', off: '#9FF0C8', allday: '#FFE27A', stock: '#FFE27A', sun: '#8DEBFF', rain: '#B9D0FF', free: '#9FF0C8', uv: '#FFC08A',
+  },
+];
+
+const lookOf = (env) => LOOKS[variantOf(env, LOOKS.length)];
+const mix = (a, b, t) => `#${[1, 3, 5].map((i) => Math.round(parseInt(a.slice(i, i + 2), 16) * (1 - t) + parseInt(b.slice(i, i + 2), 16) * t).toString(16).padStart(2, '0')).join('')}`;
+
+// ---------------------------------------------------------------- label layout
+
+/**
+ * Where each pulse's name goes: inside it, else beside it over the low line (right first, then left),
+ * else cut to fit. xOf: minutes → x. → [{ text, size, x, w, side } | null] in the order of `pulses`.
+ */
+function placeLabels(pulses, xOf, x0, x1, courses) {
+  const PAD = 4;
+  const IN = 2.6; // four characters have to fit a three-hour class
+  const width = (s, size) => estimate(s, size, 'semibold');
+  const spans = pulses.map((p) => [xOf(p.a), Math.max(xOf(p.b), xOf(p.a) + 3)]);
+  let taken = x0 - PAD; // right end of whatever is already written or drawn to the left
+  return pulses.map((p, i) => {
+    const [a, b] = spans[i];
+    const next = i + 1 < spans.length ? spans[i + 1][0] : x1 + PAD;
+    const room = { in: b - a - IN * 2, right: next - b - PAD * 2, left: a - taken - PAD * 2 };
+    const from = Math.max(taken, b);
+    taken = from;
+    if (!p.label) return null;
+    const names = [...new Set([p.label, brief(p.label, 8, courses), brief(p.label, 6, courses), brief(p.label, 4.2, courses)])];
+    const short = names[names.length - 1];
+    let pick = null;
+    // A shorter name inside beats a long one outside.
+    for (const s of names) if (!pick && width(s, SMALL) <= room.in) pick = [s, 'in'];
+    for (const s of names) for (const side of ['right', 'left']) if (!pick && width(s, SMALL) <= room[side]) pick = [s, side];
+    if (!pick) {
+      const side = ['in', 'right', 'left'].sort((m, n) => room[n] - room[m])[0];
+      if (room[side] < 15) return null;
+      pick = [clip(short, room[side], SMALL, 'semibold'), side];
+    }
+    const [text, side] = pick;
+    const size = fitSize(text, room[side], LABEL, SMALL, 'semibold');
+    const w = Math.min(room[side], width(text, size));
+    const x = side === 'in' ? (a + b) / 2 - w / 2 : side === 'right' ? b + PAD : a - PAD - w;
+    if (side === 'right') taken = x + w;
+    return { text, size, x, w, side };
+  });
+}
+
+/** How many of the coming items fit on one line, each { item, name, when, w }. Never cut mid-word. */
+function fitRow(items, room, courses, gap = 13) {
+  const out = [];
+  let used = 0;
+  for (const item of items) {
+    const when = whenShort(item).replace(/^約 /, '約').replace(/(\d) 天$/, '$1天');
+    for (const max of [7, 5.5, 4.2]) {
+      const name = itemName(item, max, courses);
+      const w = estimate(name, LABEL) + 4 + estimate(when, LABEL, 'medium');
+      if (used + w + (out.length ? gap : 0) <= room && estimate(name, 1) <= 8) {
+        used += w + (out.length ? gap : 0);
+        out.push({ item, name, when, w });
+        break;
+      }
+    }
+    if (out.length === 3) break;
+  }
+  return out;
+}
+
+// ---------------------------------------------------------------- drawing
+
+const px = (cv, v) => Math.round(v * cv.S);
+
+// Many rectangles in one colour, on whole pixels so thin lines stay even.
+function rects(cv, ui, list, color) {
+  if (!list.length) return;
+  const p = new ui.sc.Path();
+  for (const [x, y, w, h] of list) p.addRect(new ui.sc.Rect(px(cv, x), px(cv, y), Math.max(1, px(cv, w)), Math.max(1, px(cv, h))));
+  cv.g.addPath(p);
+  cv.g.setFillColor(color);
+  cv.g.fillPath();
+}
+
+// A lit line: the halo is built from wide, faint strokes, more of them than draw.js's glow(), as
+// these long straight traces show every step.
+function neon(cv, ui, cmds, hex, width, strength) {
+  for (const [w, a] of [[8.5, 0.035], [6.6, 0.05], [5, 0.07], [3.6, 0.1], [2.4, 0.16]]) cv.line(cmds, ui.c(hex, a * strength), width + w);
+  cv.line(cmds, ui.c(hex), width);
+}
+
+// Text by its middle: Chinese sits lower in its line than digits do.
+function mid(cv, str, x, y, o) {
+  cv.text(str, x, y - o.size * (CJK_RE.test(str) ? 0.68 : 0.6), o);
+}
+
+function trace(row, s, xOf, hi, lo) {
+  const end = (p) => Math.max(xOf(p.b), xOf(p.a) + 3);
+  const start = row.pulses[0] && row.pulses[0].openStart ? hi : lo;
+  const cmds = [['M', PLOT.x0, start]];
+  let level = start;
+  const go = (x, y) => { cmds.push(['L', x, level], ['L', x, y]); level = y; };
+  for (const p of row.pulses) {
+    if (!p.openStart) go(xOf(p.a), hi);
+    if (!p.openEnd) go(end(p), lo);
+  }
+  cmds.push(['L', PLOT.x1, level]);
+  return cmds;
+}
+
+function drawBackground(cv, ui, look) {
+  const N = 26;
+  for (let i = 0; i < N; i++) rects(cv, ui, [[0, (H / N) * i, W, H / N + 1]], ui.c(mix(look.bg[0], look.bg[1], i / (N - 1))));
+}
+
+function drawDiagram(cv, ui, look, s, h, courses) {
+  const { c } = ui;
+  const { x0, x1, top, bottom, mark, axis } = PLOT;
+  const xOf = (min) => x0 + ((min - s.from) / (s.to - s.from)) * (x1 - x0);
+  const n = s.rows.length + 1;
+  const pitch = Math.min(33, (bottom - top) / n);
+  const tall = Math.min(19, pitch * 0.63);
+  const y0 = top + ((bottom - top) - pitch * n) / 2;
+  const hiOf = (i) => y0 + pitch * i + (pitch - tall) / 2;
+  const cx = xOf(s.cursor.min);
+  const colorOf = (id) => look[id] || look.class;
+
+  // Graph paper: a faint line every hour, a clearer one every three.
+  const hours = [];
+  for (let m = Math.ceil(s.from / HOUR) * HOUR; m <= s.to; m += HOUR) hours.push(m);
+  rects(cv, ui, hours.filter((m) => m % 180).map((m) => [xOf(m), top - 3, 0.4, bottom - top + 4]), c(look.grid, 0.07));
+  rects(cv, ui, hours.filter((m) => m % 180 === 0).map((m) => [xOf(m), top - 3, 0.4, bottom - top + 6]), c(look.grid, 0.2));
+  for (const m of hours.filter((v) => v % 180 === 0)) mid(cv, String(m / HOUR).padStart(2, '0'), xOf(m), axis + 5, { size: SMALL, color: c(look.sec), design: 'Monospaced', align: 'center', w: 24 });
+
+  // CLK: one pulse an hour. It makes the hours easy to count.
+  const clk = [['M', x0, hiOf(0) + tall]];
+  for (let m = s.from; m < s.to; m += HOUR) clk.push(['L', xOf(m), hiOf(0) + tall], ['L', xOf(m), hiOf(0)], ['L', xOf(m + 30), hiOf(0)], ['L', xOf(m + 30), hiOf(0) + tall]);
+  clk.push(['L', x1, hiOf(0) + tall]);
+  neon(cv, ui, clk, look.clk, 1.1, 0.45);
+
+  const labels = [];
+  s.rows.forEach((r, k) => {
+    const hi = hiOf(k + 1);
+    const lo = hi + tall;
+    const color = colorOf(r.id);
+    const lit = r.pulses.some((p) => p.hero);
+    for (const p of r.pulses) {
+      const a = xOf(p.a);
+      const b = Math.max(xOf(p.b), a + 3);
+      // Light falling from the top of the pulse: layers that all start there and reach less and less far.
+      const layers = 8;
+      for (let i = 1; i <= layers; i++) rects(cv, ui, [[a, hi, b - a, (tall * i) / layers]], c(color, (p.hero ? 0.085 : 0.05)));
+    }
+    neon(cv, ui, trace(r, s, xOf, hi, lo), color, lit ? 1.9 : 1.5, lit ? 1.25 : 0.85);
+    const y = hi + tall / 2;
+    placeLabels(r.pulses, xOf, x0, x1, courses).forEach((t, i) => {
+      const p = r.pulses[i];
+      if (t) labels.push({ ...t, y: t.side === 'in' ? y : lo - 8.5, past: p.b <= s.cursor.min });
+      // Sunrise and sunset at the two ends of the sun's pulse.
+      if (!t || !p.ends) return;
+      const [a, b] = [xOf(p.a), xOf(p.b)];
+      const w = estimate('00:00', 9) + 1;
+      if (!p.openStart && t.x - a > w + 10) labels.push({ text: p.ends[0], size: 9, x: a + 5, w, y, soft: true, past: p.a < s.cursor.min });
+      if (!p.openEnd && b - t.x - t.w > w + 10) labels.push({ text: p.ends[1], size: 9, x: b - 5 - w, w, y, soft: true, past: p.b <= s.cursor.min });
+    });
+    if (r.note) labels.push({ text: r.note, size: SMALL, x: x0 + 6, w: estimate(r.note, SMALL), y: lo - 8.5, soft: true, quiet: true });
+    if (r.aside) {
+      const i = Math.max(0, r.pulses.findIndex((p) => !s.cursor.now || p.b > s.cursor.min));
+      const w = estimate(r.aside, SMALL, 'semibold');
+      const room = [i ? xOf(r.pulses[i - 1].b) + 4 : x0 + 4, xOf(r.pulses[i].a) - 5];
+      const after = [xOf(r.pulses[i].b) + 5, i + 1 < r.pulses.length ? xOf(r.pulses[i + 1].a) - 4 : x1];
+      const x = room[1] - room[0] >= w ? room[1] - w : after[1] - after[0] >= w ? after[0] : null;
+      if (x != null && labels.every((l) => l.y < hi || l.x + l.w < x || l.x > x + w)) labels.push({ text: r.aside, size: SMALL, x, w, y: lo - 8.5, warn: true, past: r.pulses[i].b <= s.cursor.min });
+    }
+  });
+
+  // What is over today fades out.
+  if (s.cursor.now && cx > x0 + 1) rects(cv, ui, [[x0 - 6, top - 3, cx - x0 + 6, bottom - top + 4]], c(mix(look.bg[0], look.bg[1], 0.5), 0.52));
+
+  // The dashed cursor never runs through a word.
+  const heroRow = s.rows.find((r) => r.pulses.some((p) => p.hero));
+  const hot = colorOf(s.cursor.row || (heroRow ? heroRow.id : HERO_ROW[h.kind]));
+  const dash = (x, color, alpha) => {
+    const list = [];
+    for (let y = mark + 9; y < bottom; y += 5) if (!labels.some((l) => x > l.x - 2.5 && x < l.x + l.w + 2.5 && y + 3 > l.y - 6.5 && y < l.y + 6.5)) list.push([x - 0.4, y, 0.8, 2.8]);
+    rects(cv, ui, list, c(color, alpha));
+  };
+  const flag = (x, color) => cv.fill([['M', x - 4.6, mark], ['L', x + 4.6, mark], ['L', x, mark + 7], ['Z']], c(color));
+  // Δt, measured the way a scope does it: from now to the edge everybody is waiting for.
+  const ex = s.edge == null ? null : xOf(s.edge);
+  const span = s.cursor.now ? (ex == null ? null : [cx, ex]) : h.target && s.cursor.row ? [x0, cx] : null;
+  const my = mark + 3.4;
+  if (ex != null) dash(ex, hot, 0.75);
+  dash(cx, s.cursor.now ? look.text : hot, 0.95);
+  if (span && span[1] - span[0] > 15) {
+    const [a, b] = [span[0] + (s.cursor.now ? 6.5 : 0), span[1] - 6.5];
+    const word = b - a > 24 ? estimate('Δt', 9) + 5 : 0;
+    const m = (a + b) / 2;
+    const parts = word ? [[a, m - word / 2], [m + word / 2, b]] : [[a, b]];
+    for (const [p, q] of parts) cv.line([['M', p, my], ['L', q, my]], c(hot, 0.8), 0.9);
+    if (!s.cursor.now) cv.fill([['M', x0 + 4.5, my - 3], ['L', x0 - 0.5, my], ['L', x0 + 4.5, my + 3], ['Z']], c(hot, 0.9));
+    if (word) mid(cv, 'Δt', m, my, { size: 9, color: c(hot), weight: 'medium', align: 'center', w: 20 });
+  }
+  if (ex != null) flag(ex, hot);
+  flag(cx, s.cursor.now ? look.text : hot);
+
+  // Names, and what each signal reads at the cursor, like the value column of an analyser.
+  const day = s.tomorrow ? '明天' : '今天';
+  mid(cv, `${day} ${T.md(s.key)}`, 18, my, { size: SMALL, color: c(look.sec), w: 56 });
+  const side = (name, i, color, v) => {
+    const y = hiOf(i) + tall / 2;
+    mid(cv, name, 18, y, { size: 11.5, color: c(color), weight: 'semibold', design: CJK_RE.test(name) ? '' : 'Monospaced', w: 40 });
+    mid(cv, String(v), PLOT.x0 - 9, y, { size: LABEL, color: c(v ? look.text : look.sec, v ? 1 : 0.8), weight: 'medium', design: 'Monospaced', align: 'right', w: 12 });
+  };
+  side('CLK', 0, look.clk, s.cursor.min % HOUR < 30 ? 1 : 0);
+  s.rows.forEach((r, k) => side(r.name, k + 1, colorOf(r.id), valueAt(r, s.cursor.min)));
+
+  for (const l of labels) {
+    const dim = s.cursor.now && l.past;
+    const color = l.quiet ? c(look.sec) : l.warn && !dim ? c(look.stock) : c(look.text, dim ? 0.62 : l.soft ? 0.8 : 1);
+    mid(cv, l.text, l.x, l.y, { size: l.size, color, weight: l.soft ? 'regular' : 'semibold', w: l.w + 14 }); // some slack: widths are estimates
+  }
+}
+
+// CRT looks: scan lines over everything drawn.
+function drawGlass(cv, ui, look) {
+  if (!look.scan) return;
+  const lines = [];
+  for (let y = 0; y < H * cv.S; y += 8) lines.push(new ui.sc.Rect(0, y, W * cv.S + 1, 3));
+  const p = new ui.sc.Path();
+  p.addRects(lines);
+  cv.g.addPath(p);
+  cv.g.setFillColor(ui.c('#000000', look.scan));
+  cv.g.fillPath();
+}
+
+// The little step in front of "下一個上升緣".
+function edgeIcon(ui, color, falling) {
+  const cv = createCanvas(ui, 13, 10, { scale: 3 });
+  const [a, b] = falling ? [1.5, 8.5] : [8.5, 1.5];
+  cv.line([['M', 0.5, a], ['L', 6.5, a], ['L', 6.5, b], ['L', 12.5, b]], color, 1.6);
+  return cv.done();
+}
+
+// ---------------------------------------------------------------- widget
+
+const falls = (h) => h.kind === 'now' || h.verb === '後結束';
+const edgeWord = (h) => (h.kind === 'free' ? '整天低電位' : falls(h) ? '下一個下降緣' : '下一個上升緣');
+const HERO_ROW = { exam: 'exam', now: 'class', class: 'class', event: 'event', opening: 'event', deadline: 'event', date: 'event', todo: 'event', review: 'event', term: 'off', free: 'off' };
+const heroColor = (look, h) => (h.color === 'red' ? look.exam : look[HERO_ROW[h.kind]] || look.class);
+
+const barLook = (look) => ({ bg: [look.grid, 0.13], fg: look.text, onBg: look.class, onFg: look.bg[0], r: 7 });
+
+function skin(ui, env) {
+  const look = lookOf(env);
+  const { c } = ui;
+  return {
+    gradient: ui.gradient([[0, c(look.bg[0])], [1, c(look.bg[1])]]), card: c(look.grid, 0.09), text: c(look.text), sec: c(look.sec), ter: c(look.sec, 0.75), accent: c(look.class), bar: barLook(look),
+  };
+}
+
+function render(ui, f, env) {
+  const { c } = ui;
+  const look = lookOf(env);
+  const s = signals(env.ctx);
+  const h = f.hero;
+  const hot = heroColor(look, h);
+  const courses = env.ctx.courses.courses;
+  const cv = createCanvas(ui, W, H, { opaque: true });
+  drawBackground(cv, ui, look);
+  drawDiagram(cv, ui, look, s, h, courses);
+  drawGlass(cv, ui, look);
+
+  const w = new ui.sc.ListWidget();
+  w.backgroundColor = c(look.bg[0]);
+  w.backgroundImage = cv.done();
+  w.setPadding(15, 18, 12, 18);
+
+  const line = ui.row(w, { gap: 5, h: 15 });
+  if (h.kind !== 'free') {
+    const g = line.addImage(edgeIcon(ui, c(hot), falls(h)));
+    g.imageSize = new ui.sc.Size(13, 10);
+  }
+  ui.text(line, edgeWord(h), LABEL, c(look.sec), { weight: 'medium' });
+  ui.text(line, h.label, LABEL, c(hot), { weight: 'semibold' });
+  ui.fill(line);
+  const right = ui.row(line, { gap: 3 });
+  ui.tap(right, { url: env.link('weather') }, '天氣');
+  ui.text(right, f.date, LABEL, c(look.sec));
+  if (f.temp) {
+    ui.space(right, 2);
+    ui.icon(right, f.tempIcon || 'cloud.fill', 11, c(look.sec));
+    ui.text(right, f.temp, LABEL, c(look.sec), { design: 'Monospaced' });
+  }
+
+  const head = ui.row(w, { gap: 13, h: 60 });
+  ui.tap(head, { url: h.url || env.link(h.tab) }, h.title);
+  // A fixed box, or a long title next to it would squeeze the time.
+  const wide = [...h.big].reduce((n, ch) => n + (CJK_RE.test(ch) ? 1 : 0.625), 0) * 45 + 2;
+  const big = ui.row(head, { align: 'bottom', gap: 2, w: Math.ceil(wide + (h.unit ? 18 : 0)) });
+  const glow = { color: c(hot, 0.85), radius: 11 };
+  ui.text(big, h.big, 45, c(look.text), { weight: 'bold', design: 'Monospaced', scale: 0.5, shadow: glow });
+  if (h.unit) {
+    const u = ui.col(big, { pad: [0, 0, 7, 0] }); // sits on the digits' baseline
+    ui.text(u, h.unit, 16, c(look.text), { weight: 'semibold' });
+  }
+  // The other column takes what is left; each line sits in a row so that long ones shrink to it.
+  const side = ui.col(head, { gap: 2 });
+  const say = (str, size, color, o) => { const r = ui.row(side); ui.text(r, str, size, color, o); ui.fill(r); };
+  say(h.title, 15, c(look.text), { weight: 'bold', scale: 0.6 });
+  const where = h.place ? `${h.place}${h.placeNote ? `（${h.placeNote}）` : ''}` : h.when;
+  if (where) say(where, 11.5, c(hot), { scale: 0.65, weight: 'medium' });
+  if (h.target) {
+    const t = ui.row(side, { gap: 4 });
+    ui.text(t, 'Δt', 11, c(look.sec));
+    ui.timer(t, h.target, env.now, 12.5, c(look.text), { design: 'Monospaced', weight: 'medium' });
+    ui.text(t, h.verb, 11, c(look.sec));
+    ui.fill(t);
+  } else if (h.kind === 'term') say(h.progressLabel, 11, c(look.sec)); // "寒假過了 13%"
+
+  // Invisible rows over the traces: tapping one opens what it is about.
+  ui.space(w, 20);
+  const area = ui.col(w);
+  for (const r of [{ tab: 'agenda', name: '時間' }, ...s.rows]) {
+    const q = ui.col(area);
+    ui.tap(q, { url: env.link(r.tab) }, r.name);
+    const full = ui.row(q);
+    ui.fill(full);
+    ui.fill(q);
+  }
+  ui.space(w, 22);
+
+  // What comes after that, as many as fit.
+  const next = ui.row(w, { h: 14, gap: 0 });
+  const wx = f.weather && !s.rows.some((r) => r.id === 'rain') ? f.weather.umbrella : ''; // the rain row already says it
+  const cells = fitRow(f.items, 329 - 36 - (wx ? estimate(wx, LABEL, 'medium') + 13 : 0), courses);
+  cells.forEach((q, k) => {
+    if (k) ui.fill(next);
+    const box = ui.row(next, { gap: 4 });
+    ui.tap(box, { url: q.item.url || env.link(q.item.tab) }, q.item.title);
+    ui.text(box, q.name, LABEL, c(look.sec));
+    ui.text(box, q.when, LABEL, c(look.text), { weight: 'medium' });
+  });
+  if (wx) {
+    if (cells.length) ui.fill(next);
+    const box = ui.row(next);
+    ui.tap(box, { url: env.link('weather') }, '天氣');
+    ui.text(box, wx, LABEL, c(f.weather.need ? look.stock : look.sun), { weight: 'medium' });
+  }
+  ui.space(w, 9);
+  env.bar(w, barLook(look));
+  return w;
+}
+
+module.exports = { skin, render, placeLabels, fitRow, edgeWord, LOOKS, PLOT };
+}, {"../../lib/time":"src/lib/time.js","../draw":"src/widget/draw.js","./wave-signals":"src/widget/styles/wave-signals.js","./shorten":"src/widget/styles/shorten.js"}],
 
 "src/widget/ui.js": [function (module, exports, require) {
 'use strict';
