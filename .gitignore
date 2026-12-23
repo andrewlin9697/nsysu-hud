@@ -4,3 +4,4 @@ _pending/
 .DS_Store
 preview.html
 .claude/worktrees/
+__pycache__/
