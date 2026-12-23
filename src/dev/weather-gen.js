@@ -15,7 +15,7 @@ function makeForecast(startKey, opts = {}) {
   const base = opts.baseTemp == null ? 23 : opts.baseTemp;
   const hourly = {
     time: [], temperature_2m: [], apparent_temperature: [], precipitation_probability: [],
-    precipitation: [], weather_code: [], uv_index: [], is_day: [],
+    precipitation: [], weather_code: [], uv_index: [], is_day: [], cloud_cover: [],
   };
   for (const key of days) {
     const rain = (opts.rain || {})[key];
@@ -31,6 +31,7 @@ function makeForecast(startKey, opts = {}) {
       hourly.weather_code.push(wet ? (rain.mm >= 2 ? 65 : 61) : h >= 10 && h <= 15 ? 2 : 1);
       hourly.uv_index.push(Math.round(uv * (wet ? 0.4 : 1) * 100) / 100);
       hourly.is_day.push(h >= 6 && h < 18 ? 1 : 0);
+      hourly.cloud_cover.push(wet ? 95 : h >= 10 && h <= 15 ? 60 : 30);
     }
   }
   const sliceDay = (arr, i) => arr.slice(i * 24, i * 24 + 24);
@@ -52,7 +53,7 @@ function makeForecast(startKey, opts = {}) {
       weather_code: hourly.weather_code[nowH],
       is_day: hourly.is_day[nowH],
     },
-    hourly_units: { time: 'iso8601', temperature_2m: '°C', apparent_temperature: '°C', precipitation_probability: '%', precipitation: 'mm', weather_code: 'wmo code', uv_index: '', is_day: '' },
+    hourly_units: { time: 'iso8601', temperature_2m: '°C', apparent_temperature: '°C', precipitation_probability: '%', precipitation: 'mm', weather_code: 'wmo code', uv_index: '', is_day: '', cloud_cover: '%' },
     hourly,
     daily_units: { time: 'iso8601', sunrise: 'iso8601', sunset: 'iso8601', uv_index_max: '', precipitation_probability_max: '%', temperature_2m_max: '°C', temperature_2m_min: '°C' },
     daily: {
