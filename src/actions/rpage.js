@@ -184,4 +184,4 @@ function parseList(html, layout, base) {
   throw new Error(`不認得的版面：${layout}`);
 }
 
-module.exports = { parse403, parse422, parseList, describePage, listExcerpt, normalizeUrl, articleKey, cleanTitle, normDate };
+module.exports = { cleanHtml, parse403, parse422, parseList, describePage, listExcerpt, normalizeUrl, articleKey, cleanTitle, normDate };
