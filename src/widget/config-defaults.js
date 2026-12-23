@@ -8,4 +8,5 @@ module.exports = {
   watchlist: require('../../config/watchlist.json'),
   'macro-events': require('../../config/macro-events.json'),
   youbike: require('../../config/youbike.json'),
+  styles: require('../../config/styles.json'),
 };

@@ -7,6 +7,7 @@ const fs = require('fs');
 const { bundle } = require('../scripts/bundle');
 const { runBundle } = require('../src/dev/run-bundle');
 const { widgetTexts } = require('../src/dev/fake-scriptable');
+const { DEFAULT_ROTATION } = require('../src/widget/rotation');
 const { scenarioAdapter, calendarEvents } = require('../src/dev/scenario');
 const { ROOT, tp } = require('./helpers');
 
@@ -28,7 +29,18 @@ test('the bundle only depends on Scriptable APIs (no Node modules)', () => {
   assert.ok(code.includes('NSYSU-HUD'));
 });
 
-for (const family of ['large', 'medium', 'small']) {
+test('the large widget wears a style of the rotation and shows the hero of the moment', async () => {
+  const now = tp('2026-10-23 12:20');
+  const r = await runBundle({ code, now, runsInWidget: true, family: 'large', events: calendarEvents(), fetch: net(now) });
+  assert.equal(r.result.family, 'large');
+  assert.ok(DEFAULT_ROTATION.includes(r.result.style), r.result.style);
+  assert.equal(r.record.completed, true);
+  assert.ok(widgetTexts(r.record.widget).join('|').includes('13:10'));
+  assert.ok(r.record.widget.refreshAfterDate);
+  assert.deepEqual(r.logs, []);
+});
+
+for (const family of ['medium', 'small']) {
   test(`widget renders (${family})`, async () => {
     const now = tp('2026-10-23 12:20');
     const r = await runBundle({ code, now, runsInWidget: true, family, events: calendarEvents(), fetch: net(now) });
@@ -62,22 +74,23 @@ test('schedules the 07:30 umbrella reminder with a fixed identifier, or cancels 
   const now = tp('2026-10-22 21:00');
   const rain = { weather: { rain: { '2026-10-23': { from: 8, to: 9, pop: 80, mm: 2 } } } };
   const r = await runBundle({ code, now, runsInWidget: true, family: 'large', events: [], fetch: net(now, rain) });
-  assert.equal(r.record.scheduled.length, 1);
-  assert.equal(r.record.scheduled[0].id, 'nsysu-hud-umbrella');
-  assert.equal(r.record.scheduled[0].at.toISOString(), tp('2026-10-23 07:30').toISOString());
+  const umbrella = r.record.scheduled.filter((n) => n.id === 'nsysu-hud-umbrella');
+  assert.equal(umbrella.length, 1);
+  assert.equal(umbrella[0].at.toISOString(), tp('2026-10-23 07:30').toISOString());
   const dry = await runBundle({ code, now, runsInWidget: true, family: 'large', events: [], fetch: net(now, { weather: { rain: {} } }) });
   assert.deepEqual(dry.record.removed, ['nsysu-hud-umbrella']);
   const off = await runBundle({ code, now, runsInWidget: true, family: 'large', events: [], fetch: net(now, { weather: false }) });
-  assert.equal(off.record.scheduled.length + off.record.removed.length, 0); // no forecast → leave it alone
+  assert.ok(![...off.record.scheduled.map((n) => n.id), ...off.record.removed].includes('nsysu-hud-umbrella')); // no forecast → leave it alone
 });
 
 test('completely offline with no cache still renders a widget', async () => {
   const now = tp('2026-10-22 07:30');
   const r = await runBundle({ code, now, runsInWidget: true, family: 'large', events: calendarEvents(), fetch: async () => { throw new Error('offline'); } });
   assert.equal(r.result.mode, 'morning');
-  const t = widgetTexts(r.record.widget);
-  assert.ok(t.some((x) => x.includes('天氣暫時抓不到')));
-  assert.ok(t.some((x) => x.includes('C++'))); // built-in config copy
+  const t = widgetTexts(r.record.widget).join('|');
+  assert.ok(t.includes('09:10') && /C\+\+|計算機程式/.test(t), t); // built-in config copy
+  const m = await runBundle({ code, now, runsInWidget: true, family: 'medium', events: calendarEvents(), fetch: async () => { throw new Error('offline'); } });
+  assert.ok(widgetTexts(m.record.widget).some((x) => x.includes('天氣暫時抓不到')));
 });
 
 test('in the app: dashboard tabs, notices open in Safari, live YouBike', async () => {

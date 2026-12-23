@@ -2,3 +2,5 @@ node_modules/
 _site/
 _pending/
 .DS_Store
+preview.html
+.claude/worktrees/

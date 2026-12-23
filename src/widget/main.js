@@ -9,6 +9,12 @@ const { buildLayout } = require('./layout');
 const { renderWidget, renderError, makeTheme } = require('./render-widget');
 const { createApp } = require('./app');
 const { createScriptableAdapter } = require('./adapter-scriptable');
+const { currentStyle, neededArt, renderLarge } = require('./large');
+const { loadArt } = require('./art');
+const { cleanState, applyAction } = require('./state');
+const { PREFIX, reminderPlan, planSignature } = require('./reminders');
+const { nextBoundary } = require('./mode');
+const { NAMES: STYLE_NAMES } = require('./rotation');
 
 /* global __HUD_BUILD__ */
 const BUILD = typeof __HUD_BUILD__ !== 'undefined' ? __HUD_BUILD__ : { version: 'dev', hash: 'dev' };
@@ -29,6 +35,14 @@ function scriptableGlobals() {
     Font: pick(() => Font),
     SFSymbol: pick(() => SFSymbol),
     Size: pick(() => Size),
+    Point: pick(() => Point),
+    Rect: pick(() => Rect),
+    Path: pick(() => Path),
+    DrawContext: pick(() => DrawContext),
+    LinearGradient: pick(() => LinearGradient),
+    Reminder: pick(() => Reminder),
+    Location: pick(() => Location),
+    URLScheme: pick(() => URLScheme),
     Request: pick(() => Request),
     FileManager: pick(() => FileManager),
     Calendar: pick(() => Calendar),
@@ -51,7 +65,7 @@ const FAMILIES = new Set(['small', 'medium', 'large', 'accessoryRectangular', 'a
 function familyOf(cfg) {
   const f = cfg && cfg.widgetFamily;
   if (FAMILIES.has(f)) return f;
-  if (f === 'extraLarge') return 'large';
+  if (f === 'extraLarge' || f === 'extraLargePortrait') return 'large';
   return 'small';
 }
 
@@ -66,11 +80,95 @@ async function applyNotification(adapter, ctx) {
   }
 }
 
+// Class and exam reminders: rescheduled only when the plan changed (or something was cleared).
+async function applyReminders(adapter, ctx, link) {
+  if (!adapter.replaceNotifications) return;
+  // Without the calendar an exam could be missing from the plan: keep what is already scheduled.
+  if (ctx.countdown.error) return;
+  try {
+    const plan = reminderPlan(ctx).map((n) => ({ ...n, url: link(n.tab) }));
+    const sig = planSignature(plan);
+    const last = adapter.readCache('reminder-plan');
+    if (last && last.json === sig && (await adapter.pendingCount(PREFIX)) === plan.length) return;
+    await adapter.replaceNotifications(PREFIX, plan);
+    adapter.writeCache('reminder-plan', { savedAt: ctx.now.toISOString(), json: sig });
+  } catch (e) {
+    if (adapter.log) adapter.log(`上課／考試提醒設定失敗：${e.message}`);
+  }
+}
+
+const readState = (adapter) => { const e = adapter.readCache('state'); return cleanState(e && e.json, adapter.now()); };
+const writeState = (adapter, state) => adapter.writeCache('state', { savedAt: adapter.now().toISOString(), json: state });
+
 // opts: { forceRefresh: refetch live data, forceConfig: re-download config/*.json too }
 async function load(adapter, opts = {}) {
+  const state = readState(adapter);
   const cfg = await loadConfig(adapter, { forceRefresh: !!opts.forceConfig });
-  const data = await loadWidgetData(adapter, cfg, { forceRefresh: !!opts.forceRefresh });
-  return { cfg, data, ctx: buildContext(adapter.now(), cfg, data) };
+  const data = await loadWidgetData(adapter, cfg, { forceRefresh: !!opts.forceRefresh, state });
+  return { cfg, data, state, ctx: buildContext(adapter.now(), cfg, data) };
+}
+
+// Opens this script in the app, on a given tab.
+function linkMaker(sc) {
+  let base = null;
+  try {
+    base = sc.URLScheme.forRunningScript();
+  } catch (e) {
+    try {
+      base = `scriptable:///run/${encodeURIComponent(sc.Script.name())}`;
+    } catch (e2) {
+      base = null;
+    }
+  }
+  return (tab) => (base ? `${base}${base.includes('?') ? '&' : '?'}tab=${encodeURIComponent(tab || 'agenda')}` : null);
+}
+
+function refreshAt(ctx) {
+  const soon = new Date(ctx.now.getTime() + 15 * 60000);
+  const boundary = nextBoundary(ctx.now, ctx.courses, ctx.cfg.semester || {});
+  // Also redraw right after the hero's moment has passed ("下課", "開放預約"…).
+  const target = ctx.focus.hero.target;
+  const times = [soon, boundary, target && target > ctx.now ? target : soon].map((d) => d.getTime());
+  return new Date(Math.max(Math.min(...times), ctx.now.getTime() + 60000));
+}
+
+// If iOS killed the widget while it was drawing a style (memory), the note left here says which one.
+// After two such crashes that style sits out for a few days, so the widget can't stay blank.
+function checkGuard(adapter, state) {
+  const g = adapter.readCache('render-guard');
+  if (!g || !g.json || !g.json.busy) return state;
+  const { style, n = 1 } = g.json;
+  if (n < 2) return state;
+  const next = { ...state, badStyles: { ...state.badStyles, [style]: T.addDays(T.dateKey(adapter.now()), 3) } };
+  adapter.writeCache('render-guard', { savedAt: adapter.now().toISOString(), json: { style, busy: false, n: 0 } });
+  writeState(adapter, next);
+  return next;
+}
+function guard(adapter, style, busy) {
+  const g = adapter.readCache('render-guard');
+  const same = g && g.json && g.json.style === style && g.json.busy;
+  adapter.writeCache('render-guard', { savedAt: adapter.now().toISOString(), json: { style, busy, n: busy ? (same ? (g.json.n || 1) + 1 : 1) : 0 } });
+}
+
+// The large widget in today's style; any problem falls back to the original layout.
+async function drawLarge(sc, adapter, loaded, opts = {}) {
+  const { ctx } = loaded;
+  const state = opts.forced ? loaded.state : checkGuard(adapter, loaded.state);
+  const link = linkMaker(sc);
+  const style = currentStyle(ctx, state, opts.forced);
+  if (style.name !== 'classic') {
+    try {
+      if (!opts.forced) guard(adapter, style.name, true);
+      const view = opts.forced ? { ...state, tab: 'main' } : state;
+      const art = await loadArt(adapter, neededArt(ctx, style, view.tab));
+      const w = renderLarge(sc, ctx, { state: view, style, art, link });
+      w.refreshAfterDate = refreshAt(ctx);
+      return { widget: w, style: style.name };
+    } catch (e) {
+      if (adapter.log) adapter.log(`「${style.name}」畫不出來，先用原本的版面：${e.message}`);
+    }
+  }
+  return { widget: renderWidget(buildLayout(ctx, 'large'), sc), style: 'classic' };
 }
 
 async function downloadBundle(sc, adapter, path) {
@@ -85,16 +183,42 @@ async function run(opts = {}) {
   const adapter = opts.adapter || createScriptableAdapter(sc);
   const inWidget = !!config.runsInWidget;
   const theme = makeTheme(sc);
+  const args = opts.args || sc.args || {};
   try {
+    // A tapped button runs the script once just to handle it; iOS then runs it again to redraw.
+    if (inWidget && args.widgetAction) {
+      const r = applyAction(readState(adapter), args.widgetAction, adapter.now());
+      writeState(adapter, r.state);
+      if (r.complete && adapter.completeReminder) {
+        const day = T.startOfDay(adapter.now());
+        try {
+          await adapter.completeReminder(r.complete, new Date(day.getTime() - 30 * T.DAY_MS), new Date(day.getTime() + 2 * T.DAY_MS));
+        } catch (e) {
+          if (adapter.log) adapter.log(`提醒事項沒辦法標成完成：${e.message}`);
+        }
+      }
+      if (r.refresh) await load(adapter, { forceRefresh: true });
+      sc.Script.complete();
+      return { action: String(args.widgetAction.id || '') };
+    }
     // Opening the dashboard always fetches fresh data; widget refreshes respect the cache times.
     let state = await load(adapter, { forceRefresh: !inWidget });
     await applyNotification(adapter, state.ctx);
+    await applyReminders(adapter, state.ctx, linkMaker(sc));
 
     if (inWidget) {
       const family = familyOf(config);
-      sc.Script.setWidget(renderWidget(buildLayout(state.ctx, family), sc));
+      let style = null;
+      if (family === 'large') {
+        const r = await drawLarge(sc, adapter, state);
+        sc.Script.setWidget(r.widget);
+        if (r.style !== 'classic') guard(adapter, r.style, false);
+        style = r.style;
+      } else {
+        sc.Script.setWidget(renderWidget(buildLayout(state.ctx, family), sc));
+      }
       sc.Script.complete();
-      return { mode: state.ctx.mode.mode, family };
+      return { mode: state.ctx.mode.mode, family, style };
     }
 
     const app = createApp({
@@ -104,8 +228,8 @@ async function run(opts = {}) {
       getContext: () => state.ctx,
       loadLiveYoubike: (o) => loadLiveYoubike(adapter, state.cfg, o),
       previewWidget: async (family) => {
-        const w = renderWidget(buildLayout(state.ctx, family), sc);
-        if (family === 'large') await w.presentLarge();
+        const w = STYLE_NAMES[family] || family === 'large' ? (await drawLarge(sc, adapter, state, { forced: STYLE_NAMES[family] ? family : null })).widget : renderWidget(buildLayout(state.ctx, family), sc);
+        if (family === 'large' || STYLE_NAMES[family]) await w.presentLarge();
         else if (family === 'medium') await w.presentMedium();
         else await w.presentSmall();
       },
