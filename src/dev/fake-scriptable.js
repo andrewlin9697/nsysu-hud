@@ -172,6 +172,7 @@ const CONTAINER_METHODS = ['addText', 'addDate', 'addImage', 'addSpacer', 'addSt
 const STACK_PROPS = ['backgroundColor', 'backgroundImage', 'backgroundGradient', 'spacing', 'size', 'cornerRadius', 'borderWidth', 'borderColor', 'url', ...CONTAINER_METHODS, 'topAlignContent', 'centerAlignContent', 'bottomAlignContent', 'layoutHorizontally', 'layoutVertically', 'setAction'];
 const WIDGET_PROPS = ['backgroundColor', 'backgroundImage', 'backgroundGradient', 'spacing', 'url', 'refreshAfterDate', 'addAccessoryWidgetBackground', 'backgroundStyle', 'presentAccessoryCircular', 'presentAccessoryInline', 'presentAccessoryRectangular', 'presentExtraLargePortrait', ...CONTAINER_METHODS, 'presentSmall', 'presentMedium', 'presentLarge', 'presentExtraLarge'];
 
+// legacy: true = no interactive widgets; 'broken' = they exist but throw (to test the fallback).
 function container(kind, props, legacy) {
   const node = { _kind: kind, _children: [], _props: {} };
   const noop = () => {};
@@ -226,7 +227,7 @@ function container(kind, props, legacy) {
     presentAccessoryInline: async () => { node._props.presented = 'accessoryInline'; },
   });
   // Scriptable 1.8 (interactive widgets). With `legacy` these are undefined, like on older versions.
-  if (!legacy) {
+  if (legacy !== true) {
     const checkId = (o, what) => { if (!o || typeof o.id !== 'string' || !o.id) throw new Error(`${what} 需要 { id: 非空字串 }`); };
     node.addProgress = (value, o = {}) => {
       if (!Number.isFinite(value)) throw new Error('addProgress 需要數字');
@@ -240,7 +241,7 @@ function container(kind, props, legacy) {
     node.addButton = (title, o) => { checkId(o, 'addButton'); node._children.push(strict({ _kind: 'button', text: String(title), _props: { id: o.id } }, ['text'], 'button')); };
     node.addRefreshButton = (title) => { node._children.push(strict({ _kind: 'button', text: String(title), _props: {} }, ['text'], 'button')); };
     node.addToggle = (title, isOn, o) => { checkId(o, 'addToggle'); node._children.push(strict({ _kind: 'toggle', text: String(title), _props: { id: o.id, isOn: !!isOn } }, ['text'], 'toggle')); };
-    if (kind === 'stack') node.setAction = (title, o) => { if (title == null) { delete node._props.action; return; } checkId(o, 'setAction'); node._props.action = { title: String(title), id: o.id }; };
+    if (kind === 'stack') node.setAction = (title, o) => { if (legacy === 'broken') throw new Error('setAction 壞了'); if (title == null) { delete node._props.action; return; } checkId(o, 'setAction'); node._props.action = { title: String(title), id: o.id }; };
   }
   return strict(node, props, kind === 'widget' ? 'ListWidget' : 'WidgetStack');
 }
@@ -250,6 +251,9 @@ function ListWidget() {
 }
 function LegacyListWidget() {
   return container('widget', WIDGET_PROPS, true);
+}
+function BrokenListWidget() {
+  return container('widget', WIDGET_PROPS, 'broken');
 }
 
 const isBox = (n) => n && (n._kind === 'widget' || n._kind === 'stack');
@@ -481,7 +485,7 @@ function createScriptableEnv(opts = {}) {
 
   const ui = makeUI(record);
   const globals = {
-    ListWidget: opts.legacy ? LegacyListWidget : ListWidget, Color, Font, Size, SFSymbol, Image, Point, Rect, Path, DrawContext, LinearGradient, Data, Reminder, Location, URLScheme, Device, Request, FileManager, Calendar, CalendarEvent, Notification, Script, ...ui,
+    ListWidget: opts.brokenActions ? BrokenListWidget : opts.legacy ? LegacyListWidget : ListWidget, Color, Font, Size, SFSymbol, Image, Point, Rect, Path, DrawContext, LinearGradient, Data, Reminder, Location, URLScheme, Device, Request, FileManager, Calendar, CalendarEvent, Notification, Script, ...ui,
     config: {
       runsInWidget: !!opts.runsInWidget,
       runsInApp: !opts.runsInWidget,

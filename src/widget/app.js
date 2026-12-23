@@ -381,9 +381,31 @@ function createApp(deps) {
       sw('remindersOn', '顯示 iPhone 提醒事項', '到期的提醒事項會出現在行程裡，按圓圈就完成');
       sw('locationOn', '寒假天氣跟著我走', '只在寒假用大概位置（約 3 公里）查天氣');
       sw('tapOpensApp', '小工具按鈕改成打開 App', '按了沒反應時再打開');
+      sw('classicLarge', '大尺寸改回原本的版面', '不想每天換風格，或畫面怪怪的時候再打開');
       const done = Object.keys(ctx.done || {}).length;
       if (done) item({ title: `恢復已完成的 ${done} 項`, subtitle: '只影響小工具，不會動到 iPhone 提醒事項', titleColor: 'blue', onSelect: () => deps.clearDone() });
     }
+    statusRows(ctx);
+  }
+
+  // How the last large-widget run went; a screenshot of this is enough to find a problem.
+  function statusRows(ctx) {
+    const e = deps.lastRun && deps.lastRun();
+    const r = e && e.json;
+    const at = e && T.parseTime(e.savedAt);
+    section('大尺寸小工具的狀態');
+    if (!r || !at) {
+      note('還沒在主畫面上畫過');
+      return;
+    }
+    const day = T.dateKey(at) === ctx.today ? '' : `${T.md(T.dateKey(at))} `;
+    const name = STYLE_NAMES[r.style] || '沒有畫出來';
+    item({
+      title: r.problem ? '上次有問題，請把這一頁截圖給 Claude' : `${day}${T.hm(at)} 更新正常`,
+      subtitle: [r.problem, name, r.missingArt ? `少 ${r.missingArt} 張背景圖（下次再下載）` : null, Number.isFinite(r.ms) ? `${(r.ms / 1000).toFixed(1)} 秒` : null].filter(Boolean).join(' · '),
+      titleColor: r.problem ? 'orange' : 'primary',
+      height: r.problem ? 76 : 58,
+    });
   }
 
   // ------------------------------------------------------------ footer

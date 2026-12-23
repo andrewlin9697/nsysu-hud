@@ -191,6 +191,7 @@ async function drawLarge(sc, adapter, loaded, opts = {}) {
   const state = opts.forced ? loaded.state : checkGuard(adapter, loaded.state);
   const link = linkMaker(sc);
   const style = currentStyle(ctx, state, opts.forced);
+  let problem = null;
   if (style.name !== 'classic') {
     try {
       if (!opts.forced) guard(adapter, style.name, true);
@@ -198,12 +199,14 @@ async function drawLarge(sc, adapter, loaded, opts = {}) {
       const art = await loadArt(adapter, neededArt(ctx, style, view.tab));
       const w = renderLarge(sc, ctx, { state: view, style, art, link });
       w.refreshAfterDate = refreshAt(ctx);
-      return { widget: w, style: style.name };
+      const wanted = neededArt(ctx, style, view.tab).length;
+      return { widget: w, style: style.name, missingArt: wanted - Object.keys(art).length };
     } catch (e) {
-      if (adapter.log) adapter.log(`「${style.name}」畫不出來，先用原本的版面：${e.message}`);
+      problem = `「${STYLE_NAMES[style.name] || style.name}」畫不出來：${(e && e.message) || e}`;
+      if (adapter.log) adapter.log(`${problem}，先用原本的版面`);
     }
   }
-  return { widget: renderWidget(buildLayout(ctx, 'large'), sc), style: 'classic' };
+  return { widget: renderWidget(buildLayout(ctx, 'large'), sc), style: 'classic', problem };
 }
 
 // Medium, small and the lock screen.
@@ -233,6 +236,15 @@ async function run(opts = {}) {
   const inWidget = !!config.runsInWidget;
   const theme = makeTheme(sc);
   const args = opts.args || sc.args || {};
+  const startedAt = Date.now();
+  // The settings tab shows how the last widget run went, so a problem on the phone can be reported.
+  const report = (r) => {
+    try {
+      adapter.writeCache('last-run', { savedAt: adapter.now().toISOString(), json: { ...r, ms: Date.now() - startedAt } });
+    } catch (e) {
+      // only a note
+    }
+  };
   try {
     // A tapped button runs the script once just to handle it; iOS then runs it again to redraw.
     if (inWidget && args.widgetAction) {
@@ -258,6 +270,7 @@ async function run(opts = {}) {
         sc.Script.setWidget(r.widget);
         if (r.style !== 'classic') guard(adapter, r.style, false);
         style = r.style;
+        report({ family, style, tab: state.state.tab, problem: r.problem || null, missingArt: r.missingArt || 0 });
       } else {
         sc.Script.setWidget(drawOther(sc, adapter, state.ctx, family, args.widgetParameter));
       }
@@ -286,6 +299,7 @@ async function run(opts = {}) {
         await save({});
       },
       clearDone: () => save({ done: {} }),
+      lastRun: () => adapter.readCache('last-run'),
       flags: () => state.state,
       toggleFlag: async (key) => {
         const on = !state.state[key];
@@ -332,6 +346,7 @@ async function run(opts = {}) {
     return { mode: state.ctx.mode.mode, family: 'app' };
   } catch (e) {
     if (!inWidget) throw e;
+    report({ family: familyOf(config), style: null, problem: (e && e.message) || String(e) });
     sc.Script.setWidget(renderError(sc, (e && e.message) || String(e), T.hm(new Date())));
     sc.Script.complete();
     return { error: e };

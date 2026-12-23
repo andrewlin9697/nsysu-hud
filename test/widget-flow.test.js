@@ -152,3 +152,29 @@ test('winter break: the weather follows the phone only when allowed and away fro
   await term.open('2026-11-10 10:00');
   assert.equal(term.state().locationAsked, false); // not needed yet
 });
+
+test('settings: how the last widget run went, and a switch back to the original layout', async () => {
+  const p = phone();
+  const settings = async (when) => tabTitles(await p.open(when, { queryParameters: { tab: 'settings' } }));
+  assert.ok((await settings('2026-10-22 10:30')).includes('還沒在主畫面上畫過'));
+  await p.run('2026-10-22 10:35');
+  assert.ok((await settings('2026-10-22 10:36')).includes('10:35 更新正常'));
+  const f = '/Library/nsysu-hud-cache/state.json';
+  const e = JSON.parse(p.files[f].content);
+  p.files[f].content = JSON.stringify({ ...e, json: { ...e.json, classicLarge: true } });
+  const r = await p.run('2026-10-22 10:40');
+  assert.equal(r.result.style, 'classic');
+  assert.equal(tapTargets(r.record.widget).length, 0); // the whole old widget is one tap target
+});
+
+test('a style that throws: the original layout is shown and the reason is kept for the settings tab', async () => {
+  const p = phone();
+  const r = await p.run('2026-10-22 10:35', { brokenActions: true }); // no style can draw its buttons
+  assert.equal(r.record.completed, true);
+  assert.equal(r.result.style, 'classic');
+  assert.match(texts(r), /剩 \d+ 分|下課/); // still tells what matters now
+  const rows = tabTitles(await p.open('2026-10-22 10:36', { queryParameters: { tab: 'settings' } }));
+  assert.ok(rows.includes('上次有問題，請把這一頁截圖給 Claude'), rows.join('|'));
+  const row = p.files['/Library/nsysu-hud-cache/last-run.json'];
+  assert.match(JSON.parse(row.content).json.problem, /畫不出來：.*setAction/);
+});

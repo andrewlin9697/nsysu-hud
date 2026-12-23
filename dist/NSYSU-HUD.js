@@ -1,9 +1,9 @@
-// NSYSU-HUD 主程式 v1.0.0（build 58291bbbcc）
+// NSYSU-HUD 主程式 v1.0.0（build ffd7feb84a）
 // 這個檔案是 `npm run build` 自動產生的，請不要直接修改；原始碼在 src/。
 // 安裝：只要把 install/HUD-Loader.js 貼到 Scriptable，它會自動下載並每天更新這個檔案。
 // https://github.com/andrewlin9697/nsysu-hud
 'use strict';
-const __HUD_BUILD__ = {"version":"1.0.0","hash":"58291bbbcc"};
+const __HUD_BUILD__ = {"version":"1.0.0","hash":"ffd7feb84a"};
 const __HUD_MODULES__ = {
 "config/courses.json": [function (module, exports, require) {
 module.exports = {"_source":"NSYSU-OpenDev NSYSUCourseAPI 1151/20261021_160131/all.json（2026-10-22 取得），課號與教室已核對","semester":"1151","timezone":"Asia/Taipei","periods":{"1":["08:10","09:00"],"2":["09:10","10:00"],"3":["10:10","11:00"],"4":["11:10","12:00"],"5":["13:10","14:00"],"6":["14:10","15:00"],"7":["15:10","16:00"],"8":["16:10","17:00"],"9":["17:10","18:00"],"C":["12:10","13:00"]},"courses":[{"id":"EE1700B","name":"數位系統設計","short":"數位設計","nameEn":"Design of Digital Systems","teacher":"王朝欽","weekday":1,"periods":"234","room":"工EC 3009","building":"EC"},{"id":"CHEM115","name":"學術英語：化學實驗寫作與表達","short":"英語化學","nameEn":"Academic Writing for Experimental Reports in Chemistry","teacher":"傅安德","weekday":1,"periods":"567","room":"西SW 1007","building":"SW"},{"id":"GENL0001J","name":"中文思辨與表達（一）","short":"中文思辨","nameEn":"Critical Thinking and Expression in Chinese (I)","teacher":"陳明聖","weekday":2,"periods":"234","room":"醫IL 3017","building":"IL"},{"id":"GESP408","name":"國際商務領導英語（高級）","short":"商務英文","nameEn":"English for International Business Leadership (Advanced)","teacher":"傅安德","weekday":2,"periods":"567","room":"管CM 1019","building":"CM"},{"id":"EE1300B","name":"計算機概論","short":"計概","nameEn":"Introduction to Computers","teacher":"翁愷貽","weekday":3,"periods":"234","room":"工EC 2002","building":"EC"},{"id":"EE1301B","name":"計算機程式","short":"C++","nameEn":"Computer Programming","teacher":"魏家博","weekday":4,"periods":"234","room":"工EC 3014","building":"EC"},{"id":"EE1003B","name":"微積分（一）","short":"微積分","nameEn":"Calculus (I)","teacher":"陳美如","weekday":5,"periods":"234","room":"工EC 2011","building":"EC"},{"id":"PHY102E","name":"普通物理（一）","short":"普物","nameEn":"General Physics (I)","teacher":"岩本祥","weekday":5,"periods":"567","room":"工EC 3013","building":"EC"}],"buildingToYouBike":{"EC":"501209051","CM":"501209039","SW":"501209070","IL":"501209052","_note":"EC=工學院、CM=管理學院（社科院與管院之間的站）。SW、IL 沒有確認過最近的站，先用西灣藝廊、圖資大樓，之後可改。"}};
@@ -1002,9 +1002,31 @@ function createApp(deps) {
       sw('remindersOn', '顯示 iPhone 提醒事項', '到期的提醒事項會出現在行程裡，按圓圈就完成');
       sw('locationOn', '寒假天氣跟著我走', '只在寒假用大概位置（約 3 公里）查天氣');
       sw('tapOpensApp', '小工具按鈕改成打開 App', '按了沒反應時再打開');
+      sw('classicLarge', '大尺寸改回原本的版面', '不想每天換風格，或畫面怪怪的時候再打開');
       const done = Object.keys(ctx.done || {}).length;
       if (done) item({ title: `恢復已完成的 ${done} 項`, subtitle: '只影響小工具，不會動到 iPhone 提醒事項', titleColor: 'blue', onSelect: () => deps.clearDone() });
     }
+    statusRows(ctx);
+  }
+
+  // How the last large-widget run went; a screenshot of this is enough to find a problem.
+  function statusRows(ctx) {
+    const e = deps.lastRun && deps.lastRun();
+    const r = e && e.json;
+    const at = e && T.parseTime(e.savedAt);
+    section('大尺寸小工具的狀態');
+    if (!r || !at) {
+      note('還沒在主畫面上畫過');
+      return;
+    }
+    const day = T.dateKey(at) === ctx.today ? '' : `${T.md(T.dateKey(at))} `;
+    const name = STYLE_NAMES[r.style] || '沒有畫出來';
+    item({
+      title: r.problem ? '上次有問題，請把這一頁截圖給 Claude' : `${day}${T.hm(at)} 更新正常`,
+      subtitle: [r.problem, name, r.missingArt ? `少 ${r.missingArt} 張背景圖（下次再下載）` : null, Number.isFinite(r.ms) ? `${(r.ms / 1000).toFixed(1)} 秒` : null].filter(Boolean).join(' · '),
+      titleColor: r.problem ? 'orange' : 'primary',
+      height: r.problem ? 76 : 58,
+    });
   }
 
   // ------------------------------------------------------------ footer
@@ -2299,6 +2321,7 @@ const STYLES = {
 // Which style is on: the dim night view from midnight to 06:00 (until 換風格 is tapped), otherwise
 // the rotation.
 function currentStyle(ctx, state, forced) {
+  if (!forced && state && state.classicLarge) return { name: 'classic', index: 0, day: 0 };
   const s = forced ? { name: forced, day: 0 } : styleFor(ctx.today, ctx.cfg.styles, state);
   if (!forced && s.name !== 'classic' && ctx.focus.night && !(state && state.awake === ctx.today)) return { ...s, name: 'night', base: s.name };
   return s;
@@ -3332,6 +3355,7 @@ async function drawLarge(sc, adapter, loaded, opts = {}) {
   const state = opts.forced ? loaded.state : checkGuard(adapter, loaded.state);
   const link = linkMaker(sc);
   const style = currentStyle(ctx, state, opts.forced);
+  let problem = null;
   if (style.name !== 'classic') {
     try {
       if (!opts.forced) guard(adapter, style.name, true);
@@ -3339,12 +3363,14 @@ async function drawLarge(sc, adapter, loaded, opts = {}) {
       const art = await loadArt(adapter, neededArt(ctx, style, view.tab));
       const w = renderLarge(sc, ctx, { state: view, style, art, link });
       w.refreshAfterDate = refreshAt(ctx);
-      return { widget: w, style: style.name };
+      const wanted = neededArt(ctx, style, view.tab).length;
+      return { widget: w, style: style.name, missingArt: wanted - Object.keys(art).length };
     } catch (e) {
-      if (adapter.log) adapter.log(`「${style.name}」畫不出來，先用原本的版面：${e.message}`);
+      problem = `「${STYLE_NAMES[style.name] || style.name}」畫不出來：${(e && e.message) || e}`;
+      if (adapter.log) adapter.log(`${problem}，先用原本的版面`);
     }
   }
-  return { widget: renderWidget(buildLayout(ctx, 'large'), sc), style: 'classic' };
+  return { widget: renderWidget(buildLayout(ctx, 'large'), sc), style: 'classic', problem };
 }
 
 // Medium, small and the lock screen.
@@ -3374,6 +3400,15 @@ async function run(opts = {}) {
   const inWidget = !!config.runsInWidget;
   const theme = makeTheme(sc);
   const args = opts.args || sc.args || {};
+  const startedAt = Date.now();
+  // The settings tab shows how the last widget run went, so a problem on the phone can be reported.
+  const report = (r) => {
+    try {
+      adapter.writeCache('last-run', { savedAt: adapter.now().toISOString(), json: { ...r, ms: Date.now() - startedAt } });
+    } catch (e) {
+      // only a note
+    }
+  };
   try {
     // A tapped button runs the script once just to handle it; iOS then runs it again to redraw.
     if (inWidget && args.widgetAction) {
@@ -3399,6 +3434,7 @@ async function run(opts = {}) {
         sc.Script.setWidget(r.widget);
         if (r.style !== 'classic') guard(adapter, r.style, false);
         style = r.style;
+        report({ family, style, tab: state.state.tab, problem: r.problem || null, missingArt: r.missingArt || 0 });
       } else {
         sc.Script.setWidget(drawOther(sc, adapter, state.ctx, family, args.widgetParameter));
       }
@@ -3427,6 +3463,7 @@ async function run(opts = {}) {
         await save({});
       },
       clearDone: () => save({ done: {} }),
+      lastRun: () => adapter.readCache('last-run'),
       flags: () => state.state,
       toggleFlag: async (key) => {
         const on = !state.state[key];
@@ -3473,6 +3510,7 @@ async function run(opts = {}) {
     return { mode: state.ctx.mode.mode, family: 'app' };
   } catch (e) {
     if (!inWidget) throw e;
+    report({ family: familyOf(config), style: null, problem: (e && e.message) || String(e) });
     sc.Script.setWidget(renderError(sc, (e && e.message) || String(e), T.hm(new Date())));
     sc.Script.complete();
     return { error: e };
@@ -4480,7 +4518,7 @@ const TABS = ['main', 'agenda', 'class', 'stocks', 'weather'];
 const TAB_MINUTES = 12; // an opened tab falls back to the main view after this long
 const KEEP_DONE_DAYS = 60;
 const NIGHT_END = 6 * 60; // the dim view lasts from midnight until 06:00
-const FLAGS = ['remindersOn', 'remindersAsked', 'locationOn', 'locationAsked', 'tapOpensApp'];
+const FLAGS = ['remindersOn', 'remindersAsked', 'locationOn', 'locationAsked', 'tapOpensApp', 'classicLarge'];
 
 function cleanState(raw, now) {
   const s = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
