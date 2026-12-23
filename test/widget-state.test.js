@@ -103,3 +103,17 @@ test('換風格 at night: the first tap leaves the dim view, the next one change
   const noon = tp('2026-12-24 12:00');
   assert.equal(applyAction(cleanState({}, noon), { id: 'style:next' }, noon).state.style.n, 1);
 });
+
+test('canvas shapes: corners are limited to half a side, or iOS would stop the widget', () => {
+  const { createScriptableEnv } = require('../src/dev/fake-scriptable');
+  const { createUi } = require('../src/widget/ui');
+  const { createCanvas } = require('../src/widget/draw');
+  const sc = createScriptableEnv({ runsInWidget: true }).globals;
+  const ui = createUi(sc);
+  const cv = createCanvas(ui, 100, 50);
+  for (const [w, h, r] of [[40, 10, 5], [40, 10, 99], [3, 30, 8], [0.4, 0.4, 2], [10, 5.4, 2.7]]) cv.round(1, 1, w, h, r, ui.c('#FFFFFF'));
+  cv.round(1, 1, 0, 10, 4, ui.c('#FFFFFF')); // nothing to draw
+  cv.round(1, 1, -5, 10, 4, ui.c('#FFFFFF'));
+  assert.equal(cv.done()._src.ops.length, 5);
+  assert.throws(() => new sc.Path().addRoundedRect(new sc.Rect(0, 0, 10, 10), 6, 6), /圓角/);
+});

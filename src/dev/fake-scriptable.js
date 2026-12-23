@@ -104,7 +104,8 @@ class Path {
       addQuadCurve(a, c) { need(isPoint(a) && isPoint(c), 'Path.addQuadCurve'); cmds.push(['Q', c.x, c.y, a.x, a.y]); },
       addRect(r) { need(isRect(r), 'Path.addRect'); cmds.push(['R', r.x, r.y, r.width, r.height, 0]); },
       addRects(list) { list.forEach((r) => { need(isRect(r), 'Path.addRects'); cmds.push(['R', r.x, r.y, r.width, r.height, 0]); }); },
-      addRoundedRect(r, w, h) { need(isRect(r) && Number.isFinite(w) && Number.isFinite(h), 'Path.addRoundedRect'); cmds.push(['R', r.x, r.y, r.width, r.height, w]); },
+      // CoreGraphics stops the process (no exception) when a corner is larger than half a side.
+      addRoundedRect(r, w, h) { need(isRect(r) && w >= 0 && h >= 0 && 2 * w <= r.width && 2 * h <= r.height, 'Path.addRoundedRect（圓角不能超過邊長一半，手機會當掉）'); cmds.push(['R', r.x, r.y, r.width, r.height, w]); },
       addEllipse(r) { need(isRect(r), 'Path.addEllipse'); cmds.push(['E', r.x, r.y, r.width, r.height]); },
       closeSubpath() { cmds.push(['Z']); },
     };
@@ -125,6 +126,7 @@ class DrawContext {
     const c = {
       size: new Size(200, 200), respectScreenScale: false, opaque: true, _ops: ops,
       getImage() {
+        need(c.size.width >= 1 && c.size.height >= 1, 'DrawContext.size');
         const k = c.respectScreenScale ? 3 : 1;
         drawStats.maxPixels = Math.max(drawStats.maxPixels, c.size.width * k * c.size.height * k);
         return new Image({ type: 'draw', ops: ops.slice(), width: c.size.width, height: c.size.height, opaque: c.opaque }, new Size(c.size.width, c.size.height));

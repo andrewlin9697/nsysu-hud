@@ -1,9 +1,9 @@
-// NSYSU-HUD 主程式 v1.0.0（build ffd7feb84a）
+// NSYSU-HUD 主程式 v1.0.0（build 03f114d8e0）
 // 這個檔案是 `npm run build` 自動產生的，請不要直接修改；原始碼在 src/。
 // 安裝：只要把 install/HUD-Loader.js 貼到 Scriptable，它會自動下載並每天更新這個檔案。
 // https://github.com/andrewlin9697/nsysu-hud
 'use strict';
-const __HUD_BUILD__ = {"version":"1.0.0","hash":"ffd7feb84a"};
+const __HUD_BUILD__ = {"version":"1.0.0","hash":"03f114d8e0"};
 const __HUD_MODULES__ = {
 "config/courses.json": [function (module, exports, require) {
 module.exports = {"_source":"NSYSU-OpenDev NSYSUCourseAPI 1151/20261021_160131/all.json（2026-10-22 取得），課號與教室已核對","semester":"1151","timezone":"Asia/Taipei","periods":{"1":["08:10","09:00"],"2":["09:10","10:00"],"3":["10:10","11:00"],"4":["11:10","12:00"],"5":["13:10","14:00"],"6":["14:10","15:00"],"7":["15:10","16:00"],"8":["16:10","17:00"],"9":["17:10","18:00"],"C":["12:10","13:00"]},"courses":[{"id":"EE1700B","name":"數位系統設計","short":"數位設計","nameEn":"Design of Digital Systems","teacher":"王朝欽","weekday":1,"periods":"234","room":"工EC 3009","building":"EC"},{"id":"CHEM115","name":"學術英語：化學實驗寫作與表達","short":"英語化學","nameEn":"Academic Writing for Experimental Reports in Chemistry","teacher":"傅安德","weekday":1,"periods":"567","room":"西SW 1007","building":"SW"},{"id":"GENL0001J","name":"中文思辨與表達（一）","short":"中文思辨","nameEn":"Critical Thinking and Expression in Chinese (I)","teacher":"陳明聖","weekday":2,"periods":"234","room":"醫IL 3017","building":"IL"},{"id":"GESP408","name":"國際商務領導英語（高級）","short":"商務英文","nameEn":"English for International Business Leadership (Advanced)","teacher":"傅安德","weekday":2,"periods":"567","room":"管CM 1019","building":"CM"},{"id":"EE1300B","name":"計算機概論","short":"計概","nameEn":"Introduction to Computers","teacher":"翁愷貽","weekday":3,"periods":"234","room":"工EC 2002","building":"EC"},{"id":"EE1301B","name":"計算機程式","short":"C++","nameEn":"Computer Programming","teacher":"魏家博","weekday":4,"periods":"234","room":"工EC 3014","building":"EC"},{"id":"EE1003B","name":"微積分（一）","short":"微積分","nameEn":"Calculus (I)","teacher":"陳美如","weekday":5,"periods":"234","room":"工EC 2011","building":"EC"},{"id":"PHY102E","name":"普通物理（一）","short":"普物","nameEn":"General Physics (I)","teacher":"岩本祥","weekday":5,"periods":"567","room":"工EC 3013","building":"EC"}],"buildingToYouBike":{"EC":"501209051","CM":"501209039","SW":"501209070","IL":"501209052","_note":"EC=工學院、CM=管理學院（社科院與管院之間的站）。SW、IL 沒有確認過最近的站，先用西灣藝廊、圖資大樓，之後可改。"}};
@@ -1741,7 +1741,7 @@ function createCanvas(ui, w, h, o = {}) {
   const { sc } = ui;
   const S = o.scale || SCALE;
   const g = new sc.DrawContext();
-  g.size = new sc.Size(Math.round(w * S), Math.round(h * S));
+  g.size = new sc.Size(Math.max(1, Math.round(w * S)), Math.max(1, Math.round(h * S)));
   g.respectScreenScale = false;
   g.opaque = !!o.opaque;
   const rect = (x, y, rw, rh) => new sc.Rect(x * S, y * S, rw * S, rh * S);
@@ -1750,7 +1750,16 @@ function createCanvas(ui, w, h, o = {}) {
   const api = {
     w, h, g, S,
     rect(x, y, rw, rh, color) { g.setFillColor(color); g.fillRect(rect(x, y, rw, rh)); },
-    round(x, y, rw, rh, r, color) { const p = new sc.Path(); p.addRoundedRect(rect(x, y, rw, rh), r * S, r * S); g.addPath(p); g.setFillColor(color); g.fillPath(); },
+    // iOS aborts the whole widget when a corner is larger than half a side, so it is limited here.
+    round(x, y, rw, rh, r, color) {
+      if (!(rw > 0 && rh > 0)) return;
+      const k = Math.max(0, Math.min(r, rw / 2, rh / 2) * S - 0.01);
+      const p = new sc.Path();
+      p.addRoundedRect(rect(x, y, rw, rh), k, k);
+      g.addPath(p);
+      g.setFillColor(color);
+      g.fillPath();
+    },
     circle(x, y, r, color) { g.setFillColor(color); g.fillEllipse(rect(x - r, y - r, r * 2, r * 2)); },
     circleLine(x, y, r, color, line = 1) { g.setStrokeColor(color); g.setLineWidth(line * S); g.strokeEllipse(rect(x - r, y - r, r * 2, r * 2)); },
     // cmds: [['M',x,y], ['L',x,y], ['C',x1,y1,x2,y2,x,y], ['Q',cx,cy,x,y], ['Z']]
@@ -5038,13 +5047,20 @@ function createUi(sc, opts = {}) {
     return s;
   }
 
+  // A plain coloured shape. It gets a spacer so it is never an empty stack.
+  function block(parent, w, h, bg, r = 0) {
+    const s = row(parent, { w, h, r, bg });
+    fill(s);
+    return s;
+  }
+
   // Linear progress with a known width. value 0–1.
   function meter(parent, value, o = {}) {
     const w = o.w || 300;
     const h = o.h || 5;
     const track = row(parent, { w, h, r: h / 2, bg: o.track || c('#FFFFFF', 0.2) });
     const v = Math.min(1, Math.max(0, value));
-    if (v > 0) row(track, { w: Math.max(h, Math.round(w * v)), h, r: h / 2, bg: o.color || c('#FFFFFF') });
+    if (v > 0) block(track, Math.max(h, Math.round(w * v)), h, o.color || c('#FFFFFF'), h / 2);
     fill(track);
     return track;
   }
@@ -5101,7 +5117,7 @@ function createUi(sc, opts = {}) {
     return g;
   }
 
-  return { sc, c, font, box, row, col, fill, space, text, style, icon, timer, timerWidth, meter, ring, centered, tap, gradient };
+  return { sc, c, font, box, row, col, fill, space, text, style, icon, timer, timerWidth, block, meter, ring, centered, tap, gradient };
 }
 
 module.exports = { createUi };

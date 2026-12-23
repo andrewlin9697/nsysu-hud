@@ -97,13 +97,20 @@ function createUi(sc, opts = {}) {
     return s;
   }
 
+  // A plain coloured shape. It gets a spacer so it is never an empty stack.
+  function block(parent, w, h, bg, r = 0) {
+    const s = row(parent, { w, h, r, bg });
+    fill(s);
+    return s;
+  }
+
   // Linear progress with a known width. value 0–1.
   function meter(parent, value, o = {}) {
     const w = o.w || 300;
     const h = o.h || 5;
     const track = row(parent, { w, h, r: h / 2, bg: o.track || c('#FFFFFF', 0.2) });
     const v = Math.min(1, Math.max(0, value));
-    if (v > 0) row(track, { w: Math.max(h, Math.round(w * v)), h, r: h / 2, bg: o.color || c('#FFFFFF') });
+    if (v > 0) block(track, Math.max(h, Math.round(w * v)), h, o.color || c('#FFFFFF'), h / 2);
     fill(track);
     return track;
   }
@@ -160,7 +167,7 @@ function createUi(sc, opts = {}) {
     return g;
   }
 
-  return { sc, c, font, box, row, col, fill, space, text, style, icon, timer, timerWidth, meter, ring, centered, tap, gradient };
+  return { sc, c, font, box, row, col, fill, space, text, style, icon, timer, timerWidth, block, meter, ring, centered, tap, gradient };
 }
 
 module.exports = { createUi };

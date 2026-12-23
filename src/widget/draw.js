@@ -42,7 +42,7 @@ function createCanvas(ui, w, h, o = {}) {
   const { sc } = ui;
   const S = o.scale || SCALE;
   const g = new sc.DrawContext();
-  g.size = new sc.Size(Math.round(w * S), Math.round(h * S));
+  g.size = new sc.Size(Math.max(1, Math.round(w * S)), Math.max(1, Math.round(h * S)));
   g.respectScreenScale = false;
   g.opaque = !!o.opaque;
   const rect = (x, y, rw, rh) => new sc.Rect(x * S, y * S, rw * S, rh * S);
@@ -51,7 +51,16 @@ function createCanvas(ui, w, h, o = {}) {
   const api = {
     w, h, g, S,
     rect(x, y, rw, rh, color) { g.setFillColor(color); g.fillRect(rect(x, y, rw, rh)); },
-    round(x, y, rw, rh, r, color) { const p = new sc.Path(); p.addRoundedRect(rect(x, y, rw, rh), r * S, r * S); g.addPath(p); g.setFillColor(color); g.fillPath(); },
+    // iOS aborts the whole widget when a corner is larger than half a side, so it is limited here.
+    round(x, y, rw, rh, r, color) {
+      if (!(rw > 0 && rh > 0)) return;
+      const k = Math.max(0, Math.min(r, rw / 2, rh / 2) * S - 0.01);
+      const p = new sc.Path();
+      p.addRoundedRect(rect(x, y, rw, rh), k, k);
+      g.addPath(p);
+      g.setFillColor(color);
+      g.fillPath();
+    },
     circle(x, y, r, color) { g.setFillColor(color); g.fillEllipse(rect(x - r, y - r, r * 2, r * 2)); },
     circleLine(x, y, r, color, line = 1) { g.setStrokeColor(color); g.setLineWidth(line * S); g.strokeEllipse(rect(x - r, y - r, r * 2, r * 2)); },
     // cmds: [['M',x,y], ['L',x,y], ['C',x1,y1,x2,y2,x,y], ['Q',cx,cy,x,y], ['Z']]
