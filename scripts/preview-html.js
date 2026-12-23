@@ -39,18 +39,19 @@ const artImage = (name) => {
   return fs.existsSync(p) ? new Image({ type: 'file', path: p }, new Size(352, 351)) : null;
 };
 
-async function contextAt(when, state) {
+// make(now) → adapter; the tests pass broken ones.
+async function contextAt(when, state, make = demoAdapter) {
   const now = T.parseTime(when);
-  const adapter = demoAdapter(now);
+  const adapter = make(now);
   const cfg = await loadConfig(adapter);
   const s = { ...cleanState({}, now), remindersOn: true, ...state };
   return buildContext(now, cfg, await loadWidgetData(adapter, cfg, { state: s }));
 }
 
-/** → { html, ctx } for one widget. o: { at, style, tab, family, day, width, height, legacy, art } */
+/** → { html, ctx, widget }. o: { at, style, tab, family, day, width, height, legacy, noArt, state, adapter } */
 async function draw(o) {
   const state = { ...cleanState({}, T.parseTime(o.at)), tab: o.tab || 'main', ...(o.state || {}) };
-  const ctx = await contextAt(o.at, state);
+  const ctx = await contextAt(o.at, state, o.adapter);
   const sc = createScriptableEnv({ runsInWidget: true, legacy: o.legacy }).globals;
   let w;
   if (/^accessory/.test(o.family || '')) w = renderLock(sc, ctx, o.family, o.param);
@@ -89,7 +90,7 @@ async function main() {
   console.log(`畫了 ${blocks.length} 張 → ${out}`);
 }
 
-module.exports = { draw, MOMENTS, artImage };
+module.exports = { draw, contextAt, MOMENTS, artImage };
 
 if (require.main === module) {
   main().catch((e) => {
