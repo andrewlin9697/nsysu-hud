@@ -70,3 +70,36 @@ test('refresh asks for new data; garbage in storage or from a button is harmless
   for (const g of [null, 'x', [], { tab: 5, done: 'no', style: { date: '2026-12-24', n: 'x' }, badStyles: [] }]) assert.equal(cleanState(g, now).tab, 'main');
   for (const a of [null, {}, { id: 7 }, { id: '' }]) assert.equal(applyAction(start(), a, now).state.tab, 'main');
 });
+
+test('every variant of a style gets its turn: `day` goes up by one each time it returns', () => {
+  const cfg = {};
+  const seen = {};
+  for (let i = 0; i < 80; i++) {
+    const s = styleFor(T.addDays('2026-12-24', i), cfg);
+    (seen[s.name] = seen[s.name] || []).push(s.day);
+  }
+  for (const [name, list] of Object.entries(seen)) {
+    assert.deepEqual(list.map((d) => d - list[0]), list.map((_, i) => i), name);
+    assert.equal(new Set(list.map((d) => d % 4)).size, 4, name);
+  }
+});
+
+test('換風格 at night: the first tap leaves the dim view, the next one changes the style', () => {
+  const { currentStyle } = require('../src/widget/large');
+  const now = tp('2026-12-24 01:10');
+  const ctx = { today: '2026-12-24', cfg: { styles: {} }, focus: { night: true } };
+  const s0 = cleanState({}, now);
+  assert.equal(currentStyle(ctx, s0).name, 'night');
+  const s1 = cleanState(applyAction(s0, { id: 'style:next' }, now).state, now);
+  const base = styleFor('2026-12-24', {}, s0).name;
+  assert.equal(currentStyle(ctx, s1).name, base);
+  const s2 = cleanState(applyAction(s1, { id: 'style:next' }, now).state, now);
+  assert.notEqual(currentStyle(ctx, s2).name, base);
+  assert.notEqual(currentStyle(ctx, s2).name, 'night');
+  // The next night is dim again.
+  const later = tp('2026-12-25 01:10');
+  assert.equal(currentStyle({ ...ctx, today: '2026-12-25' }, cleanState(s2, later)).name, 'night');
+  // By day a tap changes the style at once.
+  const noon = tp('2026-12-24 12:00');
+  assert.equal(applyAction(cleanState({}, noon), { id: 'style:next' }, noon).state.style.n, 1);
+});

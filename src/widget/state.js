@@ -7,17 +7,19 @@ const T = require('../lib/time');
 const TABS = ['main', 'agenda', 'class', 'stocks', 'weather'];
 const TAB_MINUTES = 12; // an opened tab falls back to the main view after this long
 const KEEP_DONE_DAYS = 60;
+const NIGHT_END = 6 * 60; // the dim view lasts from midnight until 06:00
 const FLAGS = ['remindersOn', 'remindersAsked', 'locationOn', 'locationAsked', 'tapOpensApp'];
 
 function cleanState(raw, now) {
   const s = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
   const today = T.dateKey(now);
-  const out = { tab: 'main', tabAt: null, style: null, done: {}, badStyles: {}, play: null };
+  const out = { tab: 'main', tabAt: null, style: null, awake: null, done: {}, badStyles: {}, play: null };
   // Switches from the app: what the user allowed, and whether taps should open the app instead.
   for (const k of FLAGS) out[k] = s[k] === true;
   const tabAt = T.parseTime(s.tabAt);
   if (TABS.includes(s.tab) && tabAt && now - tabAt >= 0 && now - tabAt < TAB_MINUTES * 60000) Object.assign(out, { tab: s.tab, tabAt: tabAt.toISOString() });
   if (s.style && s.style.date === today && Number.isInteger(s.style.n)) out.style = { date: today, n: s.style.n };
+  if (s.awake === today) out.awake = today;
   if (s.play && s.play.date === today && Number.isInteger(s.play.n) && T.parseTime(s.play.at) && now - T.parseTime(s.play.at) < TAB_MINUTES * 60000) out.play = s.play;
   for (const [id, at] of Object.entries(s.done && typeof s.done === 'object' ? s.done : {})) {
     const t = T.parseTime(at);
@@ -38,7 +40,9 @@ function applyAction(state, action, now) {
     return { state: next };
   }
   if (id === 'style:next') {
-    next.style = { date: today, n: (state.style && state.style.date === today ? state.style.n : 0) + 1 };
+    // In the dim night view the first tap brings back today's style; further taps change it.
+    if (T.parts(now).minutes < NIGHT_END && state.awake !== today) next.awake = today;
+    else next.style = { date: today, n: (state.style && state.style.date === today ? state.style.n : 0) + 1 };
     Object.assign(next, { tab: 'main', tabAt: null, play: null });
     return { state: next };
   }
@@ -57,4 +61,4 @@ function applyAction(state, action, now) {
   return { state: next };
 }
 
-module.exports = { TABS, cleanState, applyAction };
+module.exports = { TABS, NIGHT_END, cleanState, applyAction };

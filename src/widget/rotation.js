@@ -17,7 +17,8 @@ function dayNumber(dateKey) {
 }
 
 /**
- * → { name, index, day } — `day` counts days, so a style can vary its colours each time it returns.
+ * → { name, index, day } — `day` counts how often the rotation has gone round, so it is one higher
+ * every time a style returns and `day % variants` walks through all of its variants.
  * state.style = { date, n }: taps on 換風格 today; state.badStyles = { name: until } for ones that crashed.
  */
 function styleFor(dateKey, cfg, state = {}) {
@@ -28,7 +29,7 @@ function styleFor(dateKey, cfg, state = {}) {
   const n = dayNumber(dateKey);
   const taps = state.style && state.style.date === dateKey ? state.style.n || 0 : 0;
   const i = (((n + taps) % usable.length) + usable.length) % usable.length;
-  return { name: usable[i], index: i, day: n + taps };
+  return { name: usable[i], index: i, day: Math.floor((n + taps) / usable.length) };
 }
 
 module.exports = { DEFAULT_ROTATION, NAMES, rotationOf, styleFor };

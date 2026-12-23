@@ -1,9 +1,9 @@
-// NSYSU-HUD 主程式 v1.0.0（build bbb1cea8a8）
+// NSYSU-HUD 主程式 v1.0.0（build bafab9c174）
 // 這個檔案是 `npm run build` 自動產生的，請不要直接修改；原始碼在 src/。
 // 安裝：只要把 install/HUD-Loader.js 貼到 Scriptable，它會自動下載並每天更新這個檔案。
 // https://github.com/andrewlin9697/nsysu-hud
 'use strict';
-const __HUD_BUILD__ = {"version":"1.0.0","hash":"bbb1cea8a8"};
+const __HUD_BUILD__ = {"version":"1.0.0","hash":"bafab9c174"};
 const __HUD_MODULES__ = {
 "config/courses.json": [function (module, exports, require) {
 module.exports = {"_source":"NSYSU-OpenDev NSYSUCourseAPI 1151/20261021_160131/all.json（2026-10-22 取得），課號與教室已核對","semester":"1151","timezone":"Asia/Taipei","periods":{"1":["08:10","09:00"],"2":["09:10","10:00"],"3":["10:10","11:00"],"4":["11:10","12:00"],"5":["13:10","14:00"],"6":["14:10","15:00"],"7":["15:10","16:00"],"8":["16:10","17:00"],"9":["17:10","18:00"],"C":["12:10","13:00"]},"courses":[{"id":"EE1700B","name":"數位系統設計","short":"數位設計","nameEn":"Design of Digital Systems","teacher":"王朝欽","weekday":1,"periods":"234","room":"工EC 3009","building":"EC"},{"id":"CHEM115","name":"學術英語：化學實驗寫作與表達","short":"英語化學","nameEn":"Academic Writing for Experimental Reports in Chemistry","teacher":"傅安德","weekday":1,"periods":"567","room":"西SW 1007","building":"SW"},{"id":"GENL0001J","name":"中文思辨與表達（一）","short":"中文思辨","nameEn":"Critical Thinking and Expression in Chinese (I)","teacher":"陳明聖","weekday":2,"periods":"234","room":"醫IL 3017","building":"IL"},{"id":"GESP408","name":"國際商務領導英語（高級）","short":"商務英文","nameEn":"English for International Business Leadership (Advanced)","teacher":"傅安德","weekday":2,"periods":"567","room":"管CM 1019","building":"CM"},{"id":"EE1300B","name":"計算機概論","short":"計概","nameEn":"Introduction to Computers","teacher":"翁愷貽","weekday":3,"periods":"234","room":"工EC 2002","building":"EC"},{"id":"EE1301B","name":"計算機程式","short":"C++","nameEn":"Computer Programming","teacher":"魏家博","weekday":4,"periods":"234","room":"工EC 3014","building":"EC"},{"id":"EE1003B","name":"微積分（一）","short":"微積分","nameEn":"Calculus (I)","teacher":"陳美如","weekday":5,"periods":"234","room":"工EC 2011","building":"EC"},{"id":"PHY102E","name":"普通物理（一）","short":"普物","nameEn":"General Physics (I)","teacher":"岩本祥","weekday":5,"periods":"567","room":"工EC 3013","building":"EC"}],"buildingToYouBike":{"EC":"501209051","CM":"501209039","SW":"501209070","IL":"501209052","_note":"EC=工學院、CM=管理學院（社科院與管院之間的站）。SW、IL 沒有確認過最近的站，先用西灣藝廊、圖資大樓，之後可改。"}};
@@ -2284,10 +2284,11 @@ const STYLES = {
   night: require('./styles/night'),
 };
 
-// Which style is on: the night view from midnight to 06:00, otherwise the rotation.
+// Which style is on: the dim night view from midnight to 06:00 (until 換風格 is tapped), otherwise
+// the rotation.
 function currentStyle(ctx, state, forced) {
   const s = forced ? { name: forced, day: 0 } : styleFor(ctx.today, ctx.cfg.styles, state);
-  if (!forced && s.name !== 'classic' && ctx.focus.night) return { ...s, name: 'night', base: s.name };
+  if (!forced && s.name !== 'classic' && ctx.focus.night && !(state && state.awake === ctx.today)) return { ...s, name: 'night', base: s.name };
   return s;
 }
 
@@ -4201,7 +4202,8 @@ function dayNumber(dateKey) {
 }
 
 /**
- * → { name, index, day } — `day` counts days, so a style can vary its colours each time it returns.
+ * → { name, index, day } — `day` counts how often the rotation has gone round, so it is one higher
+ * every time a style returns and `day % variants` walks through all of its variants.
  * state.style = { date, n }: taps on 換風格 today; state.badStyles = { name: until } for ones that crashed.
  */
 function styleFor(dateKey, cfg, state = {}) {
@@ -4212,7 +4214,7 @@ function styleFor(dateKey, cfg, state = {}) {
   const n = dayNumber(dateKey);
   const taps = state.style && state.style.date === dateKey ? state.style.n || 0 : 0;
   const i = (((n + taps) % usable.length) + usable.length) % usable.length;
-  return { name: usable[i], index: i, day: n + taps };
+  return { name: usable[i], index: i, day: Math.floor((n + taps) / usable.length) };
 }
 
 module.exports = { DEFAULT_ROTATION, NAMES, rotationOf, styleFor };
@@ -4468,17 +4470,19 @@ const T = require('../lib/time');
 const TABS = ['main', 'agenda', 'class', 'stocks', 'weather'];
 const TAB_MINUTES = 12; // an opened tab falls back to the main view after this long
 const KEEP_DONE_DAYS = 60;
+const NIGHT_END = 6 * 60; // the dim view lasts from midnight until 06:00
 const FLAGS = ['remindersOn', 'remindersAsked', 'locationOn', 'locationAsked', 'tapOpensApp'];
 
 function cleanState(raw, now) {
   const s = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
   const today = T.dateKey(now);
-  const out = { tab: 'main', tabAt: null, style: null, done: {}, badStyles: {}, play: null };
+  const out = { tab: 'main', tabAt: null, style: null, awake: null, done: {}, badStyles: {}, play: null };
   // Switches from the app: what the user allowed, and whether taps should open the app instead.
   for (const k of FLAGS) out[k] = s[k] === true;
   const tabAt = T.parseTime(s.tabAt);
   if (TABS.includes(s.tab) && tabAt && now - tabAt >= 0 && now - tabAt < TAB_MINUTES * 60000) Object.assign(out, { tab: s.tab, tabAt: tabAt.toISOString() });
   if (s.style && s.style.date === today && Number.isInteger(s.style.n)) out.style = { date: today, n: s.style.n };
+  if (s.awake === today) out.awake = today;
   if (s.play && s.play.date === today && Number.isInteger(s.play.n) && T.parseTime(s.play.at) && now - T.parseTime(s.play.at) < TAB_MINUTES * 60000) out.play = s.play;
   for (const [id, at] of Object.entries(s.done && typeof s.done === 'object' ? s.done : {})) {
     const t = T.parseTime(at);
@@ -4499,7 +4503,9 @@ function applyAction(state, action, now) {
     return { state: next };
   }
   if (id === 'style:next') {
-    next.style = { date: today, n: (state.style && state.style.date === today ? state.style.n : 0) + 1 };
+    // In the dim night view the first tap brings back today's style; further taps change it.
+    if (T.parts(now).minutes < NIGHT_END && state.awake !== today) next.awake = today;
+    else next.style = { date: today, n: (state.style && state.style.date === today ? state.style.n : 0) + 1 };
     Object.assign(next, { tab: 'main', tabAt: null, play: null });
     return { state: next };
   }
@@ -4518,7 +4524,7 @@ function applyAction(state, action, now) {
   return { state: next };
 }
 
-module.exports = { TABS, cleanState, applyAction };
+module.exports = { TABS, NIGHT_END, cleanState, applyAction };
 }, {"../lib/time":"src/lib/time.js"}],
 
 "src/widget/stocks.js": [function (module, exports, require) {

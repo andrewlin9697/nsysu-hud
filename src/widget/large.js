@@ -19,10 +19,11 @@ const STYLES = {
   night: require('./styles/night'),
 };
 
-// Which style is on: the night view from midnight to 06:00, otherwise the rotation.
+// Which style is on: the dim night view from midnight to 06:00 (until 換風格 is tapped), otherwise
+// the rotation.
 function currentStyle(ctx, state, forced) {
   const s = forced ? { name: forced, day: 0 } : styleFor(ctx.today, ctx.cfg.styles, state);
-  if (!forced && s.name !== 'classic' && ctx.focus.night) return { ...s, name: 'night', base: s.name };
+  if (!forced && s.name !== 'classic' && ctx.focus.night && !(state && state.awake === ctx.today)) return { ...s, name: 'night', base: s.name };
   return s;
 }
 
