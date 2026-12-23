@@ -10,7 +10,8 @@
 
 const FONT = { ultraLight: 'ultraLight', thin: 'thin', light: 'light', regular: 'regular', medium: 'medium', semibold: 'semibold', bold: 'bold', heavy: 'heavy', black: 'black' };
 
-function createUi(sc) {
+// opts.actions === false: every tap opens the app instead (the user's switch if buttons don't react).
+function createUi(sc, opts = {}) {
   const colors = new Map();
   const c = (hex, alpha = 1) => {
     const k = `${hex}|${alpha}`;
@@ -85,7 +86,7 @@ function createUi(sc) {
     const s = Math.abs(date - now) / 1000;
     const digits = s >= 36000 ? 6 : s >= 3600 ? 5 : s >= 600 ? 4 : 3;
     const colons = s >= 3600 ? 2 : 1;
-    return design === 'Monospaced' ? Math.ceil((digits + colons) * size * 0.62 + 2) : Math.ceil(digits * size * 0.66 + colons * size * 0.34 + 2);
+    return design === 'Monospaced' ? Math.ceil((digits + colons) * size * 0.62 + 2) : Math.ceil(digits * size * 0.64 + colons * size * 0.3 + 2);
   }
   // A countdown that ticks by itself. Falls back to nothing sensible only if addDate is missing.
   function timer(parent, date, now, size, color, o = {}) {
@@ -145,7 +146,7 @@ function createUi(sc) {
   // what: { id } runs a widget action; { url } opens the app. `fallback` is used when actions don't exist.
   function tap(stack, what, label, fallback) {
     if (!stack.backgroundColor && !stack.backgroundImage && !stack.backgroundGradient) stack.backgroundColor = clear;
-    if (what.id && typeof stack.setAction === 'function') stack.setAction(label, { id: what.id });
+    if (what.id && opts.actions !== false && typeof stack.setAction === 'function') stack.setAction(label, { id: what.id });
     else if (what.url || fallback) stack.url = what.url || fallback;
     return stack;
   }

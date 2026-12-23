@@ -31,7 +31,7 @@ function currentStyle(ctx, state, forced) {
  * env, as styles and pages see it: { ctx, now, day, tab, art, state, link, bar(widget, look) }
  */
 function makeEnv(sc, ctx, opts = {}) {
-  const ui = createUi(sc);
+  const ui = createUi(sc, { actions: !(opts.state && opts.state.tapOpensApp) });
   const env = {
     ctx,
     now: ctx.now,

@@ -7,11 +7,14 @@ const T = require('../lib/time');
 const TABS = ['main', 'agenda', 'class', 'stocks', 'weather'];
 const TAB_MINUTES = 12; // an opened tab falls back to the main view after this long
 const KEEP_DONE_DAYS = 60;
+const FLAGS = ['remindersOn', 'remindersAsked', 'locationOn', 'locationAsked', 'tapOpensApp'];
 
 function cleanState(raw, now) {
   const s = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
   const today = T.dateKey(now);
-  const out = { tab: 'main', tabAt: null, style: null, done: {}, badStyles: {}, play: null, remindersOn: s.remindersOn === true, locationOn: s.locationOn === true };
+  const out = { tab: 'main', tabAt: null, style: null, done: {}, badStyles: {}, play: null };
+  // Switches from the app: what the user allowed, and whether taps should open the app instead.
+  for (const k of FLAGS) out[k] = s[k] === true;
   const tabAt = T.parseTime(s.tabAt);
   if (TABS.includes(s.tab) && tabAt && now - tabAt >= 0 && now - tabAt < TAB_MINUTES * 60000) Object.assign(out, { tab: s.tab, tabAt: tabAt.toISOString() });
   if (s.style && s.style.date === today && Number.isInteger(s.style.n)) out.style = { date: today, n: s.style.n };

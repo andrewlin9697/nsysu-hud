@@ -20,6 +20,7 @@ const { STYLES, renderLarge, neededArt } = require('../src/widget/large');
 const { buildLayout } = require('../src/widget/layout');
 const { renderWidget } = require('../src/widget/render-widget');
 const { NAMES } = require('../src/widget/rotation');
+const { renderLock } = require('../src/widget/lock');
 const V = require('../src/dev/visual');
 
 // Moments that together show every kind of hero.
@@ -52,7 +53,8 @@ async function draw(o) {
   const ctx = await contextAt(o.at, state);
   const sc = createScriptableEnv({ runsInWidget: true, legacy: o.legacy }).globals;
   let w;
-  if (o.family && o.family !== 'large') w = renderWidget(buildLayout(ctx, o.family), sc);
+  if (/^accessory/.test(o.family || '')) w = renderLock(sc, ctx, o.family, o.param);
+  else if (o.family && o.family !== 'large') w = renderWidget(buildLayout(ctx, o.family), sc);
   else {
     const style = { name: o.style || 'bento', day: o.day || 0 };
     const art = {};
@@ -75,7 +77,7 @@ async function main() {
     for (const style of family === 'large' ? styles : ['']) {
       for (const tab of family === 'large' ? tabs : ['main']) {
         for (const [a, note] of at) {
-          const r = await draw({ at: a, style, tab, family, day: Number(arg('day') || 0), width: width || undefined, height: height || undefined, legacy: process.argv.includes('--legacy'), noArt: process.argv.includes('--no-art') });
+          const r = await draw({ at: a, style, tab, family, day: Number(arg('day') || 0), width: width || undefined, height: height || undefined, legacy: process.argv.includes('--legacy'), noArt: process.argv.includes('--no-art'), param: arg('param') });
           blocks.push({ html: r.html, label: `${style ? NAMES[style] || style : family}${tab !== 'main' ? `・${tab}` : ''}｜${a.replace('T', ' ')} ${note}` });
         }
       }

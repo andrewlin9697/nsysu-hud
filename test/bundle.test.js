@@ -63,9 +63,9 @@ test('lock-screen widgets render (rectangular, circular, inline); unknown sizes 
     assert.equal(r.record.completed, true);
     texts[family] = widgetTexts(r.record.widget);
   }
-  assert.deepEqual(texts.accessoryCircular, ['90', '分下課']);
-  assert.match(texts.accessoryRectangular[0], /數位設計 剩 90 分/);
-  assert.equal(texts.accessoryInline.length, 1);
+  assert.deepEqual(texts.accessoryCircular, ['下課']); // next to a timer that ticks by itself
+  assert.deepEqual(texts.accessoryRectangular.slice(0, 2), ['數位系統設計', '到 12:00 · 工EC 3009']);
+  assert.deepEqual(texts.accessoryInline, ['12:00 下課 · 數位系統設計']);
   const r = await runBundle({ code, now, runsInWidget: true, family: 'somethingNew', events: calendarEvents(), fetch: net(now) });
   assert.equal(r.result.family, 'small');
 });
@@ -101,9 +101,9 @@ test('in the app: dashboard tabs, notices open in Safari, live YouBike', async (
   const table = r.record.table;
   const tabsRow = table.rows[1];
   const labels = tabsRow.cells.map((c) => c.title);
-  assert.deepEqual(labels, ['倒數', '課表', '台股', '單車', '公告', '活動', '天氣']);
+  assert.deepEqual(labels, ['行程', '課表', '台股', '單車', '公告', '活動', '天氣']);
   const cellTitles = () => table.rows.flatMap((row) => row.cells.map((c) => c.title || ''));
-  for (const [i, expect] of [[1, /09:10–12:00/], [2, /台積電/], [5, /EEARS 活動/], [6, /逐時預報/], [0, /考試：BESTEP/]]) {
+  for (const [i, expect] of [[1, /09:10–12:00/], [2, /台積電/], [5, /EEARS 活動/], [6, /逐時預報/], [0, /BESTEP 說寫場/]]) {
     table.rows[1].cells[i].onTap();
     assert.ok(cellTitles().some((t) => expect.test(t)), labels[i]);
   }

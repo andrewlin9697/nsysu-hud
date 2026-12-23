@@ -11,6 +11,7 @@ const { createApp } = require('./app');
 const { createScriptableAdapter } = require('./adapter-scriptable');
 const { currentStyle, neededArt, renderLarge } = require('./large');
 const { loadArt } = require('./art');
+const { renderLock } = require('./lock');
 const { cleanState, applyAction } = require('./state');
 const { PREFIX, reminderPlan, planSignature } = require('./reminders');
 const { nextBoundary } = require('./mode');
@@ -100,6 +101,40 @@ async function applyReminders(adapter, ctx, link) {
 const readState = (adapter) => { const e = adapter.readCache('state'); return cleanState(e && e.json, adapter.now()); };
 const writeState = (adapter, state) => adapter.writeCache('state', { savedAt: adapter.now().toISOString(), json: state });
 
+async function completeReminder(adapter, id) {
+  if (!adapter.completeReminder) return;
+  const day = T.startOfDay(adapter.now());
+  try {
+    await adapter.completeReminder(id, new Date(day.getTime() - 30 * T.DAY_MS), new Date(day.getTime() + 2 * T.DAY_MS));
+  } catch (e) {
+    if (adapter.log) adapter.log(`提醒事項沒辦法標成完成：${e.message}`);
+  }
+}
+
+// Touching the data once makes iOS show its permission question (only possible inside the app).
+async function askPermission(adapter, key) {
+  try {
+    if (key === 'remindersOn') await adapter.reminders(adapter.now(), new Date(adapter.now().getTime() + T.DAY_MS));
+    if (key === 'locationOn') await adapter.location();
+    return true;
+  } catch (e) {
+    return false;
+  }
+}
+
+// First time in the app: ask for reminders right away, and for the location once the break is near.
+async function firstRunPermissions(adapter, loaded) {
+  const s = readState(adapter);
+  const patch = {};
+  if (!s.remindersAsked && adapter.reminders) Object.assign(patch, { remindersAsked: true, remindersOn: await askPermission(adapter, 'remindersOn') });
+  const sem = loaded.cfg.semester || {};
+  const soon = sem.winterBreakStart && T.addDays(loaded.ctx.today, 7) >= sem.winterBreakStart && loaded.ctx.today < (sem.nextSemesterStart || '9999');
+  if (!s.locationAsked && soon && adapter.location) Object.assign(patch, { locationAsked: true, locationOn: await askPermission(adapter, 'locationOn') });
+  if (!Object.keys(patch).length) return false;
+  writeState(adapter, { ...readState(adapter), ...patch });
+  return !!(patch.remindersOn || patch.locationOn);
+}
+
 // opts: { forceRefresh: refetch live data, forceConfig: re-download config/*.json too }
 async function load(adapter, opts = {}) {
   const state = readState(adapter);
@@ -171,6 +206,20 @@ async function drawLarge(sc, adapter, loaded, opts = {}) {
   return { widget: renderWidget(buildLayout(ctx, 'large'), sc), style: 'classic' };
 }
 
+// Medium, small and the lock screen.
+function drawOther(sc, adapter, ctx, family, param) {
+  if (/^accessory/.test(family)) {
+    try {
+      const w = renderLock(sc, ctx, family, param);
+      w.refreshAfterDate = refreshAt(ctx);
+      return w;
+    } catch (e) {
+      if (adapter.log) adapter.log(`鎖定畫面畫不出來，先用原本的版面：${e.message}`);
+    }
+  }
+  return renderWidget(buildLayout(ctx, family), sc);
+}
+
 async function downloadBundle(sc, adapter, path) {
   const res = await adapter.fetch(C.BUNDLE_URL, { timeout: 20 });
   if (res.status !== 200 || !res.body.includes('NSYSU-HUD')) throw new Error(`下載失敗（HTTP ${res.status}）`);
@@ -189,14 +238,7 @@ async function run(opts = {}) {
     if (inWidget && args.widgetAction) {
       const r = applyAction(readState(adapter), args.widgetAction, adapter.now());
       writeState(adapter, r.state);
-      if (r.complete && adapter.completeReminder) {
-        const day = T.startOfDay(adapter.now());
-        try {
-          await adapter.completeReminder(r.complete, new Date(day.getTime() - 30 * T.DAY_MS), new Date(day.getTime() + 2 * T.DAY_MS));
-        } catch (e) {
-          if (adapter.log) adapter.log(`提醒事項沒辦法標成完成：${e.message}`);
-        }
-      }
+      if (r.complete) await completeReminder(adapter, r.complete);
       if (r.refresh) await load(adapter, { forceRefresh: true });
       sc.Script.complete();
       return { action: String(args.widgetAction.id || '') };
@@ -205,6 +247,8 @@ async function run(opts = {}) {
     let state = await load(adapter, { forceRefresh: !inWidget });
     await applyNotification(adapter, state.ctx);
     await applyReminders(adapter, state.ctx, linkMaker(sc));
+
+    if (!inWidget && (await firstRunPermissions(adapter, state))) state = await load(adapter);
 
     if (inWidget) {
       const family = familyOf(config);
@@ -215,15 +259,45 @@ async function run(opts = {}) {
         if (r.style !== 'classic') guard(adapter, r.style, false);
         style = r.style;
       } else {
-        sc.Script.setWidget(renderWidget(buildLayout(state.ctx, family), sc));
+        sc.Script.setWidget(drawOther(sc, adapter, state.ctx, family, args.widgetParameter));
       }
       sc.Script.complete();
       return { mode: state.ctx.mode.mode, family, style };
     }
 
+    const save = async (patch, opt = {}) => {
+      writeState(adapter, { ...readState(adapter), ...patch });
+      state = await load(adapter, opt);
+      app.render();
+    };
     const app = createApp({
       sc,
       theme,
+      initialTab: args.queryParameters && args.queryParameters.tab,
+      styleName: () => currentStyle(state.ctx, state.state).name,
+      nextStyle: async () => {
+        writeState(adapter, applyAction(readState(adapter), { id: 'style:next' }, adapter.now()).state);
+        await save({});
+      },
+      markDone: async (id) => {
+        const r = applyAction(readState(adapter), { id: `done:${id}` }, adapter.now());
+        writeState(adapter, r.state);
+        if (r.complete) await completeReminder(adapter, r.complete);
+        await save({});
+      },
+      clearDone: () => save({ done: {} }),
+      flags: () => state.state,
+      toggleFlag: async (key) => {
+        const on = !state.state[key];
+        const ok = on ? await askPermission(adapter, key) : true;
+        if (ok) return save({ [key]: on });
+        const a = new sc.Alert();
+        a.title = '還沒有權限';
+        a.message = `到 iPhone 設定 → Scriptable，打開「${key === 'remindersOn' ? '提醒事項' : '位置'}」後再試一次。`;
+        a.addAction('好');
+        await a.presentAlert();
+        return undefined;
+      },
       version: `${BUILD.version}（${BUILD.hash}）`,
       getContext: () => state.ctx,
       loadLiveYoubike: (o) => loadLiveYoubike(adapter, state.cfg, o),

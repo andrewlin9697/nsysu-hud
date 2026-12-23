@@ -1,9 +1,9 @@
-// NSYSU-HUD 主程式 v1.0.0（build e2d8e29542）
+// NSYSU-HUD 主程式 v1.0.0（build 8f103e3478）
 // 這個檔案是 `npm run build` 自動產生的，請不要直接修改；原始碼在 src/。
 // 安裝：只要把 install/HUD-Loader.js 貼到 Scriptable，它會自動下載並每天更新這個檔案。
 // https://github.com/andrewlin9697/nsysu-hud
 'use strict';
-const __HUD_BUILD__ = {"version":"1.0.0","hash":"e2d8e29542"};
+const __HUD_BUILD__ = {"version":"1.0.0","hash":"8f103e3478"};
 const __HUD_MODULES__ = {
 "config/courses.json": [function (module, exports, require) {
 module.exports = {"_source":"NSYSU-OpenDev NSYSUCourseAPI 1151/20261021_160131/all.json（2026-10-22 取得），課號與教室已核對","semester":"1151","timezone":"Asia/Taipei","periods":{"1":["08:10","09:00"],"2":["09:10","10:00"],"3":["10:10","11:00"],"4":["11:10","12:00"],"5":["13:10","14:00"],"6":["14:10","15:00"],"7":["15:10","16:00"],"8":["16:10","17:00"],"9":["17:10","18:00"],"C":["12:10","13:00"]},"courses":[{"id":"EE1700B","name":"數位系統設計","short":"數位設計","nameEn":"Design of Digital Systems","teacher":"王朝欽","weekday":1,"periods":"234","room":"工EC 3009","building":"EC"},{"id":"CHEM115","name":"學術英語：化學實驗寫作與表達","short":"英語化學","nameEn":"Academic Writing for Experimental Reports in Chemistry","teacher":"傅安德","weekday":1,"periods":"567","room":"西SW 1007","building":"SW"},{"id":"GENL0001J","name":"中文思辨與表達（一）","short":"中文思辨","nameEn":"Critical Thinking and Expression in Chinese (I)","teacher":"陳明聖","weekday":2,"periods":"234","room":"醫IL 3017","building":"IL"},{"id":"GESP408","name":"國際商務領導英語（高級）","short":"商務英文","nameEn":"English for International Business Leadership (Advanced)","teacher":"傅安德","weekday":2,"periods":"567","room":"管CM 1019","building":"CM"},{"id":"EE1300B","name":"計算機概論","short":"計概","nameEn":"Introduction to Computers","teacher":"翁愷貽","weekday":3,"periods":"234","room":"工EC 2002","building":"EC"},{"id":"EE1301B","name":"計算機程式","short":"C++","nameEn":"Computer Programming","teacher":"魏家博","weekday":4,"periods":"234","room":"工EC 3014","building":"EC"},{"id":"EE1003B","name":"微積分（一）","short":"微積分","nameEn":"Calculus (I)","teacher":"陳美如","weekday":5,"periods":"234","room":"工EC 2011","building":"EC"},{"id":"PHY102E","name":"普通物理（一）","short":"普物","nameEn":"General Physics (I)","teacher":"岩本祥","weekday":5,"periods":"567","room":"工EC 3013","building":"EC"}],"buildingToYouBike":{"EC":"501209051","CM":"501209039","SW":"501209070","IL":"501209052","_note":"EC=工學院、CM=管理學院（社科院與管院之間的站）。SW、IL 沒有確認過最近的站，先用西灣藝廊、圖資大樓，之後可改。"}};
@@ -543,9 +543,11 @@ const W = require('./weather');
 const S = require('./schedule');
 const { dayInfo } = require('./semester');
 const A = require('./activities-view');
+const { NAMES: STYLE_NAMES, rotationOf } = require('./rotation');
+const { shortTitle } = require('./notice-view');
 
 const TABS = [
-  ['countdown', '倒數'],
+  ['agenda', '行程'],
   ['schedule', '課表'],
   ['stocks', '台股'],
   ['youbike', '單車'],
@@ -554,11 +556,15 @@ const TABS = [
   ['weather', '天氣'],
 ];
 
+// Names used by the widget's links → tabs here.
+const TAB_FOR = { main: 'agenda', agenda: 'agenda', class: 'schedule', stocks: 'stocks', weather: 'weather' };
+
 function createApp(deps) {
   const { sc, theme } = deps;
   const table = new sc.UITable();
   table.showSeparators = true;
-  const state = { tab: deps.initialTab || 'countdown', youbike: null, youbikeLoading: false };
+  const wanted = TAB_FOR[deps.initialTab] || deps.initialTab;
+  const state = { tab: TABS.some(([k]) => k === wanted) ? wanted : 'agenda', youbike: null, youbikeLoading: false, showHidden: false };
 
   const header = (title, subtitle) => {
     const r = new sc.UITableRow();
@@ -641,26 +647,50 @@ function createApp(deps) {
 
   // ------------------------------------------------------------ tabs
 
-  function countdownTab(ctx) {
-    const items = ctx.countdown.items;
-    section(`考試與截止（45 天內 · ${items.length} 項）`);
-    if (ctx.countdown.error) note(ctx.countdown.error);
-    if (!items.length) note('沒有符合關鍵字的行事曆事件');
-    for (const e of items) {
-      const when = e.allDay ? `${T.mdw(e.startKey)} 全天` : `${T.mdw(e.startKey)} ${T.hm(e.start)}`;
+  // Asks what to do with a list item; ticking it off also completes an iPhone reminder.
+  async function itemMenu(i, details) {
+    const a = new sc.Alert();
+    a.title = i.title;
+    a.message = details;
+    const acts = [];
+    if (i.url) { a.addAction('打開網頁'); acts.push(() => sc.Safari.open(i.url)); }
+    if (i.canDone && deps.markDone) { a.addAction('標成完成'); acts.push(() => deps.markDone(i.id)); }
+    if (!acts.length) {
+      a.addAction('好');
+      await a.presentAlert();
+      return;
+    }
+    a.addCancelAction('取消');
+    const n = await a.presentAlert();
+    if (n >= 0 && acts[n]) await acts[n]();
+  }
+
+  function agendaTab(ctx) {
+    const f = ctx.focus;
+    const raw = new Map(ctx.countdown.items.map((e) => [`cal:${e.title}|${e.startKey}`, e]));
+    const all = [...f.items];
+    if (f.hero.id && !all.some((i) => i.id === f.hero.id)) all.unshift({ id: f.hero.id, title: f.hero.title, when: f.hero.when, dateText: '', place: f.hero.place, note: f.hero.placeNote, color: f.hero.color, days: f.hero.days, at: f.hero.target || ctx.now, kind: f.hero.kind, url: f.hero.url, canDone: !['exam', 'class', 'now', 'term', 'opening'].includes(f.hero.kind), first: true });
+    const show = (i) => {
+      const e = raw.get(i.id);
+      const range = e ? (e.allDay ? `${T.mdw(e.startKey)}${e.lastKey !== e.startKey ? `–${T.mdw(e.lastKey)}` : ''}（全天）` : `${T.mdw(e.startKey)} ${T.hm(e.start)}–${T.hm(e.end)}`) : i.when;
+      const sub = [i.days >= 2 ? i.dateText : null, i.place, i.note, i.tentative ? '日期未確定' : null].filter(Boolean).join(' · ');
       item({
-        title: `${e.kind === 'exam' ? '✎' : '⏰'} ${e.display}`,
-        subtitle: `${when}${e.uncertain ? ' · 日期未確定（留意公告）' : ''}${e.location ? ` · ${e.location}` : ''}`,
-        titleColor: e.uncertain ? 'gray' : 'primary',
-        value: e.label,
-        valueColor: e.color,
-        onSelect: () => alertBox(e.title, [
-          e.allDay ? `${T.mdw(e.startKey)}${e.lastKey !== e.startKey ? `–${T.mdw(e.lastKey)}` : ''}（全天）` : `${T.mdw(e.startKey)} ${T.hm(e.start)}–${T.hm(e.end)}`,
-          e.location ? `地點：${e.location}` : null,
-          e.calendar ? `行事曆：${e.calendar}` : null,
-          e.notes ? `\n${e.notes}` : null,
-        ].filter(Boolean).join('\n')),
+        title: i.title,
+        subtitle: sub || null,
+        value: i.when.replace(/^(?:今天|明天) (?=\d)/, ''),
+        valueColor: i.color,
+        bold: !!i.first,
+        titleColor: i.tentative ? 'gray' : 'primary',
+        onSelect: () => itemMenu(i, [range, i.place ? `地點：${i.place}${i.note === '平常教室' ? '（平常上課的教室）' : ''}` : null, e && e.calendar ? `行事曆：${e.calendar}` : null, e && e.notes ? `\n${e.notes}` : null].filter(Boolean).join('\n')),
       });
+    };
+    if (ctx.countdown.error) note(ctx.countdown.error);
+    const groups = [['今天', all.filter((i) => i.days <= 0)], ['明天', all.filter((i) => i.days === 1)], ['接下來', all.filter((i) => i.days > 1)]];
+    for (const [name, list] of groups) {
+      if (!list.length && name !== '今天') continue;
+      section(`${name}${name === '接下來' ? '' : ` ${T.mdw(name === '今天' ? ctx.today : ctx.tomorrow)}`}（${list.length}）`);
+      if (!list.length) note('今天沒有安排');
+      list.sort((x, y) => x.at - y.at).slice(0, 40).forEach(show);
     }
     section('美股大事（台北時間）');
     const events = M.upcoming(ctx.cfg.macro, ctx.now).slice(0, 6);
@@ -711,6 +741,11 @@ function createApp(deps) {
 
   function stocksTab(ctx) {
     const s = ctx.stocks;
+    const dates = (ctx.market && ctx.market.events) || [];
+    if (dates.length) {
+      section('台股日程');
+      for (const e of dates) item({ title: e.title, subtitle: e.note || null, value: T.md(e.key), valueColor: 'secondary' });
+    }
     section(`台股觀察清單 · ${s.status.label || '—'}`);
     if (!s.ok) {
       note(`台股資料暫時抓不到${s.error ? `（${s.error}）` : ''}`);
@@ -763,8 +798,14 @@ function createApp(deps) {
 
   function noticesTab(ctx) {
     const n = ctx.notices;
-    const list = F.sortedNotices(n.feed);
+    const every = F.sortedNotices(n.feed);
+    const list = every.filter((x) => !x.hidden);
+    const hidden = every.filter((x) => x.hidden);
     const recent = new Set(n.recent.map((x) => x.id));
+    if (n.deadlines && n.deadlines.length) {
+      section('快截止的公告');
+      for (const x of n.deadlines.slice(0, 8)) item({ title: x.short, subtitle: x.group, value: `${T.md(x.deadline)} 截止`, valueColor: T.diffDays(ctx.today, x.deadline) <= 2 ? 'orange' : 'secondary', onSelect: () => sc.Safari.open(x.url) });
+    }
     section(`公告（${list.length} 則${n.checkedAt ? ` · ${T.hm(n.checkedAt)} 檢查` : ''}）`);
     if (!n.feed) note(n.missing ? '公告資料還沒建立（GitHub Actions 第一次執行後就會有）' : '公告資料暫時抓不到');
     for (const e of (n.feed && n.feed.errors) || []) note(`⚠︎ ${e.name || e.source}：${e.message}`);
@@ -772,9 +813,16 @@ function createApp(deps) {
       item({
         title: `${recent.has(x.id) ? '🆕 ' : ''}${x.title}`,
         subtitle: `${x.group}${x.unit ? `・${x.unit}` : ''}${x.date ? ` · ${x.date.replace(/-/g, '/')}` : ''}`,
+        value: x.deadline ? `${T.md(x.deadline)} 截止` : null,
+        valueColor: 'secondary',
         onSelect: () => sc.Safari.open(x.url),
         height: 64,
       });
+    }
+    if (hidden.length) {
+      section(`收起來的公告（${hidden.length} 則）`);
+      item({ title: state.showHidden ? '收合' : '展開看看', subtitle: '碩博士班、替代役、徵才等，不推播也不放小工具', titleColor: 'blue', onSelect: () => { state.showHidden = !state.showHidden; render(); } });
+      if (state.showHidden) for (const x of hidden.slice(0, 40)) item({ title: shortTitle(x.title), subtitle: `${x.group}${x.date ? ` · ${x.date.replace(/-/g, '/')}` : ''}`, titleColor: 'secondary', onSelect: () => sc.Safari.open(x.url) });
     }
   }
 
@@ -805,7 +853,7 @@ function createApp(deps) {
 
   function weatherTab(ctx) {
     const w = ctx.weather;
-    section(`天氣（${ctx.cfg.location.name}）${w.fetchedAt ? ` · ${T.hm(w.fetchedAt)} 更新` : ''}`);
+    section(`天氣（${ctx.place && ctx.place.name ? `${ctx.place.name}，現在的位置` : ctx.cfg.location.name}）${w.fetchedAt ? ` · ${T.hm(w.fetchedAt)} 更新` : ''}`);
     if (!w.ok) {
       note(`天氣暫時抓不到${w.error ? `（${w.error}）` : ''}`);
       return;
@@ -814,6 +862,8 @@ function createApp(deps) {
     const u = w.umbrellaToday;
     if (u) item({ title: u.need ? `要帶傘：${W.rangeText(u.range)} 最可能下雨` : '到 20:00 不用帶傘', subtitle: `降雨機率最高 ${u.maxPop}%`, titleColor: u.need ? 'orange' : 'primary' });
     if (w.sun) item({ title: w.sun.text, titleColor: w.sun.kind === 'strong' ? 'orange' : 'primary' });
+    if (ctx.airNow) item({ title: `空氣品質：${ctx.airNow.level.label}`, subtitle: `AQI ${ctx.airNow.aqi}${ctx.airNow.pm25 != null ? ` · PM2.5 ${Math.round(ctx.airNow.pm25)}` : ''}（模式推估，不是測站實測）` });
+    if (ctx.sun) item({ title: `${ctx.sun.next === 'sunset' ? '日落' : '日出'} ${T.hm(ctx.sun.nextAt)}`, subtitle: ctx.sun.cloud != null ? `雲量約 ${Math.round(ctx.sun.cloud)}%` : null });
     const plan = w.notification;
     if (plan) item({ title: plan.action === 'schedule' ? `已排 ${plan.dayWord} 07:30 帶傘提醒` : '明早不需要帶傘提醒', titleColor: 'secondary' });
     section('逐時預報（溫度 · 降雨機率 · 雨量 · UV）');
@@ -833,12 +883,38 @@ function createApp(deps) {
   // ------------------------------------------------------------ footer
 
   function footer(ctx) {
-    section('其他');
     if (deps.previewWidget) {
-      item({ title: '預覽大尺寸小工具', titleColor: 'blue', onSelect: () => deps.previewWidget('large') });
-      item({ title: '預覽中尺寸小工具', titleColor: 'blue', onSelect: () => deps.previewWidget('medium') });
-      item({ title: '預覽小尺寸小工具', titleColor: 'blue', onSelect: () => deps.previewWidget('small') });
+      section(`大尺寸小工具的風格（今天：${STYLE_NAMES[deps.styleName ? deps.styleName() : ''] || '—'}）`);
+      const looks = rotationOf(ctx.cfg.styles);
+      for (let k = 0; k < looks.length; k += 4) {
+        const r = new sc.UITableRow();
+        r.height = 44;
+        for (const name of looks.slice(k, k + 4)) {
+          const b = r.addButton(STYLE_NAMES[name]);
+          b.centerAligned();
+          b.titleColor = theme('blue');
+          b.titleFont = sc.Font.systemFont(15);
+          b.dismissOnTap = false;
+          b.onTap = () => deps.previewWidget(name);
+        }
+        table.addRow(r);
+      }
+      if (deps.nextStyle) item({ title: '今天換下一套', subtitle: '小工具上的刷子按鈕也可以換；每天零點會自動換', titleColor: 'blue', onSelect: () => deps.nextStyle() });
+      item({ title: '預覽深夜版', titleColor: 'blue', onSelect: () => deps.previewWidget('night') });
+      item({ title: '預覽中尺寸', titleColor: 'blue', onSelect: () => deps.previewWidget('medium') });
+      item({ title: '預覽小尺寸', titleColor: 'blue', onSelect: () => deps.previewWidget('small') });
     }
+    if (deps.flags) {
+      section('開關');
+      const fl = deps.flags();
+      const sw = (key, title, subtitle) => item({ title, subtitle, value: fl[key] ? '開' : '關', valueColor: fl[key] ? 'blue' : 'gray', onSelect: () => deps.toggleFlag(key) });
+      sw('remindersOn', '顯示 iPhone 提醒事項', '到期的提醒事項會出現在行程裡，按圓圈就完成');
+      sw('locationOn', '寒假天氣跟著我走', '只在寒假用大概位置（約 3 公里）查天氣');
+      sw('tapOpensApp', '小工具按鈕改成打開 App', '按了沒反應時再打開');
+      const done = Object.keys(ctx.done || {}).length;
+      if (done) item({ title: `恢復已完成的 ${done} 項`, subtitle: '只影響小工具，不會動到 iPhone 提醒事項', titleColor: 'blue', onSelect: () => deps.clearDone() });
+    }
+    section('其他');
     if (deps.refresh) item({ title: '重新抓所有資料', titleColor: 'blue', onSelect: () => deps.refresh() });
     if (deps.updateScript) item({ title: '立即更新主程式與設定', subtitle: '平常一天自動檢查一次', titleColor: 'blue', onSelect: () => deps.updateScript() });
     const src = ctx.cfg._sources || {};
@@ -863,7 +939,7 @@ function createApp(deps) {
     render();
   }
 
-  const TAB_RENDER = { countdown: countdownTab, schedule: scheduleTab, stocks: stocksTab, youbike: youbikeTab, notices: noticesTab, activities: activitiesTab, weather: weatherTab };
+  const TAB_RENDER = { agenda: agendaTab, schedule: scheduleTab, stocks: stocksTab, youbike: youbikeTab, notices: noticesTab, activities: activitiesTab, weather: weatherTab };
 
   function render() {
     const ctx = deps.getContext();
@@ -892,8 +968,8 @@ function createApp(deps) {
   };
 }
 
-module.exports = { createApp, TABS };
-}, {"../lib/time":"src/lib/time.js","../lib/macro":"src/lib/macro.js","./stocks":"src/widget/stocks.js","./feeds":"src/widget/feeds.js","./weather":"src/widget/weather.js","./schedule":"src/widget/schedule.js","./semester":"src/widget/semester.js","./activities-view":"src/widget/activities-view.js"}],
+module.exports = { createApp, TABS, TAB_FOR };
+}, {"../lib/time":"src/lib/time.js","../lib/macro":"src/lib/macro.js","./stocks":"src/widget/stocks.js","./feeds":"src/widget/feeds.js","./weather":"src/widget/weather.js","./schedule":"src/widget/schedule.js","./semester":"src/widget/semester.js","./activities-view":"src/widget/activities-view.js","./rotation":"src/widget/rotation.js","./notice-view":"src/widget/notice-view.js"}],
 
 "src/widget/art.js": [function (module, exports, require) {
 'use strict';
@@ -1483,6 +1559,139 @@ async function loadLiveYoubike(adapter, cfg, opts = {}) {
 module.exports = { cachedJson, loadConfig, loadWidgetData, loadLiveYoubike, loadCalendar, stockTtl };
 }, {"../lib/time":"src/lib/time.js","./stocks":"src/widget/stocks.js","./feeds":"src/widget/feeds.js","./constants":"src/widget/constants.js","./config-defaults":"src/widget/config-defaults.js","./semester":"src/widget/semester.js"}],
 
+"src/widget/draw.js": [function (module, exports, require) {
+'use strict';
+// Drawing on a DrawContext in points, for pictures the stack layout can't make. Everything takes
+// widget points; the canvas renders at SCALE× to stay sharp without using much of the widget's 30 MB.
+
+const SCALE = 2.6;
+
+// Rough text width in points — Scriptable can't measure. CJK is 1 em, digits and letters less.
+function estimate(str, size, weight = 'regular') {
+  const k = /bold|heavy|black/i.test(weight) ? 1.05 : /thin|light/i.test(weight) ? 0.97 : 1;
+  let w = 0;
+  for (const ch of String(str)) {
+    const p = ch.codePointAt(0);
+    if (p >= 0x2e80) w += 1;
+    else if (/[0-9]/.test(ch)) w += 0.63;
+    else if (/[A-Z]/.test(ch)) w += 0.68;
+    else if (/[a-z]/.test(ch)) w += 0.53;
+    else if (/[:.,;'|!il ]/.test(ch)) w += 0.29;
+    else w += 0.5;
+  }
+  return w * size * k;
+}
+
+// Largest size ≤ `size` (not below `min`) at which the text fits `max` points.
+function fitSize(str, max, size, min = 8, weight) {
+  const w = estimate(str, size, weight);
+  return w <= max ? size : Math.max(min, Math.floor((size * max * 2) / w) / 2);
+}
+
+// Cuts text to `max` points at a size, with an ellipsis.
+function clip(str, max, size, weight) {
+  const s = String(str);
+  if (estimate(s, size, weight) <= max) return s;
+  let out = '';
+  for (const ch of s) {
+    if (estimate(`${out + ch}…`, size, weight) > max) break;
+    out += ch;
+  }
+  return `${out}…`;
+}
+
+function createCanvas(ui, w, h, o = {}) {
+  const { sc } = ui;
+  const S = o.scale || SCALE;
+  const g = new sc.DrawContext();
+  g.size = new sc.Size(Math.round(w * S), Math.round(h * S));
+  g.respectScreenScale = false;
+  g.opaque = !!o.opaque;
+  const rect = (x, y, rw, rh) => new sc.Rect(x * S, y * S, rw * S, rh * S);
+  const pt = (x, y) => new sc.Point(x * S, y * S);
+
+  const api = {
+    w, h, g, S,
+    rect(x, y, rw, rh, color) { g.setFillColor(color); g.fillRect(rect(x, y, rw, rh)); },
+    round(x, y, rw, rh, r, color) { const p = new sc.Path(); p.addRoundedRect(rect(x, y, rw, rh), r * S, r * S); g.addPath(p); g.setFillColor(color); g.fillPath(); },
+    circle(x, y, r, color) { g.setFillColor(color); g.fillEllipse(rect(x - r, y - r, r * 2, r * 2)); },
+    circleLine(x, y, r, color, line = 1) { g.setStrokeColor(color); g.setLineWidth(line * S); g.strokeEllipse(rect(x - r, y - r, r * 2, r * 2)); },
+    // cmds: [['M',x,y], ['L',x,y], ['C',x1,y1,x2,y2,x,y], ['Q',cx,cy,x,y], ['Z']]
+    path(cmds) {
+      const p = new sc.Path();
+      for (const [k, ...a] of cmds) {
+        if (k === 'M') p.move(pt(a[0], a[1]));
+        else if (k === 'L') p.addLine(pt(a[0], a[1]));
+        else if (k === 'C') p.addCurve(pt(a[4], a[5]), pt(a[0], a[1]), pt(a[2], a[3]));
+        else if (k === 'Q') p.addQuadCurve(pt(a[2], a[3]), pt(a[0], a[1]));
+        else if (k === 'Z') p.closeSubpath();
+      }
+      return p;
+    },
+    fill(cmds, color) { g.addPath(api.path(cmds)); g.setFillColor(color); g.fillPath(); },
+    line(cmds, color, width = 1) { g.addPath(api.path(cmds)); g.setStrokeColor(color); g.setLineWidth(width * S); g.strokePath(); },
+    // A bright line with a soft halo: DrawContext has no blur, so wider, fainter strokes go underneath.
+    glow(cmds, hex, width = 1.6, strength = 1) {
+      for (const [k, a] of [[5.2, 0.07], [3.4, 0.1], [2.1, 0.18]]) api.line(cmds, ui.c(hex, a * strength), width * k);
+      api.line(cmds, ui.c(hex), width);
+    },
+    // o: { size, color, weight, design, align: 'left'|'center'|'right', w, min } → clips or shrinks to w
+    text(str, x, y, t) {
+      const max = t.w || 1000;
+      const size = t.min ? fitSize(str, max, t.size, t.min, t.weight) : t.size;
+      const s = clip(str, max, size, t.weight);
+      g.setFont(ui.font(size * S, t.weight, t.design));
+      g.setTextColor(t.color);
+      if (t.align === 'center') g.setTextAlignedCenter();
+      else if (t.align === 'right') g.setTextAlignedRight();
+      else g.setTextAlignedLeft();
+      const left = t.align === 'center' ? x - max / 2 : t.align === 'right' ? x - max : x;
+      g.drawTextInRect(s, rect(left, y, max + 2, size * 1.6));
+      return size;
+    },
+    image(img, x, y, iw, ih) { g.drawImageInRect(img, rect(x, y, iw, ih)); },
+    done() { return g.getImage(); },
+  };
+  return api;
+}
+
+// Small filled line chart as one image; tint it with a colour. points: numbers, oldest first.
+function sparkline(ui, points, w, h) {
+  const p = (points || []).filter((n) => Number.isFinite(n));
+  if (p.length < 2) return null;
+  const lo = Math.min(...p);
+  const hi = Math.max(...p);
+  const cv = createCanvas(ui, w, h, { scale: 3 });
+  const xy = p.map((v, i) => [2.5 + (i / (p.length - 1)) * (w - 5), hi === lo ? h / 2 : 3 + (1 - (v - lo) / (hi - lo)) * (h - 7)]);
+  const top = xy.map(([x, y], i) => [i ? 'L' : 'M', x, y]);
+  cv.fill([...top, ['L', w - 2.5, h], ['L', 2.5, h], ['Z']], ui.c('#FFFFFF', 0.18));
+  cv.line(top, ui.c('#FFFFFF'), 1.8);
+  const [ex, ey] = xy[xy.length - 1];
+  cv.circle(ex, ey, 2.4, ui.c('#FFFFFF'));
+  return cv.done();
+}
+
+// Ring as an image (lock screen, and Scriptable versions without addProgress).
+function ringImage(ui, value, size, o = {}) {
+  const th = o.thickness || 6;
+  const r = (size - th) / 2;
+  const m = size / 2;
+  const cv = createCanvas(ui, size, size, { scale: 3 });
+  cv.circleLine(m, m, r, o.track || ui.c('#FFFFFF', 0.25), th);
+  const v = Math.min(1, Math.max(0, value));
+  if (v > 0) {
+    const n = Math.max(2, Math.ceil(v * 72));
+    const at = (i) => { const a = -Math.PI / 2 + (i / n) * v * 2 * Math.PI; return [m + r * Math.cos(a), m + r * Math.sin(a)]; };
+    const color = o.color || ui.c('#FFFFFF');
+    cv.line(Array.from({ length: n + 1 }, (_, i) => [i ? 'L' : 'M', ...at(i)]), color, th);
+    for (const i of [0, n]) cv.circle(...at(i), th / 2, color); // round ends
+  }
+  return cv.done();
+}
+
+module.exports = { SCALE, createCanvas, sparkline, ringImage, estimate, fitSize, clip };
+}, {}],
+
 "src/widget/feeds.js": [function (module, exports, require) {
 'use strict';
 // Data published by GitHub Actions on GitHub Pages: notices.json, youbike.json.
@@ -1980,7 +2189,7 @@ function currentStyle(ctx, state, forced) {
  * env, as styles and pages see it: { ctx, now, day, tab, art, state, link, bar(widget, look) }
  */
 function makeEnv(sc, ctx, opts = {}) {
-  const ui = createUi(sc);
+  const ui = createUi(sc, { actions: !(opts.state && opts.state.tapOpensApp) });
   const env = {
     ctx,
     now: ctx.now,
@@ -2686,6 +2895,129 @@ module.exports = {
 };
 }, {"../lib/time":"src/lib/time.js","../lib/macro":"src/lib/macro.js","./stocks":"src/widget/stocks.js","./feeds":"src/widget/feeds.js","./weather":"src/widget/weather.js","./mode":"src/widget/mode.js","./activities-view":"src/widget/activities-view.js"}],
 
+"src/widget/lock.js": [function (module, exports, require) {
+'use strict';
+// Lock-screen widgets (circular, rectangular, inline). iOS draws them in one tint, so only shapes and
+// opacity count. They show the same hero as the home-screen widget and tick by themselves.
+//
+// The circular one can be placed several times: its widget parameter picks what it counts —
+// 考試、放假、開學、學期、天氣; empty = whatever matters now.
+
+const T = require('../lib/time');
+const { createUi } = require('./ui');
+const { ringImage, fitSize } = require('./draw');
+const { dayInfo } = require('./semester');
+
+// Next day without classes that isn't a plain weekend: { key, name, days }
+function nextHoliday(ctx) {
+  const sem = ctx.cfg.semester || {};
+  for (let i = 1; i <= 120; i++) {
+    const key = T.addDays(ctx.today, i);
+    const d = dayInfo(key, sem);
+    if (d.winterBreak && !ctx.todayInfo.winterBreak) return { key, name: '寒假', days: i };
+    if (d.holiday && !ctx.todayInfo.winterBreak) return { key, name: d.holiday.replace(/(?:紀念日)?(?:補假|放假)$/, ''), days: i };
+  }
+  return null;
+}
+
+// "明天 09:10" / "到 12:00" — the class's end time doesn't fit next to the room.
+function shortWhen(h) {
+  if (h.kind === 'now') return `到 ${h.big}`;
+  if (h.kind === 'class') return `${h.day === '今天' ? '' : `${h.day} `}${h.big}`;
+  return h.when || h.label;
+}
+
+const SHORT_VERB = { 後上課: '上課', 後下課: '下課', 後開始: '開始', 後結束: '結束', 後開放: '開放', 後到: '到期' };
+
+// → { value 0–1, big, small, target? } for the circular widget.
+function circleContent(ctx, param) {
+  const f = ctx.focus;
+  const h = f.hero;
+  const p = String(param || '').trim();
+  if (/放假|寒假|假/.test(p)) {
+    const n = nextHoliday(ctx);
+    if (n) return { value: Math.max(0.02, 1 - n.days / 60), big: String(n.days), small: n.name === '寒假' ? '天寒假' : '天放假', name: n.name };
+  }
+  if (/開學/.test(p) && ctx.cfg.semester && ctx.cfg.semester.nextSemesterStart > ctx.today) {
+    const days = T.diffDays(ctx.today, ctx.cfg.semester.nextSemesterStart);
+    return { value: Math.max(0.02, 1 - days / 56), big: String(days), small: '天開學', name: '開學' };
+  }
+  if (/學期|週/.test(p) && ctx.term) return { value: ctx.term.week / ctx.term.total, big: String(ctx.term.week), small: `／${ctx.term.total} 週`, name: '學期進度' };
+  if (/天氣|溫度/.test(p) && f.temp) {
+    const w = f.weather;
+    return { value: w && w.hi > w.lo ? (parseInt(f.temp, 10) - w.lo) / (w.hi - w.lo) : 0.5, big: f.temp, small: w ? (w.need ? '要帶傘' : w.text) : '', name: '氣溫' };
+  }
+  if (/考/.test(p)) {
+    const e = h.kind === 'exam' ? { days: h.days, target: h.target } : f.items.find((i) => i.kind === 'exam');
+    if (e) return { value: Math.max(0.02, 1 - e.days / 14), big: e.days ? String(e.days) : '今天', small: e.days ? '天後考' : '考試', name: '下一場考試' };
+    return { value: 0, big: '—', small: '沒有考試', name: '下一場考試' };
+  }
+  if (h.target) return { value: h.progress, target: h.target, big: h.big, small: SHORT_VERB[h.verb] || '', name: h.title };
+  return { value: h.progress, big: h.big, small: h.unit === '天' ? `天${h.kind === 'term' ? '開學' : '後'}` : h.name.slice(0, 4), name: h.title };
+}
+
+function circular(ui, w, ctx, param) {
+  const { c } = ui;
+  const x = circleContent(ctx, param);
+  w.setPadding(0, 0, 0, 0);
+  w.addAccessoryWidgetBackground = true;
+  const color = c('#FFFFFF');
+  const track = c('#FFFFFF', 0.25);
+  ui.fill(w);
+  ui.centered(w, (r) => ui.ring(r, x.value, { size: 68, thickness: 5, color, track, image: (v) => ringImage(ui, v, 68, { thickness: 5, color, track }) }, (s) => {
+    if (x.target) {
+      // Hours need two more characters, so they get smaller type to stay inside the ring.
+      const far = x.target - ctx.now >= 3600000;
+      ui.centered(s, (q) => ui.timer(q, x.target, ctx.now, far ? 11.5 : 16, color, { weight: 'bold', design: 'Rounded', w: 50 }));
+    } else ui.text(s, x.big, fitSize(x.big, 46, 22, 12, 'bold'), color, { weight: 'bold', design: 'Rounded', scale: 0.5 });
+    if (x.small) ui.text(s, x.small, 10, c('#FFFFFF', 0.85), { weight: 'medium', scale: 0.6 });
+  }));
+  ui.fill(w);
+}
+
+function rectangular(ui, w, ctx) {
+  const { c } = ui;
+  const h = ctx.focus.hero;
+  w.setPadding(0, 2, 0, 2);
+  const head = ui.row(w, { gap: 4 });
+  ui.icon(head, h.icon, 14, c('#FFFFFF'));
+  ui.text(head, h.title, 14.5, c('#FFFFFF'), { weight: 'semibold', scale: 0.7 });
+  ui.fill(head);
+  ui.space(w, 1);
+  const place = h.place ? ` · ${h.place}` : '';
+  ui.text(w, `${shortWhen(h)}${place}`, 12.5, c('#FFFFFF', 0.85), { scale: 0.7 });
+  ui.space(w, 4);
+  const foot = ui.row(w, { gap: 6 });
+  if (h.target) ui.timer(foot, h.target, ctx.now, 12.5, c('#FFFFFF'), { weight: 'semibold', design: 'Rounded', h: 15 });
+  else {
+    const next = ctx.focus.items[0];
+    ui.text(foot, next ? `${next.short} ${next.when}` : h.progressLabel || ctx.focus.date, 12, c('#FFFFFF', 0.85), { scale: 0.7 });
+  }
+  if (h.target) ui.meter(foot, h.progress, { w: 78, h: 5, color: c('#FFFFFF'), track: c('#FFFFFF', 0.28) });
+  ui.fill(foot);
+}
+
+// One line above the clock: "明天 09:10 計算機程式"
+function inlineText(ctx) {
+  const h = ctx.focus.hero;
+  if (h.kind === 'now') return `${h.big} 下課 · ${h.name}`;
+  if (h.kind === 'term') return `${h.name}還有 ${h.big} 天`;
+  const room = h.kind === 'class' && h.day === '今天' && h.place ? ` ${h.place}` : '';
+  return `${shortWhen(h)} ${h.name}${room}`.trim();
+}
+
+function renderLock(sc, ctx, family, param) {
+  const ui = createUi(sc);
+  const w = new sc.ListWidget();
+  if (family === 'accessoryCircular') circular(ui, w, ctx, param);
+  else if (family === 'accessoryInline') ui.text(w, inlineText(ctx), 12, ui.c('#FFFFFF'));
+  else rectangular(ui, w, ctx);
+  return w;
+}
+
+module.exports = { renderLock, circleContent, inlineText, nextHoliday };
+}, {"../lib/time":"src/lib/time.js","./ui":"src/widget/ui.js","./draw":"src/widget/draw.js","./semester":"src/widget/semester.js"}],
+
 "src/widget/main.js": [function (module, exports, require) {
 'use strict';
 // Entry point of dist/NSYSU-HUD.js. install/HUD-Loader.js downloads the bundle and calls run().
@@ -2700,6 +3032,7 @@ const { createApp } = require('./app');
 const { createScriptableAdapter } = require('./adapter-scriptable');
 const { currentStyle, neededArt, renderLarge } = require('./large');
 const { loadArt } = require('./art');
+const { renderLock } = require('./lock');
 const { cleanState, applyAction } = require('./state');
 const { PREFIX, reminderPlan, planSignature } = require('./reminders');
 const { nextBoundary } = require('./mode');
@@ -2789,6 +3122,40 @@ async function applyReminders(adapter, ctx, link) {
 const readState = (adapter) => { const e = adapter.readCache('state'); return cleanState(e && e.json, adapter.now()); };
 const writeState = (adapter, state) => adapter.writeCache('state', { savedAt: adapter.now().toISOString(), json: state });
 
+async function completeReminder(adapter, id) {
+  if (!adapter.completeReminder) return;
+  const day = T.startOfDay(adapter.now());
+  try {
+    await adapter.completeReminder(id, new Date(day.getTime() - 30 * T.DAY_MS), new Date(day.getTime() + 2 * T.DAY_MS));
+  } catch (e) {
+    if (adapter.log) adapter.log(`提醒事項沒辦法標成完成：${e.message}`);
+  }
+}
+
+// Touching the data once makes iOS show its permission question (only possible inside the app).
+async function askPermission(adapter, key) {
+  try {
+    if (key === 'remindersOn') await adapter.reminders(adapter.now(), new Date(adapter.now().getTime() + T.DAY_MS));
+    if (key === 'locationOn') await adapter.location();
+    return true;
+  } catch (e) {
+    return false;
+  }
+}
+
+// First time in the app: ask for reminders right away, and for the location once the break is near.
+async function firstRunPermissions(adapter, loaded) {
+  const s = readState(adapter);
+  const patch = {};
+  if (!s.remindersAsked && adapter.reminders) Object.assign(patch, { remindersAsked: true, remindersOn: await askPermission(adapter, 'remindersOn') });
+  const sem = loaded.cfg.semester || {};
+  const soon = sem.winterBreakStart && T.addDays(loaded.ctx.today, 7) >= sem.winterBreakStart && loaded.ctx.today < (sem.nextSemesterStart || '9999');
+  if (!s.locationAsked && soon && adapter.location) Object.assign(patch, { locationAsked: true, locationOn: await askPermission(adapter, 'locationOn') });
+  if (!Object.keys(patch).length) return false;
+  writeState(adapter, { ...readState(adapter), ...patch });
+  return !!(patch.remindersOn || patch.locationOn);
+}
+
 // opts: { forceRefresh: refetch live data, forceConfig: re-download config/*.json too }
 async function load(adapter, opts = {}) {
   const state = readState(adapter);
@@ -2860,6 +3227,20 @@ async function drawLarge(sc, adapter, loaded, opts = {}) {
   return { widget: renderWidget(buildLayout(ctx, 'large'), sc), style: 'classic' };
 }
 
+// Medium, small and the lock screen.
+function drawOther(sc, adapter, ctx, family, param) {
+  if (/^accessory/.test(family)) {
+    try {
+      const w = renderLock(sc, ctx, family, param);
+      w.refreshAfterDate = refreshAt(ctx);
+      return w;
+    } catch (e) {
+      if (adapter.log) adapter.log(`鎖定畫面畫不出來，先用原本的版面：${e.message}`);
+    }
+  }
+  return renderWidget(buildLayout(ctx, family), sc);
+}
+
 async function downloadBundle(sc, adapter, path) {
   const res = await adapter.fetch(C.BUNDLE_URL, { timeout: 20 });
   if (res.status !== 200 || !res.body.includes('NSYSU-HUD')) throw new Error(`下載失敗（HTTP ${res.status}）`);
@@ -2878,14 +3259,7 @@ async function run(opts = {}) {
     if (inWidget && args.widgetAction) {
       const r = applyAction(readState(adapter), args.widgetAction, adapter.now());
       writeState(adapter, r.state);
-      if (r.complete && adapter.completeReminder) {
-        const day = T.startOfDay(adapter.now());
-        try {
-          await adapter.completeReminder(r.complete, new Date(day.getTime() - 30 * T.DAY_MS), new Date(day.getTime() + 2 * T.DAY_MS));
-        } catch (e) {
-          if (adapter.log) adapter.log(`提醒事項沒辦法標成完成：${e.message}`);
-        }
-      }
+      if (r.complete) await completeReminder(adapter, r.complete);
       if (r.refresh) await load(adapter, { forceRefresh: true });
       sc.Script.complete();
       return { action: String(args.widgetAction.id || '') };
@@ -2894,6 +3268,8 @@ async function run(opts = {}) {
     let state = await load(adapter, { forceRefresh: !inWidget });
     await applyNotification(adapter, state.ctx);
     await applyReminders(adapter, state.ctx, linkMaker(sc));
+
+    if (!inWidget && (await firstRunPermissions(adapter, state))) state = await load(adapter);
 
     if (inWidget) {
       const family = familyOf(config);
@@ -2904,15 +3280,45 @@ async function run(opts = {}) {
         if (r.style !== 'classic') guard(adapter, r.style, false);
         style = r.style;
       } else {
-        sc.Script.setWidget(renderWidget(buildLayout(state.ctx, family), sc));
+        sc.Script.setWidget(drawOther(sc, adapter, state.ctx, family, args.widgetParameter));
       }
       sc.Script.complete();
       return { mode: state.ctx.mode.mode, family, style };
     }
 
+    const save = async (patch, opt = {}) => {
+      writeState(adapter, { ...readState(adapter), ...patch });
+      state = await load(adapter, opt);
+      app.render();
+    };
     const app = createApp({
       sc,
       theme,
+      initialTab: args.queryParameters && args.queryParameters.tab,
+      styleName: () => currentStyle(state.ctx, state.state).name,
+      nextStyle: async () => {
+        writeState(adapter, applyAction(readState(adapter), { id: 'style:next' }, adapter.now()).state);
+        await save({});
+      },
+      markDone: async (id) => {
+        const r = applyAction(readState(adapter), { id: `done:${id}` }, adapter.now());
+        writeState(adapter, r.state);
+        if (r.complete) await completeReminder(adapter, r.complete);
+        await save({});
+      },
+      clearDone: () => save({ done: {} }),
+      flags: () => state.state,
+      toggleFlag: async (key) => {
+        const on = !state.state[key];
+        const ok = on ? await askPermission(adapter, key) : true;
+        if (ok) return save({ [key]: on });
+        const a = new sc.Alert();
+        a.title = '還沒有權限';
+        a.message = `到 iPhone 設定 → Scriptable，打開「${key === 'remindersOn' ? '提醒事項' : '位置'}」後再試一次。`;
+        a.addAction('好');
+        await a.presentAlert();
+        return undefined;
+      },
       version: `${BUILD.version}（${BUILD.hash}）`,
       getContext: () => state.ctx,
       loadLiveYoubike: (o) => loadLiveYoubike(adapter, state.cfg, o),
@@ -2954,7 +3360,7 @@ async function run(opts = {}) {
 }
 
 module.exports = { run, version: BUILD.version, build: BUILD, familyOf, scriptableGlobals };
-}, {"../lib/time":"src/lib/time.js","./constants":"src/widget/constants.js","./data":"src/widget/data.js","./context":"src/widget/context.js","./layout":"src/widget/layout.js","./render-widget":"src/widget/render-widget.js","./app":"src/widget/app.js","./adapter-scriptable":"src/widget/adapter-scriptable.js","./large":"src/widget/large.js","./art":"src/widget/art.js","./state":"src/widget/state.js","./reminders":"src/widget/reminders.js","./mode":"src/widget/mode.js","./rotation":"src/widget/rotation.js"}],
+}, {"../lib/time":"src/lib/time.js","./constants":"src/widget/constants.js","./data":"src/widget/data.js","./context":"src/widget/context.js","./layout":"src/widget/layout.js","./render-widget":"src/widget/render-widget.js","./app":"src/widget/app.js","./adapter-scriptable":"src/widget/adapter-scriptable.js","./large":"src/widget/large.js","./art":"src/widget/art.js","./lock":"src/widget/lock.js","./state":"src/widget/state.js","./reminders":"src/widget/reminders.js","./mode":"src/widget/mode.js","./rotation":"src/widget/rotation.js"}],
 
 "src/widget/mode.js": [function (module, exports, require) {
 'use strict';
@@ -3734,11 +4140,14 @@ const T = require('../lib/time');
 const TABS = ['main', 'agenda', 'class', 'stocks', 'weather'];
 const TAB_MINUTES = 12; // an opened tab falls back to the main view after this long
 const KEEP_DONE_DAYS = 60;
+const FLAGS = ['remindersOn', 'remindersAsked', 'locationOn', 'locationAsked', 'tapOpensApp'];
 
 function cleanState(raw, now) {
   const s = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
   const today = T.dateKey(now);
-  const out = { tab: 'main', tabAt: null, style: null, done: {}, badStyles: {}, play: null, remindersOn: s.remindersOn === true, locationOn: s.locationOn === true };
+  const out = { tab: 'main', tabAt: null, style: null, done: {}, badStyles: {}, play: null };
+  // Switches from the app: what the user allowed, and whether taps should open the app instead.
+  for (const k of FLAGS) out[k] = s[k] === true;
   const tabAt = T.parseTime(s.tabAt);
   if (TABS.includes(s.tab) && tabAt && now - tabAt >= 0 && now - tabAt < TAB_MINUTES * 60000) Object.assign(out, { tab: s.tab, tabAt: tabAt.toISOString() });
   if (s.style && s.style.date === today && Number.isInteger(s.style.n)) out.style = { date: today, n: s.style.n };
@@ -4161,7 +4570,8 @@ module.exports = require('./bento');
 
 const FONT = { ultraLight: 'ultraLight', thin: 'thin', light: 'light', regular: 'regular', medium: 'medium', semibold: 'semibold', bold: 'bold', heavy: 'heavy', black: 'black' };
 
-function createUi(sc) {
+// opts.actions === false: every tap opens the app instead (the user's switch if buttons don't react).
+function createUi(sc, opts = {}) {
   const colors = new Map();
   const c = (hex, alpha = 1) => {
     const k = `${hex}|${alpha}`;
@@ -4236,7 +4646,7 @@ function createUi(sc) {
     const s = Math.abs(date - now) / 1000;
     const digits = s >= 36000 ? 6 : s >= 3600 ? 5 : s >= 600 ? 4 : 3;
     const colons = s >= 3600 ? 2 : 1;
-    return design === 'Monospaced' ? Math.ceil((digits + colons) * size * 0.62 + 2) : Math.ceil(digits * size * 0.66 + colons * size * 0.34 + 2);
+    return design === 'Monospaced' ? Math.ceil((digits + colons) * size * 0.62 + 2) : Math.ceil(digits * size * 0.64 + colons * size * 0.3 + 2);
   }
   // A countdown that ticks by itself. Falls back to nothing sensible only if addDate is missing.
   function timer(parent, date, now, size, color, o = {}) {
@@ -4296,7 +4706,7 @@ function createUi(sc) {
   // what: { id } runs a widget action; { url } opens the app. `fallback` is used when actions don't exist.
   function tap(stack, what, label, fallback) {
     if (!stack.backgroundColor && !stack.backgroundImage && !stack.backgroundGradient) stack.backgroundColor = clear;
-    if (what.id && typeof stack.setAction === 'function') stack.setAction(label, { id: what.id });
+    if (what.id && opts.actions !== false && typeof stack.setAction === 'function') stack.setAction(label, { id: what.id });
     else if (what.url || fallback) stack.url = what.url || fallback;
     return stack;
   }
