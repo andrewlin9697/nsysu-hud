@@ -29,7 +29,9 @@ iPhone（Scriptable 小工具，直接抓）            GitHub Actions（排程�
 
 ### 2.2 尺寸與風格
 - 主要做 **大尺寸（large）**。medium、small 給簡化版就好，不要壞掉。
-- **Apple 原生風**：系統字體（SF）、`Color.dynamic` 支援淺色／深色、SF Symbols、圓角卡片、留白、灰階為主，只有重點用系統色（紅＝急、橘＝快到、綠／紅＝台股漲跌依台灣習慣「紅漲綠跌」）。不要花俏漸層。
+- **大尺寸每天換一種風格**（2026-12-23 使用者選的）：極光、邏輯波形、星球軌道、西子灣、打王、正在播放、大字海報、資訊磚，照 `config/styles.json` 的順序輪流；小工具上有「換風格」按鈕。每一套畫的都是同一份資料，最大的字是現在最重要的一件事。原本「灰階為主、不要花俏漸層」只適用中、小尺寸和 App 內頁。
+- **中、小尺寸與 App 內頁：Apple 原生風**：系統字體（SF）、`Color.dynamic` 支援淺色／深色、SF Symbols、圓角卡片、留白、灰階為主，只有重點用系統色（紅＝急、橘＝快到、綠／紅＝台股漲跌依台灣習慣「紅漲綠跌」）。
+- 00:00–06:00 一律用調暗的深夜版。使用者的桌布是深灰色，不要用透明背景。
 - 全部介面文字用**繁體中文（台灣用語）**。
 - 右下角小字顯示資料更新時間；資料過期（例如天氣超過 3 小時）要變灰並標示時間。
 
@@ -81,7 +83,17 @@ iPhone（Scriptable 小工具，直接抓）            GitHub Actions（排程�
 **E. 美股大事倒數（config/macro-events.json）**
 - 顯示下一個事件和台北時間（例如「CPI 11/10（二）21:30，還有 19 天」）。`confirmed: false` 顯示「預估」。
 
+**G. 小工具上的按鈕（Scriptable 1.8 的 `setAction`）**
+- 底部一排：行程、課表、台股、天氣、換風格、重新整理。行程頁的圓圈按了就完成（iPhone 提醒事項會真的打勾）。
+- 按一次會跑兩次腳本：第一次只處理動作（`args.widgetAction`），第二次重畫。可以點的區塊一定要有底色，不然沒反應。
+- 點其他區塊開 App 對應的分頁。
+
+**H. 手機本機提醒**：上課前 10 分鐘；考試前一晚 21:00 和考前 10 分鐘；07:30 帶傘。課表或行事曆改了要換掉舊的提醒。新學期課表還沒設定前（`nextSemesterStart` 之後）不顯示、也不提醒舊課表。
+
+**I. 寒假**（`winterBreakStart` 到 `nextSemesterStart` 前）：開學倒數、當天行程、`semester.json` 的 `keyDates`（選課、高鐵開賣）、所在位置的天氣（只在寒假、使用者允許時，位置取到約 1 公里）。
+
 **F. 公告（讀 GitHub Pages 的 JSON）**
+- `config/notices.json` 的 `filter.hide`（碩博士班、替代役、徵才…）收起來不推播、不顯示；標題或內文的截止日存進 `deadline`，小工具加進倒數。
 - `notices.json`：顯示過去 24 小時新公告數，晚間模式列最新 2 則標題（標上來源，例如「電機系」「教務處」「住宿」）。
 - `youbike.json`：Actions 仍會產生，但小工具已不讀它（見 B）。
 
@@ -105,7 +117,7 @@ iPhone（Scriptable 小工具，直接抓）            GitHub Actions（排程�
 | `course-watch` | 每天台北 08:00 | 讀 NSYSUCourseAPI 最新版本 → 比對 8 門課的 room、classTime、change → 有變就推播（例如「普物教室改到 工EC 2011」），並把目前狀態存進 Pages |
 | `macro-reminder` | 每天台北 20:00 | 如果今晚到明早 06:00 之間有 macro event，推播「今晚 21:30 美國 CPI」或「凌晨 2:00 聯準會利率決議」 |
 | `keepalive` | 每月一次 | 避免 60 天無活動被停用 |
-| `data` 裡的 `activities` | 跟 `data` 一起，每 10 分鐘 | EMI 中心預約系統 EEARS（`config/activities.json`）：讀公開的 `/api/events`、`/api/event-types`，依每種活動的 `openRule` 算出開放時間，用 ntfy 的定時送出（`delay`＋固定 `sequence_id`）在開放前 5 分鐘提醒；另外通知新增場次、額滿場次空出名額（每場一次）。跟課表衝堂的場次略過。狀態存 Pages 的 `data/activities.json` |
+| `data` 裡的 `activities` | 跟 `data` 一起，每 10 分鐘 | EMI 中心預約系統 EEARS（`config/activities.json`）：讀公開的 `/api/events`、`/api/event-types`，依每種活動的 `openRule` 算出開放時間，用 ntfy 的定時送出（`delay`＋固定 `sequence_id`）在開放前一晚 21:00 和開放前 5 分鐘各提醒一次；另外通知新增場次、額滿場次空出名額（每場一次）。跟課表衝堂的場次略過。狀態存 Pages 的 `data/activities.json` |
 
 - 所有 workflow 都要能 `workflow_dispatch` 手動執行，並有 `DRY_RUN` 輸入（只印出結果、不推播）。
 - 網路錯誤要重試 2 次，單一來源失敗不能讓整輪失敗；失敗的來源記在 JSON 的 `errors` 欄位。
