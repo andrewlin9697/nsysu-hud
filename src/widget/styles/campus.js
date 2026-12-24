@@ -59,6 +59,7 @@ function chipBox(text, note, tip, o) {
     const left = tip[0] < 4;
     return { x: left ? 22 : W - 22 - w, y: Math.min(Math.max(o.top, tip[1] - h / 2), 150), w, h, side: left ? 'left' : 'right', tip: [left ? 15 : W - 15, 0] };
   }
+  if (o.below) return { x: Math.min(Math.max(16, tip[0] + 4 - w / 2), W - 16 - w), y: tip[1] + 29, w, h, side: 'up', tip: [tip[0] + 4, tip[1] + 22] };
   // High up it moves aside for the temperature in the corner rather than down over its building.
   const high = o.high && tip[1] - 8 - h < o.top;
   const y = Math.max(high ? o.high : o.top, tip[1] - 8 - h);
@@ -69,7 +70,8 @@ const cross = (a, b, gap = 3) => a.x < b.x + b.w + gap && b.x < a.x + a.w + gap 
 /** The room over its building and 「宿舍」 over the dormitory: { room, home } boxes that never touch. */
 function chips(trip) {
   const home = trip.dorm ? chipBox('宿舍', '', at(MAP.dorm[trip.dorm]), { size: 11.5, pad: 7, h: 20, top: 16 }) : null;
-  const look = { size: 14, pad: 10, h: 25, top: 38 };
+  // From 翠亨 the way to 電資 runs above the building, where its label would be: that one hangs below.
+  const look = { size: 14, pad: 10, h: 25, top: 38, below: trip.dorm === 'cuiheng' && trip.spot === 'EC' };
   let room = chipBox(trip.room, trip.note, at(MAP.roof[trip.spot]), { ...look, high: 27 });
   if (home && cross(room, home)) room = chipBox(trip.room, trip.note, at(MAP.roof[trip.spot]), look);
   if (home && cross(room, home)) {
@@ -218,6 +220,7 @@ function chip(ui, cv, b, text, note, o) {
   const { c } = ui;
   const mid = b.y + b.h / 2;
   const point = b.side === 'down' ? (g) => { const x = Math.min(Math.max(b.tip[0], b.x + 12), b.x + b.w - 12); return [['M', x - 6 - g, b.y + b.h - 1], ['L', x + 6 + g, b.y + b.h - 1], ['L', b.tip[0], b.tip[1] + g], ['Z']]; }
+    : b.side === 'up' ? (g) => [['M', b.tip[0] - 6 - g, b.y + 1], ['L', b.tip[0] + 6 + g, b.y + 1], ['L', b.tip[0], b.tip[1] - g], ['Z']]
     : (g) => { const edge = b.side === 'left' ? b.x + 1 : b.x + b.w - 1; return [['M', edge, mid - 6 - g], ['L', edge, mid + 6 + g], ['L', b.tip[0] + (b.side === 'left' ? -g : g), mid], ['Z']]; };
   for (const [g, a] of [[3, 0.10], [1.6, 0.18]]) cv.round(b.x - g, b.y - g + 1.2, b.w + g * 2, b.h + g * 2, o.r + g, c('#000812', a));
   cv.fill(point(0.8), c('#000812', 0.22));
