@@ -61,7 +61,7 @@ function styleModel(ctx, x) {
   let look = id;
   let art = artOf(id, ctx);
   // Time to go and the ticket have a card of their own here: behind it stays the picture of the day.
-  if ((id === 'leave' || id === 'ticket') && !art.back) { look = styleFor(ctx.today, ctx.cfg.styles, {}).name; art = artOf(look, ctx); }
+  if (id === 'leave' || id === 'ticket') { look = styleFor(ctx.today, ctx.cfg.styles, {}).name; art = artOf(look, ctx); }
   const extra = ['night', 'xmas', 'fire', 'spring', 'school', ...(ctx.leave ? ['leave'] : []), ...(ctx.ticket ? ['ticket'] : [])];
   return {
     id, name: NAMES[id] || '原本的版面', reason: x.styleReason || null, look, art,
