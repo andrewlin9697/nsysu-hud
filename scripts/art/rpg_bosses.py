@@ -1,5 +1,5 @@
 """打王: one boss per course (config/courses.json) plus one for every other exam. 76×70 art pixels."""
-from pixel import INK, Pix, curve, edge, grow, inset, mix, np, rgb, shift
+from pixel import INK, Pix, np
 
 W, H, FLOOR = 76, 70, 66
 
@@ -18,8 +18,8 @@ INKY = ['#0D0F22', '#232A4E', '#41508A', '#7F93CF', '#DCE7FF']
 WOOD = ['#33170F', '#6B351A', '#A85F2A', '#DB954A', '#FFCF85']
 
 
-def new(w=W, h=H):
-    return Pix(w, h)
+def new():
+    return Pix(W, H)
 
 
 def finish(p, cx=None, rx=None, floor=FLOOR, ry=3.6):
@@ -63,7 +63,7 @@ def cpp():
         p.stamp(['WWWS', '.WS.', '.W..'], 24 + k * 4, 35, up)
     for k in range(5):
         p.stamp(['..W.', '.WS.', 'WWWS'], 28 + k * 4, 42, up)
-    p.stamp(['.BBB...B.....B..', 'B.....BBB...BBB.', 'B......B.....B..', '.BBB............'], 20, 49, {'B': '#3F477A'})
+    p.stamp(['.BBB............', 'B......B.....B..', 'B.....BBB...BBB.', 'B......B.....B..', '.BBB............'], 21, 48, {'B': '#3F477A'})
     p.stamp(['Gg', 'gg'], 53, 50, {'G': '#D2FFD8', 'g': '#2FE07A'})
     p.stamp(['Rr', 'rr'], 49, 50, {'R': '#FFC2A8', 'r': '#F02B4C'})
     p.stamp(['Dd', 'dd'], 45, 50, {'D': '#97A3C6', 'd': '#3F477A'})
@@ -121,8 +121,6 @@ def intro():
         p.paint(m, ['#F7E9C8'], sep=None)
         p.dots([(24 + k * 4 + (k > 3), 41), (23 + k * 4 + (k > 3), 41), (22 + k * 4 + (k > 3), 41)], '#AE8E72')
     # paper tape
-    for x0, y0, x1, y1 in ((30, 43, 38, 58), (24, 56, 38, 62)):
-        pass
     tape = p.poly([(31, 43), (39, 43), (39, 58), (36, 62), (22, 64), (20, 60), (31, 57)])
     p.paint(tape, PAPER[1:], 0.75 - (p.y - 43) / 60)
     for y in range(45, 57, 3):
@@ -132,7 +130,7 @@ def intro():
     leds = ['#FF6B6B', '#FFD23E', '#7CF29A', '#46D8F5']
     for j in range(2):
         for i in range(4):
-            p.stamp(['a.', '..'][:1], 43 + i * 3, 49 + j * 3, {'a': leds[(i * 3 + j * 2) % 4]})
+            p.stamp(['a'], 43 + i * 3, 49 + j * 3, {'a': leds[(i * 3 + j * 2) % 4]})
     for i in range(3):
         p.stamp(['bb'], 19 + i * 3, 50, {'b': leds[(i + 1) % 4]})
     # left arm: a raised claw
@@ -218,7 +216,7 @@ def digital(gold='#FFD23E'):
 def calculus():
     """微積分: a serpent in the shape of an integral sign, limits and dx included."""
     p = new()
-    SNAKE = ['#04352F', '#0A6B4C', '#1FAE5B', '#7BE36A', '#E2FFA3']
+    SNAKE = ['#5A1E12', '#B0430F', '#F07F1C', '#FFB945', '#FFF0A8']
     BELLY = ['#8A5A1E', '#D9A441', '#FFE08A', '#FFF7CF']
     path = [(20, 47, 6.0), (25, 56, 6.4), (35, 59.5, 6.6), (43, 53, 6.8), (45.5, 41, 6.8), (47, 28, 6.2), (50, 15, 5.2), (57, 7.5, 4.2), (65, 8, 3.2), (69, 13, 2.6)]
     m, t, nx, ny = p.tube(path, SNAKE)
@@ -227,13 +225,13 @@ def calculus():
     p.paint(belly & (nx < -0.30), BELLY, p.lit(nx, ny) * 0.9 + 0.12, sep=None)
     band = np.floor(t * 46).astype(int)
     p.flat(belly & (nx < -0.30) & (band % 2 == 0), '#B4761F', 0.55)
-    p.flat(m & (nx > -0.30) & (np.floor(t * 15).astype(int) % 2 == 0) & (np.abs(nx - 0.12) < 0.42) & (t > 0.1), '#04352F', 0.42)
+    p.flat(m & (nx > -0.30) & (np.floor(t * 15).astype(int) % 2 == 0) & (np.abs(nx - 0.12) < 0.42) & (t > 0.1), '#6B1E12', 0.45)
     # rattle
-    p.ball(70, 16, 3.6, 3.4, GOLD)
-    p.ball(71, 20, 2.6, 2.4, GOLD)
+    p.ball(70, 16, 3.6, 3.4, TEAL)
+    p.ball(71, 20, 2.6, 2.4, TEAL)
     # crest along the back of the head
     for a, b, c in (((16, 32), (22, 23), (23, 33)), ((22, 31), (31, 25), (29, 35)), ((27, 35), (37, 33), (30, 42))):
-        p.paint(p.poly([a, b, c]), RED[1:4], 0.95 - (p.y - 24) / 26)
+        p.paint(p.poly([a, b, c]), TEAL[1:4], 0.95 - (p.y - 24) / 26)
     # lower jaw, mouth, upper jaw
     jaw = p.poly([(28, 46), (24, 55), (10, 57), (4, 54), (13, 51), (20, 46)])
     p.paint(jaw, SNAKE, p.bevel(jaw, 3, 0.42))
@@ -243,14 +241,14 @@ def calculus():
     p.dots([(2, 45), (1, 44), (2, 48), (1, 49), (3, 46), (3, 47)], '#FF6B6B')
     skull = p.poly([(2, 41), (5, 35), (13, 31), (24, 30), (31, 35), (31, 46), (26, 50), (20, 45), (8, 45), (3, 45)])
     p.paint(skull, SNAKE, p.bevel(skull, 5, 0.60))
-    p.paint(p.poly([(12, 33), (24, 32), (27, 36), (16, 37)]), ['#0A6B4C'], sep=None)
-    p.stamp(['KKK.....', 'YYYKKK..', 'YWKYYYK.', '.YYKYY..', '..YYY...'], 14, 34, {'K': '#1A0A20', 'Y': '#FFD23E', 'W': '#FFFFFF'})
-    p.dots([(4, 38), (6, 37)], '#04352F')
+    p.paint(p.poly([(12, 33), (24, 32), (27, 36), (16, 37)]), ['#B0430F'], sep=None)
+    p.stamp(['KKK.....', 'YYYKKK..', 'YWKYYYK.', '.YYKYY..', '..YYY...'], 14, 34, {'K': '#1A0A20', 'Y': '#8CF5E4', 'W': '#FFFFFF'})
+    p.dots([(4, 38), (6, 37)], '#5A1E12')
     for x, h in ((5, 5), (17, 4)):
         p.stamp(['WWS', 'WWS', '.WS', '.W.', '.W.'][:h], x, 45, {'W': '#FFFFFF', 'S': '#C9D2E8'})
     p.stamp(['.W', 'WW', 'WS'], 8, 51, {'W': '#FFFFFF', 'S': '#C9D2E8'})
     # limits and dx
-    gold = {'a': '#FFF3A8', 'b': '#FFD23E', 'c': '#F29A16'}
+    gold = {'a': '#FFFFFF', 'b': '#C2FBF2', 'c': '#5FE3D3'}
     p.stamp(['.aa...aa.', 'a..a.a..b', 'b...b...b', 'b..b.b..c', '.cc...cc.'], 53, 18, gold)
     p.stamp(['.aa.', 'a..b', 'a..b', 'b..b', 'b..c', '.cc.'], 52, 55, gold)
     p.stamp(['...a......', '...a......', '...a......', '.aaa.a...a', 'a..b..b.b.', 'a..b...b..', 'b..b..b.b.', '.bbb.c...c'], 55, 34, gold)
@@ -411,7 +409,7 @@ def book():
         p.paint(p.poly([(x, 41), (x + 5, 41), (x + 2.5, 36.5)]), PAPER[2:], 0.9 - (p.y - 34) / 12)
     # gold corners and title band
     for x, y, f in ((9, 6, False), (59, 6, True)):
-        p.stamp(['.....aaaaa'[::-1] if False else '..aaaaaa', '.abbbbbc', 'abbbbbc.', 'abbbbc..', 'abbbc...', 'abbc....', 'abc.....', 'ac......'], x, y, {'a': '#FFF3A8', 'b': '#FFD23E', 'c': '#B9590F'}, flip=f)
+        p.stamp(['..aaaaaa', '.abbbbbc', 'abbbbbc.', 'abbbbc..', 'abbbc...', 'abbc....', 'abc.....', 'ac......'], x, y, {'a': '#FFF3A8', 'b': '#FFD23E', 'c': '#B9590F'}, flip=f)
     # eyes
     eye = ['GG.........', 'GWGG.......', 'GWWWGG.....', '.GWWWWGG...', '.GWWKKWWGG.', '..GWKKWWWG.', '...GGWWGG..', '.....GG....']
     pal = {'G': '#36E0A0', 'W': '#F4FFE8', 'K': '#0B2B2A'}
@@ -423,9 +421,6 @@ def book():
     p.paint(p.poly([(35, 57), (41, 57), (44, 66), (38, 69), (32, 66)]), ['#0D2A6B', '#1B5FC4', '#39A0F2'], 0.75 - (p.x - 32) / 14)
     for y in (60, 64):
         p.line(35, y + 2, 41, y - 1, '#9CDBFF')
-    # letters
-    for ch, x, y in ((['.a.', 'a.a', 'aaa', 'a.a'], 1, 10), (['aa.', 'ab.', 'aa.', 'aa.'], 72, 20)):
-        pass
     p.outline()
     p.shadow(38, 67, 30, 3)
     return p

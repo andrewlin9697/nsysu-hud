@@ -1,6 +1,6 @@
-"""打王: the student. Poses: ready (pencil drawn), rest (by a fire), walk (pencil on the back), sleep."""
+"""打王: the student. Poses: ready (pencil drawn), rest (sitting, with a mug), walk (pencil on the back)."""
 from pixel import INK, Pix, grow, np, rgb
-from rpg_bosses import GOLD, RED, STEEL
+from rpg_bosses import RED
 
 SKIN = ['#B5603F', '#E9A077', '#FFCFA6', '#FFE9CF']
 HAIR = ['#22131F', '#44263A', '#74443F', '#A66A48']
