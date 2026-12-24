@@ -3,8 +3,8 @@
 
 const T = require('../../lib/time');
 const { ITEMS } = require('../game');
-const { fitSize, estimate } = require('../draw');
-const { brief, em } = require('../styles/shorten');
+const { fitSize } = require('../draw');
+const { brief, em, CJK_RE } = require('../styles/shorten');
 
 // 75 → "75 分鐘", 150 → "2 小時 30 分"
 const duration = (n) => (n < 120 ? `${n} 分鐘` : n % 60 ? `${Math.floor(n / 60)} 小時 ${n % 60} 分` : `${n / 60} 小時`);
@@ -14,8 +14,11 @@ const duration = (n) => (n < 120 ? `${n} 分鐘` : n % 60 ? `${Math.floor(n / 60
  * A long name loses its end, never the part that says which exam.
  */
 function examShort(name, max, courses) {
-  const s = brief(name, max, courses);
-  if (em(s) <= max) return s;
+  for (const room of [0.1, max]) { // as short as it gets, so that all of them look alike; else the first words
+    const b = brief(name, room, courses);
+    if (em(b) <= max) return b;
+  }
+  const s = brief(name, 0.1, courses);
   const m = /^(.+?)\s*(期[中末]|小考)考?\s*\d*$/.exec(s);
   const tail = m ? m[2] : '';
   const head = (m ? m[1] : s).split(/[/／、]/)[0].trim();
@@ -24,6 +27,8 @@ function examShort(name, max, courses) {
     if (em(out + ch + tail) > max + 0.05) break;
     out += ch;
   }
+  // "數位設計" loses two characters rather than one.
+  if (out.length === 3 && head.length === 4 && CJK_RE.test(head[0])) out = out.slice(0, 2);
   return `${out.trim()}${tail}` || s;
 }
 
@@ -32,7 +37,7 @@ const opens = (days, long) => (days <= 0 ? '今天打開' : days === 1 ? '明天
 /**
  * The shelf: the latest treasures from old to new, then the chest of the next exam, then shadows of
  * treasures that are still out there. → [{ kind: 'loot' | 'chest' | 'empty', item, name, exam, when }]
- * o: { n: how many, fill: with shadows, max: width of the exam's name in characters }
+ * o: { n: how many, fill: with shadows, max: the width of the exam's name in characters }
  */
 function shelf(game, courses, o = {}) {
   const n = o.n || 4;
@@ -51,7 +56,7 @@ function studyPart(s) {
     running: s.running, endsAt: s.endsAt, progress: s.progress, until: s.running ? `到 ${T.hm(s.endsAt)}` : '',
     starts: s.lengths.map((n) => ({ id: `study:${n}`, label: `${n} 分鐘` })),
     bars: s.week.map((d, i) => ({ day: d.day.slice(-1), today: i === s.week.length - 1, value: d.minutes ? Math.max(0.12, d.minutes / top) : 0 })),
-    week: sum ? `7 天 ${duration(sum)}` : '',
+    week: sum ? `一週共 ${sum < 120 ? `${sum} 分鐘` : `${Math.round(sum / 6) / 10} 小時`}` : '',
   };
 }
 
@@ -68,7 +73,7 @@ function foodPart(f, room) {
 function scorePart(g, courses, max) {
   return {
     level: `Lv.${g.level}`, xp: `${g.have}/${g.need}`, value: g.need ? g.have / g.need : 0,
-    streak: g.streak, alive: g.alive, days: g.streak ? `連續 ${g.streak} 天` : '打勾就開始',
+    streak: g.streak, alive: g.alive, days: g.streak ? `連續 ${g.streak} 天` : '打勾點火',
     shelf: shelf(g, courses, { n: 4, fill: true, max }),
   };
 }
@@ -77,8 +82,8 @@ function toolsModel(ctx, o = {}) {
   const courses = (ctx.courses && ctx.courses.courses) || [];
   return {
     today: ctx.study.today > 0 ? `今天讀了 ${duration(ctx.study.today)}` : '',
-    study: studyPart(ctx.study), food: foodPart(ctx.food, o.foodRoom || 90), score: scorePart(ctx.game, courses, o.examRoom || 5.6),
+    study: studyPart(ctx.study), food: foodPart(ctx.food, o.foodRoom || 90), score: scorePart(ctx.game, courses, o.examRoom || 6.05),
   };
 }
 
-module.exports = { toolsModel, shelf, examShort, duration, opens, estimate };
+module.exports = { toolsModel, shelf, examShort, duration, opens };

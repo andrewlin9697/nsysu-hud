@@ -5,22 +5,28 @@ const { createCanvas, ringImage } = require('../draw');
 const { picture } = require('../styles/rpg-loot');
 const { toolsModel } = require('./tools-model');
 const { image, hex } = require('./charts');
+const { rgba, contrast } = require('./look');
 const { SIZE, header } = require('./parts');
 
 // Heights in points; the score takes what is left.
 const TOP_H = 122;
 const PAD = 10;
 const SIDE = 11;
-const FOOD_W = 118;
+const FOOD_W = 114;
 const RING = 92; // beside it, 51 pt are left on the narrowest iPhone
-const WEEK = { w: 74, h: 81, bar: 7, letter: 9 };
+const WEEK = { w: 80, h: 81, bar: 7, letter: 8.5 };
 const TREASURE = 7 / 3; // points per art pixel: 7 screen pixels
 const FLAME = 2;
 const STEPS = 10;
 
-// A button in the accent colour, or in a tint of it.
+const TINT = (L) => (L.card.light ? 0.16 : 0.26);
+
+// The accent, or the text's colour where the accent would vanish in the card (cream on cream).
+const accentOf = (L) => (contrast(rgba(L.accent), L.card.rgb) >= 1.7 ? L.accent : L.hexOf(rgba(L.card.text)));
+
+// A button in the accent colour, or in a tint of it. At night nothing is filled.
 function button(ui, env, L, parent, label, id, o) {
-  const q = L.tile(L.accent, o.strong ? 1 : 0.26);
+  const q = L.tile(accentOf(L), o.strong && !L.dimmed ? 1 : TINT(L));
   const b = ui.row(parent, { h: o.h, w: o.w, r: Math.min(L.r, o.h / 2), bg: q.bg });
   ui.fill(b);
   if (o.icon) { ui.icon(b, o.icon, 11, q.text); ui.space(b, 5); }
@@ -32,7 +38,7 @@ function button(ui, env, L, parent, label, id, o) {
 // The last seven days, today on the right.
 function weekImage(ui, L, p, bars) {
   const cv = createCanvas(ui, WEEK.w, WEEK.h, { scale: 3 });
-  const color = p.tone(L.accent, 3);
+  const color = p.tone(accentOf(L), 3);
   const step = WEEK.w / bars.length;
   const floor = WEEK.h - 15;
   bars.forEach((b, i) => {
@@ -47,12 +53,13 @@ function weekImage(ui, L, p, bars) {
 function drawStudy(ui, env, L, parent, s) {
   const p = L.card;
   const c = L.box(parent, p, { pad: [PAD, SIDE, PAD, SIDE], h: TOP_H });
-  const color = p.tone(L.accent, 3);
+  const color = p.tone(accentOf(L), 3);
   if (s.running) {
     const r = ui.row(c, { h: TOP_H - 2 * PAD });
     const size = s.endsAt - env.now >= 3600000 ? 16 : 22;
     ui.ring(r, s.progress, { size: RING, thickness: 8, color, track: p.well, image: (v) => ringImage(ui, v, RING, { thickness: 8, color, track: p.well }) }, (inner) => {
       ui.centered(inner, (q) => {
+        ui.space(q, 3); // the box is a little wider than the digits
         const box = ui.row(q, { w: ui.timerWidth(s.endsAt, env.now, size, 'Rounded'), h: Math.ceil(size * 1.24) });
         const d = box.addDate(s.endsAt);
         d.applyTimerStyle();
@@ -80,7 +87,7 @@ function drawStudy(ui, env, L, parent, s) {
   const r = ui.row(c, { h: WEEK.h });
   const b = ui.col(r, { gap: 7 });
   s.starts.forEach((x, i) => button(ui, env, L, b, x.label, { id: x.id }, { h: (WEEK.h - 7) / 2, size: 14.5, icon: 'play.fill', strong: !i, say: `讀書 ${x.label}` }));
-  ui.space(r, 12);
+  ui.space(r, 11);
   const w = ui.row(r, { w: WEEK.w, h: WEEK.h });
   image(ui, w, weekImage(ui, L, p, s.bars), WEEK.w, WEEK.h);
   ui.tap(w, { url: env.link('tools') }, '讀書時間');
@@ -108,7 +115,7 @@ function drawFood(ui, env, L, parent, f) {
   if (f.hint) ui.text(a, f.hint, 10, p.sec, { scale: 0.7 });
   ui.fill(t);
   if (f.pick) ui.text(t, f.pick, f.size, p.text, { weight: 'bold', lines: f.lines, scale: 0.7 });
-  else ui.centered(t, (r) => bowl(ui, r, p.tone(L.accent, 3), 36));
+  else ui.centered(t, (r) => bowl(ui, r, p.tone(accentOf(L), 3), 36));
   ui.fill(t);
   ui.space(c, 7);
   if (f.none) button(ui, env, L, c, '加幾家店', { url: env.link('tools') }, { h: 31, size: 13.5 });
@@ -117,12 +124,12 @@ function drawFood(ui, env, L, parent, f) {
 
 function drawSlot(ui, L, parent, x, p, soft) {
   const chest = x.kind === 'chest';
-  const c = ui.col(parent, { r: Math.min(L.r, 10), bg: p.well, ...(chest ? { border: p.tone(L.accent, 3), bw: 1.5 } : {}) });
+  const c = ui.col(parent, { r: Math.min(L.r, 10), bg: p.well, ...(chest ? { border: p.tone(accentOf(L), 3), bw: 1.5 } : {}) });
   ui.fill(c);
   ui.centered(c, (r) => { const img = picture(ui, r, x.item, TREASURE, x.kind === 'empty' ? soft : null); if (L.dimmed) img.imageOpacity = 0.5; });
   if (x.kind !== 'empty') {
     ui.space(c, 4);
-    ui.centered(c, (r) => ui.text(r, chest ? x.when : x.name, 11, chest ? p.tone(L.accent) : p.text, { weight: 'semibold', scale: 0.7 }));
+    ui.centered(c, (r) => ui.text(r, chest ? x.when : x.name, 11, chest ? p.tone(accentOf(L)) : p.text, { weight: 'semibold', scale: 0.7 }));
     ui.centered(c, (r) => ui.text(r, x.exam || ' ', 10, p.sec, { scale: 0.7 }));
   }
   ui.fill(c);
@@ -133,9 +140,9 @@ function drawScore(ui, env, L, w, m) {
   const c = L.box(w, p, { pad: [PAD, SIDE, PAD, SIDE] });
   ui.tap(c, { url: env.link('tools') }, '打王記分');
   const soft = ui.c(L.hexOf(L.mix(p.wellRgb, p.light ? [0, 0, 0] : [255, 255, 255], 0.13)));
-  const color = p.tone(L.accent, 3);
+  const color = p.tone(accentOf(L), 3);
   const a = ui.row(c, { h: 20 });
-  ui.text(a, m.level, 17, p.tone(L.accent), { weight: 'bold', design: 'Rounded' });
+  ui.text(a, m.level, 17, p.tone(accentOf(L)), { weight: 'bold', design: 'Rounded' });
   ui.space(a, 8);
   // Ten steps; the one in progress is filled up to where it is.
   for (let i = 0; i < STEPS; i++) {
@@ -148,7 +155,7 @@ function drawScore(ui, env, L, w, m) {
   ui.text(a, m.xp, 11.5, p.sec, { weight: 'medium', design: 'Rounded' });
   ui.space(a, 11);
   const f = picture(ui, a, 'flame', FLAME, m.alive ? null : ui.c(L.hexOf(L.mix(p.rgb, p.light ? [0, 0, 0] : [255, 255, 255], 0.3))));
-  if (L.dimmed) f.imageOpacity = 0.6;
+  if (L.dimmed) f.imageOpacity = 0.45;
   ui.space(a, 4);
   ui.text(a, m.days, 12, m.alive ? p.text : p.sec, { weight: 'semibold' });
   ui.space(c, 9);
