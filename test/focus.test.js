@@ -139,8 +139,9 @@ test('a class day starts with the first class from midnight on, even when an exa
 });
 
 test('new term without a timetable: says so with today\'s date instead of a made-up deadline', () => {
-  const f = focus('2027-02-23 10:00', []);
-  assert.deepEqual([f.hero.label, f.hero.name, f.hero.big, f.hero.tab], ['新學期', '課表還沒設定', '2/23', 'class']);
+  const f = focus('2027-03-04 10:00', []);
+  assert.deepEqual([f.hero.label, f.hero.name, f.hero.big, f.hero.tab], ['新學期', '課表還沒設定', '3/4', 'class']);
+  assert.equal(focus('2027-02-23 10:00', []).hero.title, '選課加退選二'); // opens tomorrow at 09:00: that comes first
   assert.equal(f.hero.target, null);
 });
 
@@ -192,4 +193,20 @@ test('exam reminders: 21:00 the evening before, and "考試" instead of "上課"
 test('fixtures stay raw: the real calendar sample still classifies as before', () => {
   const kinds = countdownItems(readJson('fixtures/calendar-events.json').events, tp('2026-10-22 07:30')).map((e) => e.kind);
   assert.deepEqual([...new Set(kinds)].sort(), ['deadline', 'exam']);
+});
+
+test('course selection: opening hour, still running, last day with its closing hour, then the results', () => {
+  const at = (when) => focus(when, []);
+  const row = (f) => [f.hero, ...f.items].find((i) => /初選一/.test(i.title));
+  const before = row(at('2027-01-20 10:00'));
+  assert.deepEqual([before.title, before.time, before.when, before.note, before.tentative], ['選課初選一', '09:00', '9 天後', '到 2/1', false]);
+  const morning = at('2027-01-29 07:00');
+  assert.deepEqual([morning.hero.title, morning.hero.big, morning.hero.verb], ['選課初選一', '09:00', '後開始']);
+  const running = row(at('2027-01-30 10:00'));
+  assert.deepEqual([running.title, running.time, running.kind], ['選課初選一（到 2/1 17:00）', null, 'date']);
+  const last = at('2027-02-01 15:00');
+  assert.deepEqual([last.hero.title, last.hero.big, last.hero.verb, last.hero.kind], ['選課初選一截止', '17:00', '後到', 'deadline']);
+  assert.ok(!shown(at('2027-02-01 17:30')).some((t) => /初選一/.test(t)));
+  assert.ok(shown(at('2027-02-02 09:00')).includes('初選一結果公布'));
+  assert.ok(!shown(at('2027-02-02 14:30')).some((t) => /初選一/.test(t)));
 });

@@ -139,7 +139,7 @@ EEARS 各活動什麼時候開放，是預約系統自己公告的規則（不�
 | YouBike 站點、我的最愛 | `config/youbike.json` | `stations` 加站號（`no`）和名稱；`"favorite": true` 會排在最前面 |
 | 學期、放假日、考試週、寒假 | `config/semester.json` | `noClassDays`、`midtermWeek`、`finalWeek`、`winterBreakStart` |
 | 風格輪替 | `config/styles.json` | `rotation` 照順序每天換一套，不想看到哪一套就刪掉那個名稱 |
-| 重要日子（選課、開賣日） | `config/semester.json` | `keyDates`：`start`、`end`、`time`、`name`，日期還沒確定就加 `"tentative": true` |
+| 重要日子（選課、開賣日） | `config/semester.json` | `keyDates`：`start`、`end`、`time`（幾點開始）、`endTime`（最後一天幾點截止）、`result`（結果公布時間）、`name`，日期還沒確定就加 `"tentative": true` |
 | 哪些公告要收起來 | `config/notices.json` | `filter.hide` 是要收起來的關鍵字，`keep` 是例外 |
 | 美股大事 | `config/macro-events.json` | `at` 寫台北時間（`+08:00`）；日期未確定的寫 `"confirmed": false`，會顯示「預估」 |
 | 公告來源、課程異動監看 | `config/notices.json` | `enabled` 開關每個來源；`courseWatch.courseIds` 是要監看的課號 |

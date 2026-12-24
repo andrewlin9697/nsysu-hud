@@ -147,12 +147,18 @@ function listItems(ctx, counted) {
   const sem = ctx.cfg.semester || {};
   for (const d of keyDates(ctx.today, sem)) {
     if (T.diffDays(ctx.today, d.startKey) > 62 || (d.id === 'date:break' && d.startKey <= ctx.today)) continue;
-    const running = d.startKey <= ctx.today && d.endKey > d.startKey;
-    const time = d.time;
-    if (time && T.at(d.startKey, time) <= ctx.now) continue;
+    const long = d.endKey > d.startKey;
+    const startAt = d.time ? T.at(d.startKey, d.time) : null;
+    const endAt = long && d.endTime ? T.at(d.endKey, d.endTime) : null;
+    if (endAt ? endAt <= ctx.now : !long && startAt && startAt <= ctx.now) continue; // over
+    const running = long && (startAt ? startAt <= ctx.now : d.startKey <= ctx.today);
+    const lastDay = running && d.endKey === ctx.today && !!endAt;
+    const time = lastDay ? d.endTime : running ? null : d.time;
     out.push(makeItem({
-      id: d.id, kind: 'date', title: running ? `${d.name}（到 ${T.md(d.endKey)}）` : d.name, short: d.name, key: running ? ctx.today : d.startKey, time,
-      at: running ? T.at(d.endKey, '23:59') : time ? T.at(d.startKey, time) : T.at(d.startKey, '23:59'), tentative: d.tentative, url: d.url, note: d.note || (d.endKey > d.startKey ? `到 ${T.md(d.endKey)}` : null), done: d.id !== 'date:term' && d.id !== 'date:break',
+      id: d.id, kind: lastDay ? 'deadline' : 'date', short: lastDay ? `${d.name}截止` : d.name, key: running ? ctx.today : d.startKey, time,
+      title: lastDay ? `${d.name}截止` : running ? `${d.name}（到 ${T.md(d.endKey)}${d.endTime ? ` ${d.endTime}` : ''}）` : d.name,
+      at: running ? endAt || T.at(d.endKey, '23:59') : startAt || T.at(d.startKey, '23:59'),
+      tentative: d.tentative, url: d.url, note: lastDay ? null : d.note || (long ? `到 ${T.md(d.endKey)}` : null), done: d.id !== 'date:term' && d.id !== 'date:break',
     }, ctx));
   }
   if (ctx.todayInfo.afterTerm) out.push(makeItem({ id: 'setup:term', kind: 'todo', title: '新學期課表還沒設定', key: ctx.today, at: ctx.now, color: 'orange', note: '選完課把課號給 Claude' }, ctx));

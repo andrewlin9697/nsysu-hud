@@ -193,11 +193,11 @@ test('a room that is only assumed says so, a changed one too', async () => {
 });
 
 test('the hint for the new term is never cut in the middle', async () => {
-  const ctx = await contextAt('2027-02-23T09:30', {});
+  const ctx = await contextAt('2027-03-04T09:30', {});
   for (let day = 0; day < 4; day++) {
     const said = layoutOf(ctx, day).cols.flatMap((c) => c.top || c.bottom).map((r) => r.s).filter(Boolean).join('');
     assert.ok(!said.includes('課號給') || said.includes('選完課把課號給 Claude') || said.includes('選完課把課號給Claude'), said);
-    assert.ok(said.includes('課表還沒設定') && said.includes('2/23'), said);
+    assert.ok(said.includes('課表還沒設定') && said.includes('3/4'), said);
   }
 });
 
