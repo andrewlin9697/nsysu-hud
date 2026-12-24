@@ -49,6 +49,11 @@ function internet(opts = {}) {
       if (u.pathname === '/api/event-types') return res(200, readJson('fixtures/eears-event-types.json'));
       if (u.pathname === '/api/events') return res(200, opts.events || readJson('fixtures/eears-events.json'));
     }
+    const article = /\/p\/40[46]-\d+-(\d+)/.exec(u.pathname);
+    if (article) {
+      const a = (opts.articles || {})[article[1]];
+      return typeof a === 'string' ? res(200, a) : res(a || 404, '找不到網頁');
+    }
     if (html[u.hostname]) return res(200, html[u.hostname]);
     throw new TypeError('fetch failed');
   };
@@ -212,4 +217,59 @@ test('a source down for 6 hours pushes one alert; the next round does not repeat
   assert.deepEqual(out.pending, []);
   out = await run(internet({ pages: carry(out) }), tp('2026-11-06 16:13'), only);
   assert.deepEqual(out.read('notices.json').failing, {});
+});
+
+// --- deadlines from the article behind a notice ---
+
+const NOTICES = { tasks: new Set(['notices', 'youbike']) };
+const carryOn = (o) => ({ 'notices.json': o.read('notices.json'), 'youbike.json': o.read('youbike.json') });
+const eeList = (rows) => readText('fixtures/rpage-403-ee.html').replace('<div id="pageptlist">',
+  `<div id="pageptlist">${rows.map(([id, title]) => `<div class="row listBS"><div class="mtitle"><a href="https://web.ee.nsysu.edu.tw/p/406-1203-${id},r2042.php?Lang=zh-tw" title="${title}">x</a></div></div>`).join('')}`);
+const pagesRead = (net, id = '') => net.calls.filter((u) => new RegExp(`/p/40[46]-\\d+-${id}`).test(u));
+const SCHOLARSHIP = '【公告】外交部116年（115學年度）「外交獎學金」申請資訊';
+
+test('a deadline only the article states is in the push and in notices.json; the page is read once', async () => {
+  const base = await run(internet(), tp('2026-12-17 08:03'), NOTICES);
+  const eeHtml = eeList([[388060, SCHOLARSHIP]]);
+  const net = internet({ pages: carryOn(base), eeHtml, articles: { 388060: readText('fixtures/article-ee.html') } });
+  const out = await run(net, tp('2026-12-17 19:14'), NOTICES);
+  assert.equal(out.pending.length, 1);
+  assert.equal(out.pending[0].payload.message, `【電機系】${SCHOLARSHIP}（3/2 截止）`);
+  const saved = (o) => o.read('notices.json').items.find((i) => i.id.endsWith(':388060'));
+  assert.deepEqual([saved(out).deadline, saved(out).deadlineFrom, saved(out).pageChecked], ['2027-03-02', 'page', true]);
+  assert.equal(pagesRead(net, 388060).length, 1);
+  assert.ok(out.logs.some((l) => /內文截止日：看了 1 則，找到 1 則/.test(l)));
+  assert.ok(out.logs.some((l) => l.endsWith(`${SCHOLARSHIP}　截止 2027-03-02`)));
+  const later = internet({ pages: carryOn(out), eeHtml });
+  const next = await run(later, tp('2026-12-18 08:03'), NOTICES);
+  assert.equal(pagesRead(later, 388060).length, 0);
+  assert.deepEqual([saved(next).deadline, saved(next).deadlineFrom], ['2027-03-02', 'page']);
+  assert.deepEqual(next.pending, []);
+});
+
+test('an article that can\'t be read harms nothing: the push goes out, no error is recorded, it gives up after 3 rounds', async () => {
+  const base = await run(internet(), tp('2026-12-17 08:03'), NOTICES);
+  const eeHtml = eeList([[388060, SCHOLARSHIP]]);
+  const down = (o) => internet({ pages: carryOn(o), eeHtml, articles: { 388060: 503 } });
+  let out = await run(down(base), tp('2026-12-17 09:03'), NOTICES);
+  assert.equal(out.r.ok, true);
+  assert.equal(out.pending[0].payload.message, `【電機系】${SCHOLARSHIP}`);
+  assert.deepEqual([out.read('notices.json').errors, out.read('notices.json').failing], [[], {}]);
+  for (const t of ['2026-12-17 10:03', '2026-12-17 11:03']) out = await run(down(out), tp(t), NOTICES);
+  const net = down(out);
+  await run(net, tp('2026-12-17 12:03'), NOTICES);
+  assert.equal(pagesRead(net, 388060).length, 0);
+});
+
+test('at most 12 articles a round; the rest follow in the next one', async () => {
+  const base = await run(internet(), tp('2026-12-17 08:03'), NOTICES);
+  const many = Array.from({ length: 15 }, (_, i) => [388100 + i, `【公告】第 ${i + 1} 則`]);
+  const opts = { eeHtml: eeList(many), articles: Object.fromEntries(many.map(([id]) => [id, readText('fixtures/article-oaa.html')])) };
+  const first = internet({ ...opts, pages: carryOn(base) });
+  const out = await run(first, tp('2026-12-17 09:03'), NOTICES);
+  assert.equal(pagesRead(first).length, 12);
+  assert.ok(out.logs.some((l) => /看了 12 則，找到 0 則，還有 3 則下一輪再看/.test(l)));
+  const second = internet({ ...opts, pages: carryOn(out) });
+  await run(second, tp('2026-12-17 10:03'), NOTICES);
+  assert.equal(pagesRead(second, 3881).length, 3);
 });

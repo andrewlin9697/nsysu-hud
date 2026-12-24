@@ -14,11 +14,11 @@ test('weekday morning 06:00–09:10', () => {
 });
 
 test('class day 09:10 onwards while classes run', () => {
-  assert.equal(mode('2026-10-26 09:10'), 'classday'); // Monday 234 + 567
-  assert.equal(mode('2026-10-26 12:30'), 'classday');
-  assert.equal(mode('2026-10-26 14:00'), 'classday'); // 567 still running after 13:30
-  assert.equal(mode('2026-10-26 15:59'), 'classday');
-  assert.equal(mode('2026-10-26 16:00'), 'afternoon'); // after the last class
+  assert.equal(mode('2026-10-19 09:10'), 'classday'); // Monday 234 + 567
+  assert.equal(mode('2026-10-19 12:30'), 'classday');
+  assert.equal(mode('2026-10-19 14:00'), 'classday'); // 567 still running after 13:30
+  assert.equal(mode('2026-10-19 15:59'), 'classday');
+  assert.equal(mode('2026-10-19 16:00'), 'afternoon'); // after the last class
 });
 
 test('afternoon on a day whose classes ended before 13:30', () => {
@@ -62,7 +62,7 @@ test('exam week weekdays still follow the timetable (layout swaps in the exam li
 });
 
 test('nextBoundary points at the next class start/end or mode change', () => {
-  assert.equal(nextBoundary(tp('2026-10-26 08:00'), courses, semester).toISOString(), tp('2026-10-26 09:10').toISOString());
-  assert.equal(nextBoundary(tp('2026-10-26 12:05'), courses, semester).toISOString(), tp('2026-10-26 13:10').toISOString());
-  assert.equal(nextBoundary(tp('2026-10-26 23:00'), courses, semester).toISOString(), tp('2026-10-27 00:00').toISOString());
+  assert.equal(nextBoundary(tp('2026-10-19 08:00'), courses, semester).toISOString(), tp('2026-10-19 09:10').toISOString());
+  assert.equal(nextBoundary(tp('2026-10-19 12:05'), courses, semester).toISOString(), tp('2026-10-19 13:10').toISOString());
+  assert.equal(nextBoundary(tp('2026-10-19 23:00'), courses, semester).toISOString(), tp('2026-10-20 00:00').toISOString());
 });

@@ -59,7 +59,7 @@ test('hero through a class day: next class → in class → break → tomorrow',
   assert.equal(Math.round(now.progress * 100), 50);
   const noon = focus('2026-10-23 12:20', free).hero;
   assert.deepEqual([noon.label, noon.name, noon.place], ['下一堂', '普通物理', '工EC 3013']);
-  const sunday = focus('2026-10-25 20:00', free).hero;
+  const sunday = focus('2026-10-18 20:00', free).hero;
   assert.deepEqual([sunday.label, sunday.name], ['明天第一堂', '數位系統設計']);
 });
 
