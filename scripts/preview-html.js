@@ -59,7 +59,7 @@ async function draw(o) {
   else {
     const style = { name: o.style || 'bento', day: o.day || 0 };
     const art = {};
-    for (const n of neededArt(ctx, style, state.tab)) { const img = o.noArt ? null : artImage(n); if (img) art[n] = img; }
+    for (const n of neededArt(ctx, style, state.tab, state)) { const img = o.noArt ? null : artImage(n); if (img) art[n] = img; }
     w = renderLarge(sc, ctx, { state, style, art, link: (tab) => `scriptable:///run/NSYSU%20HUD?tab=${tab}` });
   }
   const html = V.widgetHtml(w, { family: o.family || 'large', now: ctx.now, width: o.width, height: o.height, asset: (src) => `file://${src.path}` });

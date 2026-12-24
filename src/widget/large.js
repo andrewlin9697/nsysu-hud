@@ -47,9 +47,9 @@ function makeEnv(sc, ctx, opts = {}) {
   return { ui, env };
 }
 
-function neededArt(ctx, style, tab) {
+function neededArt(ctx, style, tab, state) {
   const m = STYLES[style.name];
-  return m && m.art && tab === 'main' ? m.art(ctx.focus, { ctx, now: ctx.now, day: Math.abs(style.day || 0) }) : [];
+  return m && m.art && tab === 'main' ? m.art(ctx.focus, { ctx, now: ctx.now, day: Math.abs(style.day || 0), state: state || { done: {} } }) : [];
 }
 
 function renderLarge(sc, ctx, opts = {}) {

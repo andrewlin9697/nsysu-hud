@@ -18,9 +18,9 @@ const phones = { new: createScriptableEnv({ runsInWidget: true }).globals, legac
 const kinds = (n, out = []) => { out.push(n._kind); for (const c of n._children || []) kinds(c, out); return out; };
 const BAD = /undefined|NaN|\bnull\b|\[object|Infinity|Invalid Date/;
 
-function loadedArt(ctx, style, tab) {
+function loadedArt(ctx, style, tab, state) {
   const art = {};
-  for (const n of neededArt(ctx, style, tab)) { const img = artImage(n); if (img) art[n] = img; }
+  for (const n of neededArt(ctx, style, tab, state)) { const img = artImage(n); if (img) art[n] = img; }
   return art;
 }
 
@@ -31,7 +31,8 @@ function check(ctx, name, tab, o, where) {
   const before = drawStats.ops;
   let w;
   try {
-    w = renderLarge(sc, ctx, { state: { ...cleanState({}, ctx.now), tab }, style, art: o.noArt ? {} : loadedArt(ctx, style, tab), link });
+    const state = { ...cleanState({}, ctx.now), tab, ...(o.state || {}) };
+    w = renderLarge(sc, ctx, { state, style, art: o.noArt ? {} : loadedArt(ctx, style, tab, state), link });
   } catch (e) {
     e.message = `${where}: ${e.message}`;
     throw e;
@@ -49,7 +50,7 @@ function check(ctx, name, tab, o, where) {
   if (!o.legacy) for (const id of tab === 'main' ? ['tab:agenda', 'tab:class', 'tab:stocks', 'tab:weather', 'style:next', 'refresh'] : ['tab:main']) assert.ok(taps.some((t) => t.id === id), `${where}: ${id} missing`);
   // Small enough for the widget's memory and time limits.
   assert.ok(drawStats.ops - before < 1500, `${where}: ${drawStats.ops - before} draw operations`);
-  if (tab === 'main') {
+  if (tab === 'main' && !(o.state && o.state.play)) {
     const h = ctx.focus.hero;
     if (h.target && h.target > ctx.now) assert.ok(kinds(w).includes('date'), `${where}: no live timer`);
   }
@@ -67,6 +68,13 @@ test('all moments × all styles × all pages, new and old Scriptable, with and w
     }
   }
   assert.ok(drawStats.maxPixels <= 1100 * 1100, `${drawStats.maxPixels} px`);
+});
+
+test('正在播放: every step of ⏭ through the queue draws, also past its end', async () => {
+  for (const at of ['2026-12-23T19:50', '2026-10-23T10:35', '2026-12-28T10:00']) {
+    const ctx = await contextAt(at, {});
+    for (let n = 0; n < 16; n++) check(ctx, 'play', 'main', { day: n, state: { play: { date: ctx.today, n, at: ctx.now.toISOString() } } }, `${at} play ${n}`);
+  }
 });
 
 // --- things go wrong ---

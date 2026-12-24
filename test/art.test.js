@@ -44,7 +44,7 @@ test('every picture a style asks for is in the repository, and none is left over
   const times = [...MOMENTS.map(([at]) => at), ...['00:30', '05:40', '06:20', '07:30', '09:30', '12:00', '14:30', '16:50', '17:20', '17:40', '18:05', '18:40', '21:00', '23:30'].map((t) => `2026-11-12T${t}`)];
   for (const at of times) {
     const ctx = await contextAt(at, {});
-    for (const name of Object.keys(STYLES)) for (let day = 0; day < 12; day++) for (const f of neededArt(ctx, { name, day }, 'main')) used.add(f);
+    for (const name of Object.keys(STYLES)) for (let day = 0; day < 12; day++) for (const n of name === 'play' ? [0, 1, 2, 3, 5, 8] : [0]) for (const f of neededArt(ctx, { name, day }, 'main', { done: {}, play: n ? { n } : null })) used.add(f);
   }
   const missing = [...used].filter((f) => !files.includes(f));
   assert.deepEqual(missing, [], `not in art/: ${missing.join(', ')}`);

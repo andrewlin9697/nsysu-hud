@@ -87,7 +87,7 @@ test('days without class: why they are free, and never a diagram with only a clo
   const winter = signals(ctxAt('2026-12-28 10:00', { events: [ev('跟同學吃飯', '2026-12-28 14:00', '2026-12-28 16:00')] }));
   assert.deepEqual(names(winter), ['行程', '放假', '台股', '太陽', '下雨']);
   assert.deepEqual(pulses(winter, 'off'), ['06:00–22:00 寒假第 1 天']);
-  const eve = signals(ctxAt('2027-01-04 23:20')); // nothing at all tomorrow
+  const eve = signals(ctxAt('2027-01-06 23:20')); // nothing at all tomorrow
   assert.deepEqual(names(eve), ['放假', '台股', '太陽', '下雨']);
   assert.deepEqual([eve.cursor.min, eve.cursor.row], [min('09:00'), 'stock']);
 });

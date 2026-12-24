@@ -196,11 +196,11 @@ async function drawLarge(sc, adapter, loaded, opts = {}) {
     try {
       if (!opts.forced) guard(adapter, style.name, true);
       const view = opts.forced ? { ...state, tab: 'main' } : state;
-      const art = await loadArt(adapter, neededArt(ctx, style, view.tab));
+      const wanted = neededArt(ctx, style, view.tab, view);
+      const art = await loadArt(adapter, wanted);
       const w = renderLarge(sc, ctx, { state: view, style, art, link });
       w.refreshAfterDate = refreshAt(ctx);
-      const wanted = neededArt(ctx, style, view.tab).length;
-      return { widget: w, style: style.name, missingArt: wanted - Object.keys(art).length };
+      return { widget: w, style: style.name, missingArt: new Set(wanted).size - Object.keys(art).length };
     } catch (e) {
       problem = `「${STYLE_NAMES[style.name] || style.name}」畫不出來：${(e && e.message) || e}`;
       if (adapter.log) adapter.log(`${problem}，先用原本的版面`);

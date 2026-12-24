@@ -125,3 +125,22 @@ test('a closed application is not replaced by a follow-up date; the day asked fo
   assert.equal(R.findDeadline(stages, '2026-12-01'), '2026-12-23');
   assert.equal(R.findDeadline(stages, '2026-12-01', '2026-12-24'), '2027-01-19');
 });
+
+test('the same thing posted by two offices is listed once, and different things never are merged', () => {
+  const { deadlines } = require('../src/widget/notice-view');
+  const post = (id, title, deadline) => ({ id, title, url: `https://x/${id}`, deadline });
+  // Real titles from 2026-12-24.
+  const list = deadlines({ items: [
+    post('a', '【公告】116年本校學生赴加州大學聖地牙哥分校（UCSD）暑期研究計畫，受理申請截止日為116年1月4日中午12時', '2027-01-04'),
+    post('b', '2027年加州大學聖地牙哥分校暑期研究計畫(校內申請至1/4中午截止)', '2027-01-04'),
+    post('c', '【轉知】SID-TP 2027 I-Zone智慧資訊光電專區—創新技術競賽(2027年1月11日報名截止)', '2027-01-11'),
+    post('d', '【競賽】第27屆旺宏金矽獎🔔報名至2027/1/11下午三點', '2027-01-11'),
+    post('e', '外交部116年（115學年度）外交獎學金（校內甄選116/1/20截止）', '2027-01-20'),
+    post('f', '【公告】外交部116年（115學年度）「外交獎學金」申請資訊', '2027-01-20'),
+    post('g', '【獎學金】甲基金會獎學金申請公告', '2027-01-25'),
+    post('h', '【獎學金】乙文教基金會獎學金申請公告', '2027-01-25'),
+    post('i', '國立中山大學機車停車證申請', '2027-01-25'),
+    post('j', '國立中山大學宿舍申請', '2027-01-25'),
+  ] }, '2026-12-24');
+  assert.deepEqual(list.map((n) => [n.id, n.same.join()]).sort(), [['b', 'a'], ['c', ''], ['d', ''], ['e', 'f'], ['g', ''], ['h', ''], ['i', ''], ['j', '']].sort());
+});
