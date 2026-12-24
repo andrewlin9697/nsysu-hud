@@ -34,6 +34,13 @@ function arg(name) {
   return i >= 0 ? process.argv[i + 1] : null;
 }
 
+// Inlined, because browsers don't load file:// pictures inside an SVG background.
+const inlined = new Map();
+function dataUri(src) {
+  if (!inlined.has(src.path)) inlined.set(src.path, `data:image/${/\.png$/.test(src.path) ? 'png' : 'jpeg'};base64,${fs.readFileSync(src.path).toString('base64')}`);
+  return inlined.get(src.path);
+}
+
 const artImage = (name) => {
   const p = path.join(ROOT, 'art', name);
   return fs.existsSync(p) ? new Image({ type: 'file', path: p }, new Size(352, 351)) : null;
@@ -62,7 +69,7 @@ async function draw(o) {
     for (const n of neededArt(ctx, style, state.tab, state)) { const img = o.noArt ? null : artImage(n); if (img) art[n] = img; }
     w = renderLarge(sc, ctx, { state, style, art, link: (tab) => `scriptable:///run/NSYSU%20HUD?tab=${tab}` });
   }
-  const html = V.widgetHtml(w, { family: o.family || 'large', now: ctx.now, width: o.width, height: o.height, asset: (src) => `file://${src.path}` });
+  const html = V.widgetHtml(w, { family: o.family || 'large', now: ctx.now, width: o.width, height: o.height, asset: dataUri });
   return { html, ctx, widget: w };
 }
 
