@@ -17,15 +17,14 @@ const TIMEOUT_MS = 10000;
 // (separated by tabs), inline tags leave nothing behind ("1<b>2</b>月" is 12月).
 function toLines(html) {
   const s = html.replace(/\s+/g, ' ')
-    .replace(/<\/t[dh]\s*>\s*(?=<\/?t(?:r|body|foot|able)\b)/gi, '\n')
+    .replace(/<\/?tr\b[^>]*>/gi, '\r') // a new row ends the line even next to an empty cell
     .replace(/<\/t[dh]\s*>/gi, '\t')
-    .replace(/<\/?(?:address|article|blockquote|br|caption|center|dd|div|dl|dt|figcaption|figure|h[1-6]|hr|li|ol|p|pre|section|table|tbody|tfoot|thead|tr|ul)\b[^>]*>/gi, '\n')
+    .replace(/<\/?(?:address|article|blockquote|br|caption|center|dd|div|dl|dt|figcaption|figure|h[1-6]|hr|li|ol|p|pre|section|table|ul)\b[^>]*>/gi, '\n')
     .replace(/<[^>]*>/g, '');
   return H.decodeEntities(s)
     .replace(/[\u200b-\u200d\u2060\ufeff]/g, '')
-    .replace(/[^\S\n\t]+/g, ' ')
-    .replace(/\s*\t\s*/g, '\t')
-    .split('\n').map((l) => l.trim()).filter(Boolean).join('\n');
+    .replace(/\s+/g, (w) => (w.includes('\r') ? '\n' : w.includes('\t') ? '\t' : w.includes('\n') ? '\n' : ' '))
+    .trim();
 }
 
 // Title and body of an RPage article, or '' when the page isn't one. Attachments, view counter and
@@ -75,13 +74,13 @@ function pagesToRead(items, newItems, now, hosts) {
  * Reads up to PAGES_PER_RUN article pages and notes what they say on the items themselves: `deadline`
  * + `deadlineFrom: 'page'` when there is one still ahead, `pageChecked` so it is read only once.
  * Never throws: a page that can't be read is only counted (`pageTries`) and tried again next round.
- * opts: { now, hosts, http, log } → { read, found, failed, left }
+ * opts: { now, hosts, http, log } → { read, found, gone, failed, left }
  */
 async function fillDeadlines(items, newItems, opts) {
   const today = T.dateKey(opts.now);
   const all = pagesToRead(items, newItems, opts.now, opts.hosts || []);
   const queue = all.slice(0, PAGES_PER_RUN);
-  const out = { read: 0, found: 0, failed: 0, left: all.length - queue.length };
+  const out = { read: 0, found: 0, gone: 0, failed: 0, left: all.length - queue.length };
   let why = '';
   const readNext = async () => {
     for (let item = queue.shift(); item; item = queue.shift()) {
@@ -95,20 +94,20 @@ async function fillDeadlines(items, newItems, opts) {
         if (deadline) out.found += 1;
       } catch (e) {
         // The CMS answers 404 once a notice has expired: no use asking again.
-        const gone = e && (e.status === 404 || e.status === 410);
+        const gone = !!e && (e.status === 404 || e.status === 410);
         item.pageTries = (item.pageTries || 0) + 1;
         if (gone || item.pageTries >= MAX_TRIES) item.pageChecked = true;
-        out.failed += 1;
-        why = why || errorText(e);
+        out[gone ? 'gone' : 'failed'] += 1;
+        if (!gone) why = why || errorText(e);
       }
       if (item.pageChecked) delete item.pageTries;
     }
   };
   await Promise.all(Array.from({ length: PARALLEL }, readNext));
   if (all.length) {
-    opts.log(`  內文截止日：看了 ${out.read} 則，找到 ${out.found} 則${out.failed ? `，打不開 ${out.failed} 則（${why}）` : ''}${out.left ? `，還有 ${out.left} 則下一輪再看` : ''}`);
+    opts.log(`  內文截止日：看了 ${out.read} 則，找到 ${out.found} 則${out.gone ? `，已下架 ${out.gone} 則` : ''}${out.failed ? `，打不開 ${out.failed} 則（${why}）` : ''}${out.left ? `，還有 ${out.left} 則下一輪再看` : ''}`);
   }
   return out;
 }
 
-module.exports = { PAGES_PER_RUN, MAX_TRIES, BACKFILL_DAYS, articleText, postedOn, pagesToRead, fillDeadlines };
+module.exports = { PAGES_PER_RUN, PARALLEL, MAX_TRIES, BACKFILL_DAYS, articleText, postedOn, pagesToRead, fillDeadlines };

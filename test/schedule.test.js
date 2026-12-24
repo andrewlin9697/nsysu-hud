@@ -18,12 +18,12 @@ test('consecutive periods merge into one block (234 → 09:10–12:00)', () => {
 });
 
 test('in class: remaining minutes, including the last minute', () => {
-  const st = S.classStatus(tp('2026-10-26 10:30'), courses, semester);
+  const st = S.classStatus(tp('2026-10-19 10:30'), courses, semester);
   assert.equal(st.current.course.id, 'EE1700B');
   assert.equal(st.current.minutesLeft, 90);
-  const last = S.classStatus(new Date(tp('2026-10-26 11:59').getTime() + 30000), courses, semester);
+  const last = S.classStatus(new Date(tp('2026-10-19 11:59').getTime() + 30000), courses, semester);
   assert.equal(last.current.minutesLeft, 1);
-  const ended = S.classStatus(tp('2026-10-26 12:00'), courses, semester);
+  const ended = S.classStatus(tp('2026-10-19 12:00'), courses, semester);
   assert.equal(ended.current, null);
   assert.equal(ended.inBreak, true);
   assert.equal(ended.nextToday.course.id, 'CHEM115');
@@ -39,8 +39,8 @@ test('no more classes today → tomorrow\'s first class', () => {
 });
 
 test('after Friday\'s last class the next one is next Monday', () => {
-  const st = S.classStatus(tp('2026-10-23 16:05'), courses, semester);
-  assert.equal(st.next.dateKey, '2026-10-26');
+  const st = S.classStatus(tp('2026-10-16 16:05'), courses, semester);
+  assert.equal(st.next.dateKey, '2026-10-19');
   assert.equal(st.next.rel, '下週一');
   assert.equal(st.next.course.short, '數位設計');
 });

@@ -55,7 +55,7 @@ for (const family of ['medium', 'small']) {
 }
 
 test('lock-screen widgets render (rectangular, circular, inline); unknown sizes fall back to small', async () => {
-  const now = tp('2026-10-26 10:30'); // in class
+  const now = tp('2026-10-19 10:30'); // in class
   const texts = {};
   for (const family of ['accessoryRectangular', 'accessoryCircular', 'accessoryInline']) {
     const r = await runBundle({ code, now, runsInWidget: true, family, events: calendarEvents(), fetch: net(now) });
