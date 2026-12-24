@@ -20,10 +20,14 @@ function dayInfo(key, sem) {
   const winterBreak = !!(sem && sem.winterBreakStart) && key >= sem.winterBreakStart &&
     (!sem.nextSemesterStart || key < sem.nextSemesterStart);
   const beforeStart = !!(sem && sem.classesStart) && key < sem.classesStart;
+  // courses.json only covers this term: once the next one starts, showing (or reminding about) the
+  // old timetable would be wrong, so there are no classes until the config is updated.
+  const afterTerm = !!(sem && sem.nextSemesterStart) && key >= sem.nextSemesterStart;
   const exam = sem ? examWeekOf(key, sem) : null;
-  const classDay = !weekend && !holiday && !winterBreak && !beforeStart;
+  const classDay = !weekend && !holiday && !winterBreak && !beforeStart && !afterTerm;
   let offLabel = null;
-  if (holiday) offLabel = holiday.name;
+  if (afterTerm && !weekend) offLabel = '新學期課表還沒設定';
+  else if (holiday) offLabel = holiday.name;
   else if (winterBreak) offLabel = sem.nextSemesterStart ? `寒假（${T.md(sem.nextSemesterStart)} 開學）` : '寒假';
   else if (beforeStart) offLabel = `開學前（${T.md(sem.classesStart)} 開學）`;
   else if (weekend) offLabel = '週末';
@@ -34,10 +38,56 @@ function dayInfo(key, sem) {
     holiday: holiday ? holiday.name : null,
     winterBreak,
     beforeStart,
+    afterTerm,
     exam,
     classDay,
     offLabel,
   };
 }
 
-module.exports = { dayInfo, examWeekOf, inRange };
+// Which week of the term it is, for the progress bar: { week, total, exams: [week numbers], next }.
+function termProgress(key, sem) {
+  if (!sem || !sem.classesStart || !sem.finalWeek || !sem.finalWeek.start) return null;
+  const first = T.weekStart(sem.classesStart);
+  const weekOf = (k) => Math.floor(T.diffDays(first, T.weekStart(k)) / 7) + 1;
+  const total = weekOf(sem.finalWeek.start);
+  const week = weekOf(key);
+  const lastDay = sem.winterBreakStart ? T.addDays(sem.winterBreakStart, -1) : sem.finalWeek.end || sem.finalWeek.start;
+  if (key < sem.classesStart || key > lastDay || total < 1) return null;
+  const marks = [];
+  if (sem.midtermWeek && sem.midtermWeek.start) marks.push({ week: weekOf(sem.midtermWeek.start), label: '期中考' });
+  marks.push({ week: total, label: '期末考' });
+  const upcoming = marks.find((m) => m.week > week) || null;
+  const text = marks.some((m) => m.week === week) ? `${marks.find((m) => m.week === week).label}週`
+    : upcoming ? (upcoming.week - week === 1 ? `下週${upcoming.label}` : `${upcoming.label}還有 ${upcoming.week - week} 週`) : '';
+  return { week: Math.min(week, total), total, exams: marks.map((m) => m.week), text };
+}
+
+// Dates worth counting down to (config/semester.json keyDates) plus the break and the next term.
+// → [{ id, name, startKey, endKey, time, tentative, note, url }] that aren't over yet, soonest first.
+function keyDates(key, sem) {
+  if (!sem) return [];
+  const list = (Array.isArray(sem.keyDates) ? sem.keyDates : [])
+    .filter((d) => d && d.name && /^\d{4}-\d{2}-\d{2}$/.test(String(d.start || '')))
+    .map((d) => ({
+      id: `date:${d.start}:${d.name}`,
+      name: d.name,
+      startKey: d.start,
+      endKey: /^\d{4}-\d{2}-\d{2}$/.test(String(d.end || '')) ? d.end : d.start,
+      time: /^\d{1,2}:\d{2}$/.test(String(d.time || '')) ? d.time : null,
+      endTime: /^\d{1,2}:\d{2}$/.test(String(d.endTime || '')) ? d.endTime : null,
+      tentative: !!d.tentative,
+      note: d.note || null,
+      url: d.url || null,
+    }));
+  // "result": when the outcome is announced; listed once the period itself is over.
+  for (const d of Array.isArray(sem.keyDates) ? sem.keyDates : []) {
+    const m = d && d.name && /^(\d{4}-\d{2}-\d{2})(?:[ T](\d{1,2}:\d{2}))?$/.exec(String(d.result || ''));
+    if (m && key > String(d.end || d.start)) list.push({ id: `date:${d.start}:${d.name}:result`, name: `${String(d.name).replace(/^選課/, '')}結果公布`, startKey: m[1], endKey: m[1], time: m[2] || null, endTime: null, tentative: !!d.tentative, note: null, url: d.url || null });
+  }
+  if (sem.winterBreakStart) list.push({ id: 'date:break', name: '寒假開始', startKey: sem.winterBreakStart, endKey: sem.winterBreakStart, time: null, tentative: false, note: null, url: null });
+  if (sem.nextSemesterStart) list.push({ id: 'date:term', name: '開學', startKey: sem.nextSemesterStart, endKey: sem.nextSemesterStart, time: null, tentative: false, note: null, url: null });
+  return list.filter((d) => d.endKey >= key).sort((a, b) => a.startKey.localeCompare(b.startKey) || String(a.time || '').localeCompare(String(b.time || '')));
+}
+
+module.exports = { dayInfo, examWeekOf, inRange, termProgress, keyDates };

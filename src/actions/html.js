@@ -4,7 +4,10 @@
 
 const VOID_TAGS = new Set(['area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'source', 'track', 'wbr']);
 
-const ENTITIES = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ', '#39': "'" };
+const ENTITIES = {
+  amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ', '#39': "'", ensp: ' ', emsp: ' ',
+  ndash: '–', mdash: '—', hellip: '…', middot: '·', bull: '•', rarr: '→', ldquo: '“', rdquo: '”', lsquo: '‘', rsquo: '’',
+};
 
 function decodeEntities(s) {
   return String(s).replace(/&(#x[0-9a-f]+|#\d+|[a-z]+\d*);/gi, (m, e) => {

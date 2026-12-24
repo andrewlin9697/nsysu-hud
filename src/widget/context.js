@@ -3,7 +3,7 @@
 
 const T = require('../lib/time');
 const M = require('../lib/macro');
-const { dayInfo } = require('./semester');
+const { dayInfo, termProgress } = require('./semester');
 const S = require('./schedule');
 const C = require('./countdown');
 const W = require('./weather');
@@ -11,6 +11,11 @@ const K = require('./stocks');
 const F = require('./feeds');
 const { selectMode } = require('./mode');
 const A = require('./activities-view');
+const G = require('./agenda');
+const N = require('./notice-view');
+const Q = require('./air');
+const D = require('./market');
+const { buildFocus } = require('./focus');
 
 const WEATHER_STALE_MIN = 180;
 const STOCK_STALE_MIN = 20;
@@ -90,14 +95,28 @@ function safe(fn, fallback) {
 }
 
 function buildActivities(feed, now, today, tomorrow) {
-  if (!feed) return { feed: null, upcoming: [], today: null, tomorrow: null, opening: null };
+  if (!feed) return { feed: null, booking: null, upcoming: [], today: null, tomorrow: null, opening: null };
   return {
     feed,
+    booking: feed.source ? String(feed.source).replace(/\/api\/?$/, '/events') : null,
     upcoming: A.upcomingSessions(feed, now, 14),
     today: A.sessionOn(feed, now, today),
     tomorrow: A.sessionOn(feed, now, tomorrow),
     opening: A.nextOpening(feed, now, 24),
   };
+}
+
+// { aqi, pm25, level, index, peak } for the current hour, or null. A model estimate, not a station.
+function airInfo(src, now) {
+  const air = src && src.json ? Q.parseAir(src.json) : null;
+  const cur = air && Q.airNow(air, now);
+  return cur ? { ...cur, peak: Q.airPeak(air, now) } : null;
+}
+
+// Ex-dividend days, revenue deadlines and market holidays for the next two weeks. Dates only.
+function marketDates(src, watchlist, now) {
+  const m = src || {};
+  return D.marketEvents({ ex: D.parseEx(m.twseEx, m.tpexEx, watchlist), holidays: D.parseHolidays(...(m.holidays || [])), revenueSpecial: (watchlist.calendar || {}).revenueSpecial }, now, 14);
 }
 
 function buildContext(now, cfg, data = {}) {
@@ -120,7 +139,10 @@ function buildContext(now, cfg, data = {}) {
 
   const noticesFeed = data.notices && data.notices.json;
 
-  return {
+  const tomorrowBlocks = S.blocksForDate(tomorrow, courses, sem).map((b) => ({ ...b, dateKey: tomorrow, startAt: T.at(tomorrow, b.startMin), endAt: T.at(tomorrow, b.endMin) }));
+  const events = Array.isArray(calendar.events) ? calendar.events : [];
+
+  const ctx = {
     now,
     p,
     today,
@@ -145,13 +167,30 @@ function buildContext(now, cfg, data = {}) {
       feed: noticesFeed || null,
       missing: !!(data.notices && data.notices.missing),
       error: data.notices && data.notices.error,
-      recent: safe(() => F.recentNotices(noticesFeed, now), []),
+      recent: safe(() => N.recentVisible(noticesFeed, now), []),
+      deadlines: safe(() => N.deadlines(noticesFeed, today), []),
       stale: noticesFeed ? noticesStale(noticesFeed, now) : true,
       checkedAt: noticesFeed ? T.parseTime(noticesFeed.checkedAt || noticesFeed.updatedAt) : null,
     },
     courseState: courseState || null,
     activities: safe(() => buildActivities(data.activities && data.activities.json, now, today, tomorrow), () => buildActivities(null)),
+    agenda: {
+      today: safe(() => G.eventsOn(events, today, now, status.blocks), []),
+      tomorrow: safe(() => G.eventsOn(events, tomorrow, now, tomorrowBlocks), []),
+      reminders: safe(() => G.dueReminders(data.reminders, now), []),
+    },
+    tomorrowBlocks,
+    term: safe(() => termProgress(today, sem), null),
+    done: (data.state && data.state.done) || {},
+    airNow: safe(() => airInfo(data.air, now), null),
+    sun: null,
+    market: { events: safe(() => marketDates(data.market, cfg.watchlist || {}, now), []) },
+    place: data.place || null,
   };
+  ctx.sun = safe(() => W.sunTimes(ctx.weather.wx, now), null);
+  ctx.stocks.history = data.stockHistory && typeof data.stockHistory === 'object' ? data.stockHistory : {};
+  ctx.focus = buildFocus(ctx);
+  return ctx;
 }
 
 module.exports = { buildContext, ageMin, noticesStale };

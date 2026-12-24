@@ -28,6 +28,7 @@ function parseForecast(json) {
       precip: num(h.precipitation && h.precipitation[i]),
       code: num(h.weather_code && h.weather_code[i]),
       uv: num(h.uv_index && h.uv_index[i]),
+      cloud: num(h.cloud_cover && h.cloud_cover[i]), // null in forecasts cached before this was requested
       isDay: h.is_day ? h.is_day[i] === 1 : p.hh >= 6 && p.hh < 18,
     };
   }).filter(Boolean);
@@ -152,6 +153,31 @@ function sunWindow(wx, key, blocks, now) {
   return null;
 }
 
+// Today's sunrise and sunset, and whichever comes next (after sunset: tomorrow's sunrise).
+// cloud = average cloud cover (%) of the forecast hours either side of today's sunset.
+// null when a needed time is missing, e.g. in the evening with a forecast cached yesterday.
+function sunTimes(wx, now) {
+  if (!wx) return null;
+  const today = T.dateKey(now);
+  const dayOf = (key) => wx.days.find((d) => d.key === key) || {};
+  const { sunrise, sunset } = dayOf(today);
+  if (!sunrise || !sunset || sunset <= sunrise) return null;
+  const isUp = now >= sunrise && now < sunset;
+  const nextAt = isUp ? sunset : now < sunrise ? sunrise : dayOf(T.addDays(today, 1)).sunrise;
+  if (!nextAt) return null;
+  const clouds = wx.hours.filter((h) => h.cloud != null && Math.abs(h.time - sunset) < 3600000).map((h) => h.cloud);
+  return {
+    sunrise,
+    sunset,
+    isUp,
+    next: isUp ? 'sunset' : 'sunrise',
+    nextAt,
+    minutes: Math.ceil((nextAt - now) / 60000),
+    cloud: clouds.length ? Math.round(clouds.reduce((a, c) => a + c, 0) / clouds.length) : null,
+    dayProgress: Math.min(1, Math.max(0, (now - sunrise) / (sunset - sunrise))),
+  };
+}
+
 // What to do with the 07:30 umbrella reminder. null = no data, leave the existing one alone.
 function notificationPlan(wx, now) {
   if (!wx) return null;
@@ -218,7 +244,10 @@ function daySummary(wx, key) {
 function currentConditions(wx, now) {
   if (!wx) return null;
   const hour = hoursBetween(wx, now, now)[0] || null;
-  const c = wx.current && wx.current.temp != null ? wx.current : hour;
+  // A cached reading can be hours old (no network): then this hour's forecast is closer to the truth.
+  const read = wx.current && wx.current.temp != null ? wx.current : null;
+  const old = read && read.time && Math.abs(now - read.time) > 90 * 60000 && hour && hour.temp != null;
+  const c = read && !old ? read : hour;
   if (!c) return null;
   return {
     temp: c.temp,
@@ -242,6 +271,7 @@ module.exports = {
   eveningRain,
   rangeText,
   sunWindow,
+  sunTimes,
   notificationPlan,
   describeCode,
   daySummary,

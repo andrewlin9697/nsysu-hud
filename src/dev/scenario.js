@@ -24,6 +24,7 @@ function loadConfigs() {
     macro: readJson('config/macro-events.json'),
     youbike: readJson('config/youbike.json'),
     notices: readJson('config/notices.json'),
+    styles: readJson('config/styles.json'),
   };
 }
 
@@ -119,6 +120,14 @@ function activitiesFeed(now, cfg) {
   return r.state;
 }
 
+// The real air-quality sample, moved to the preview's day.
+function airFeed(today) {
+  const j = readJson('fixtures/open-meteo-air.json');
+  const shift = T.diffDays(j.hourly.time[0].slice(0, 10), today);
+  const move = (t) => `${T.addDays(t.slice(0, 10), shift)}${t.slice(10)}`;
+  return { ...j, current: null, hourly: { ...j.hourly, time: j.hourly.time.map(move) } };
+}
+
 const DEFAULT_RAIN = (key) => ({ [key]: { from: 15, to: 17, pop: 70, mm: 1.2 } });
 
 /**
@@ -129,6 +138,10 @@ function scenarioAdapter(now, opts = {}) {
   const cfg = loadConfigs();
   const today = T.dateKey(now);
   const routes = [];
+  // Before the forecast route: its host name is part of this one.
+  if (opts.air !== false) routes.push({ match: 'air-quality-api.open-meteo.com', json: airFeed(today) });
+  routes.push({ match: 'TWT48U_ALL', json: readJson('fixtures/twse-exdividend.json') }, { match: 'tpex_exright_prepost', json: readJson('fixtures/tpex-exdividend.json') });
+  routes.push({ match: 'openapi.twse.com.tw/v1/holidaySchedule', json: readJson('fixtures/twse-holidays.json') }, { match: 'www.twse.com.tw/rwd/zh/holidaySchedule', json: readJson('fixtures/twse-holidays-2026.json') });
   if (opts.weather !== false) {
     const w = opts.weather || {};
     routes.push({ match: 'api.open-meteo.com', json: makeForecast(today, { rain: w.rain || DEFAULT_RAIN(today), uvPeak: w.uvPeak, currentHour: T.parts(now).hh }) });
@@ -146,4 +159,18 @@ function scenarioAdapter(now, opts = {}) {
   return createFakeAdapter({ now, routes, calendar: opts.calendar || calendarEvents(), cache: opts.cache });
 }
 
-module.exports = { ROOT, loadConfigs, calendarEvents, twseResponse, noticesFeed, youbikeFeed, activitiesFeed, scenarioAdapter, readJson, readText };
+// Made-up calendar entries and reminders for the picture previews (never used as parser fixtures).
+const DEMO_EVENTS = [
+  ['計算機程式 期末考', '2026-12-24T09:10', '2026-12-24T12:00'], ['微積分 期末考閱卷', '2026-12-29T14:00', '2026-12-29T15:00'],
+  ['跟同學吃飯', '2026-12-28T14:00', '2026-12-28T16:00'], ['看牙醫', '2026-10-21T17:30', '2026-10-21T18:10', '左營'], ['社團', '2026-10-26T19:00', '2026-10-26T21:00', '活動中心'],
+];
+const DEMO_REMINDERS = [['r1', '交 C++ 作業 5', '2026-12-23T23:59', true], ['r2', '還圖書館的書', '2026-10-23T00:00', false], ['r3', '繳宿舍費', '2026-10-26T00:00', false], ['r4', '訂回家的車票', '2026-12-29T00:00', false]];
+
+function demoAdapter(now, opts = {}) {
+  const extra = DEMO_EVENTS.map(([title, start, end, location]) => ({ title, start: T.parseTime(start), end: T.parseTime(end), allDay: false, location: location || null, notes: null, calendar: '個人' }));
+  const a = scenarioAdapter(now, { ...opts, calendar: [...calendarEvents(), ...extra] });
+  a.reminders = async (from, to) => DEMO_REMINDERS.map(([id, title, due, hasTime]) => ({ id, title, due: T.parseTime(due), hasTime, list: '提醒事項' })).filter((r) => r.due >= from && r.due < to);
+  return a;
+}
+
+module.exports = { ROOT, demoAdapter, loadConfigs, calendarEvents, twseResponse, noticesFeed, youbikeFeed, activitiesFeed, scenarioAdapter, readJson, readText };

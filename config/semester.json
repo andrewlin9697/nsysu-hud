@@ -1,5 +1,5 @@
 {
-  "_source": "中山大學教務處 115 學年度行事曆 ICAL（115.06.08 更新），https://oaa.nsysu.edu.tw/p/406-1003-377912,r1896.php",
+  "_source": "中山大學教務處 115 學年度行事曆中文版 ICAL（115.11.12 更新），https://oaa.nsysu.edu.tw/p/406-1003-386121,r1896.php",
   "semester": "1151",
   "classesStart": "2026-09-07",
   "midtermWeek": { "start": "2026-10-27", "end": "2026-10-30", "note": "期中考試（授課教師另有規定者依其規定）" },
@@ -12,11 +12,22 @@
     { "date": "2026-10-09", "name": "國慶紀念日補假" },
     { "date": "2026-10-10", "name": "國慶紀念日放假" },
     { "date": "2026-10-25", "name": "臺灣光復節放假" },
+    { "date": "2026-10-26", "name": "臺灣光復節補假" },
     { "date": "2026-12-25", "name": "行憲紀念日放假" },
     { "date": "2027-01-01", "name": "元旦放假" }
   ],
   "events": [
     { "start": "2026-11-02", "end": "2026-11-13", "name": "校慶系列活動（照常上課）" }
   ],
-  "nextSemesterStart": "2027-02-22"
+  "nextSemesterStart": "2027-02-22",
+  "_keyDatesSource": "2026-12-24 查證。繳學雜費（1/15 開放列印繳費單、2/22 截止）：上面那份 115.11.12 更新的行事曆。選課四個階段的日期、起訖時間和結果公布時間：教務處 12/24 公布的 115-2 學生選課須知（https://oaa.nsysu.edu.tw/p/406-1003-388390,r701.php 的 PDF，115.12.8 教務會議通過），行事曆上「暫訂」的日期已經過時（初選二、加退選一各晚一天，加退選二多一天）；初選一只有學士班選通識。繳費單網址取自 115 新生手冊（https://selcrs.nsysu.edu.tw/stu_enroll/115newstu_note.pdf）。高鐵：官網疏運日程表（https://www.thsrc.com.tw/ArticleContent/60dbfb79-ac20-4280-8ffb-b09e7c94f043）寫 1/5 開放預售 2/2–2/11 的車票；官網沒寫幾點，0 點是媒體報導（三立新聞）。宿舍寒假不清宿、過年不關宿，續住不用申請（https://housing-osa.nsysu.edu.tw/p/406-1092-385966,r3512.php），所以沒有列。",
+  "keyDates": [
+    { "start": "2027-01-05", "time": "00:00", "name": "高鐵春節車票開賣", "note": "1/4 晚上 12 點開搶", "url": "https://irs.thsrc.com.tw/IMINT/?locale=tw" },
+    { "start": "2027-01-15", "end": "2027-02-22", "name": "繳學雜費", "url": "https://tfstu.nsysu.edu.tw/tfstu/tfstu_login2.asp" },
+    { "start": "2027-01-29", "time": "00:00", "name": "高鐵 228 車票開賣", "note": "1/28 晚上 12 點", "url": "https://irs.thsrc.com.tw/IMINT/?locale=tw" },
+    { "start": "2027-01-29", "time": "09:00", "end": "2027-02-01", "endTime": "17:00", "result": "2027-02-02 14:00", "name": "選課初選一", "url": "https://selcrs.nsysu.edu.tw/" },
+    { "start": "2027-02-11", "time": "09:00", "end": "2027-02-12", "endTime": "17:00", "result": "2027-02-15 14:00", "name": "選課初選二", "url": "https://selcrs.nsysu.edu.tw/" },
+    { "start": "2027-02-16", "time": "09:00", "end": "2027-02-17", "endTime": "17:00", "result": "2027-02-18 14:00", "name": "選課加退選一", "url": "https://selcrs.nsysu.edu.tw/" },
+    { "start": "2027-02-24", "time": "09:00", "end": "2027-02-26", "endTime": "22:00", "result": "2027-03-02 14:00", "name": "選課加退選二", "url": "https://selcrs.nsysu.edu.tw/" }
+  ]
 }

@@ -77,7 +77,7 @@ test('every day × time × size renders without errors, within the space budget'
       }
     }
   }
-  assert.deepEqual([...modes].sort(), ['afternoon', 'classday', 'evening', 'holiday', 'latenight', 'morning']);
+  assert.deepEqual([...modes].sort(), ['afternoon', 'classday', 'evening', 'holiday', 'latenight', 'morning', 'winter']);
   assert.ok(count > 20000);
 });
 

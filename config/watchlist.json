@@ -48,5 +48,14 @@
       ]
     }
   ],
-  "index": { "code": "t00", "name": "加權指數", "market": "tse" }
+  "index": { "code": "t00", "name": "加權指數", "market": "tse" },
+  "calendar": {
+    "twseExUrl": "https://openapi.twse.com.tw/v1/exchangeReport/TWT48U_ALL",
+    "tpexExUrl": "https://www.tpex.org.tw/openapi/v1/tpex_exright_prepost",
+    "holidayUrl": "https://openapi.twse.com.tw/v1/holidaySchedule/holidaySchedule",
+    "holidayYearUrl": "https://www.twse.com.tw/rwd/zh/holidaySchedule/holidaySchedule?response=json&date={year}0101",
+    "revenueSpecial": { "2027-02": "2027-02-15" },
+    "_revenueNote": "上市櫃公司每月 10 日前公布上月營收，遇到假日順延；金管會另外公告的期限寫在 revenueSpecial（月份 → 日期）。2027-02：因應春節，1 月營收延到 2/15（中央社 2026-12-03）。",
+    "_note": "台股日程，免金鑰，由手機呼叫。twseExUrl、tpexExUrl 是上市、上櫃的除權除息預告（民國年日期；金額可能還沒公告；過去幾天的也會留著）。holidayUrl 是證交所開休市日期，一次只給一個年度，年底會先換成明年的：2026-12-23 實測已經沒有 2026-12-25 休市。所以另外用 holidayYearUrl 抓今年的，兩份合併。只呈現日期，不要產生買賣建議或訊號。"
+  }
 }

@@ -102,9 +102,12 @@ function marketStatus(now, quotes) {
   const dateKey = latestDate(quotes || {});
   const weekday = p.weekday >= 1 && p.weekday <= 5;
   const open = weekday && dateKey === p.dateKey && p.minutes >= 9 * 60 && p.minutes <= 13 * 60 + 30;
-  const todayTraded = dateKey === p.dateKey;
+  // Before the opening bell the exchange may already send today's date with yesterday's prices.
+  const early = dateKey === p.dateKey && p.minutes < 9 * 60;
+  const todayTraded = dateKey === p.dateKey && !early;
   let label = '';
-  if (open) label = `盤中 ${T.hm(now)}`;
+  if (early) label = '還沒開盤';
+  else if (open) label = `盤中 ${T.hm(now)}`;
   else if (dateKey) label = todayTraded ? '今日收盤' : `收盤 ${T.mdw(dateKey)}`;
   return { open, todayTraded, dateKey, label };
 }

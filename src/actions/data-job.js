@@ -9,6 +9,7 @@ const { getText, getJson, errorText } = require('./http');
 const { fetchPrevious, DEFAULT_PAGES_BASE } = require('./pages');
 const R = require('./rpage');
 const N = require('./notices');
+const P = require('./notice-page');
 const CW = require('./course-watch');
 const A = require('./activities');
 const { pickStations } = require('../widget/feeds');
@@ -33,14 +34,18 @@ async function runNotices(cfg, prev, ctx) {
       return { source, error: errorText(e), excerpt: html ? R.listExcerpt(html) : null };
     }
   }));
-  const { state, newItems, alerts } = N.mergeNotices(prev, results, ctx.now);
+  const { state, newItems, hiddenItems, alerts } = N.mergeNotices(prev, results, ctx.now, cfg.filter);
   for (const r of results) {
     ctx.log(r.error ? `  ✗ ${r.source.name}：${r.error}` : `  ✓ ${r.source.name}：${r.items.length} 則`);
     if (r.excerpt) ctx.log(`    列表區塊開頭（除錯用）：${r.excerpt}`);
   }
   if (state.firstRun) ctx.log('  第一次執行：只建立基準，不推播。');
+  // Before the payload is built: newItems are the same objects as in state.items, so the push can
+  // name a deadline that only the article states.
+  await P.fillDeadlines(state.items, newItems, { now: ctx.now, hosts: (cfg.articlePages || {}).hosts, http: ctx.http, log: ctx.log });
   ctx.log(`  新公告 ${newItems.length} 則${newItems.length ? '：' : ''}`);
-  for (const i of newItems) ctx.log(`    【${i.group}】${i.title}`);
+  for (const i of newItems) ctx.log(`    【${i.group}】${i.title}${i.deadline ? `　截止 ${i.deadline}` : ''}`);
+  for (const i of hiddenItems) ctx.log(`    收起來不推播：【${i.group}】${i.title}`);
   for (const a of alerts) ctx.log(`  ! ${a.name} 已經 ${a.hours} 小時抓不到，推播提醒一次。`);
   return { state, push: N.noticesPayload(newItems), alertPush: N.sourceAlertPayload(alerts) };
 }

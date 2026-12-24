@@ -66,7 +66,7 @@ test('morning: weather with umbrella, today\'s classes with first-class countdow
 });
 
 test('class day: current class with minutes left, next class without a YouBike row, compact stock row', async () => {
-  const l = buildLayout(await ctxAt('2026-10-26 10:30'), 'large');
+  const l = buildLayout(await ctxAt('2026-10-19 10:30'), 'large');
   assert.deepEqual(ids(l).slice(0, 3), ['now', 'next', 'stocks']);
   assert.match(texts(l), /數位設計/);
   assert.match(texts(l), /還有 1 小時 30 分下課/);
@@ -103,7 +103,7 @@ test('evening: tomorrow\'s first class, tomorrow\'s weather, today\'s notices, t
   const l = buildLayout(await ctxAt('2026-10-28 20:30'), 'large');
   assert.match(texts(l), /今晚美股大事\s+聯準會利率決議\s+凌晨 2:00/);
   assert.match(texts(l), /今天新公告/);
-  const fri = buildLayout(await ctxAt('2026-10-23 20:30'), 'large');
+  const fri = buildLayout(await ctxAt('2026-10-16 20:30'), 'large');
   assert.match(texts(fri), /明天是週末/);
   assert.match(texts(fri), /下週一\s+09:10\s+數位設計/);
 });

@@ -7,14 +7,20 @@ const fs = require('fs');
 const { bundle } = require('../scripts/bundle');
 const { runBundle } = require('../src/dev/run-bundle');
 const { widgetTexts } = require('../src/dev/fake-scriptable');
+const { DEFAULT_ROTATION } = require('../src/widget/rotation');
 const { scenarioAdapter, calendarEvents } = require('../src/dev/scenario');
 const { ROOT, tp } = require('./helpers');
 
 const { code } = bundle({ entry: path.join(ROOT, 'src/widget/main.js'), root: ROOT, version: 'test' });
 
+// The scenario's services, plus the pictures in art/, which the phone gets from GitHub.
 function net(now, opts) {
   const a = scenarioAdapter(now, opts);
-  return (url) => a.fetch(url);
+  return (url) => {
+    const m = /\/art\/([a-z0-9-]+\.(?:jpg|png))$/.exec(url);
+    const file = m && path.join(ROOT, 'art', m[1]);
+    return file && fs.existsSync(file) ? { status: 200, bytes: fs.readFileSync(file) } : a.fetch(url);
+  };
 }
 
 test('dist/NSYSU-HUD.js is up to date with src/ (run `npm run build`)', () => {
@@ -28,7 +34,18 @@ test('the bundle only depends on Scriptable APIs (no Node modules)', () => {
   assert.ok(code.includes('NSYSU-HUD'));
 });
 
-for (const family of ['large', 'medium', 'small']) {
+test('the large widget wears a style of the rotation and shows the hero of the moment', async () => {
+  const now = tp('2026-10-23 12:20');
+  const r = await runBundle({ code, now, runsInWidget: true, family: 'large', events: calendarEvents(), fetch: net(now) });
+  assert.equal(r.result.family, 'large');
+  assert.ok(DEFAULT_ROTATION.includes(r.result.style), r.result.style);
+  assert.equal(r.record.completed, true);
+  assert.ok(widgetTexts(r.record.widget).join('|').includes('13:10'));
+  assert.ok(r.record.widget.refreshAfterDate);
+  assert.deepEqual(r.logs, []);
+});
+
+for (const family of ['medium', 'small']) {
   test(`widget renders (${family})`, async () => {
     const now = tp('2026-10-23 12:20');
     const r = await runBundle({ code, now, runsInWidget: true, family, events: calendarEvents(), fetch: net(now) });
@@ -43,7 +60,7 @@ for (const family of ['large', 'medium', 'small']) {
 }
 
 test('lock-screen widgets render (rectangular, circular, inline); unknown sizes fall back to small', async () => {
-  const now = tp('2026-10-26 10:30'); // in class
+  const now = tp('2026-10-19 10:30'); // in class
   const texts = {};
   for (const family of ['accessoryRectangular', 'accessoryCircular', 'accessoryInline']) {
     const r = await runBundle({ code, now, runsInWidget: true, family, events: calendarEvents(), fetch: net(now) });
@@ -51,9 +68,9 @@ test('lock-screen widgets render (rectangular, circular, inline); unknown sizes 
     assert.equal(r.record.completed, true);
     texts[family] = widgetTexts(r.record.widget);
   }
-  assert.deepEqual(texts.accessoryCircular, ['90', '分下課']);
-  assert.match(texts.accessoryRectangular[0], /數位設計 剩 90 分/);
-  assert.equal(texts.accessoryInline.length, 1);
+  assert.deepEqual(texts.accessoryCircular, ['下課']); // next to a timer that ticks by itself
+  assert.deepEqual(texts.accessoryRectangular.slice(0, 2), ['數位系統設計', '到 12:00 · 工EC 3009']);
+  assert.deepEqual(texts.accessoryInline, ['12:00 下課 · 數位系統設計']);
   const r = await runBundle({ code, now, runsInWidget: true, family: 'somethingNew', events: calendarEvents(), fetch: net(now) });
   assert.equal(r.result.family, 'small');
 });
@@ -62,22 +79,23 @@ test('schedules the 07:30 umbrella reminder with a fixed identifier, or cancels 
   const now = tp('2026-10-22 21:00');
   const rain = { weather: { rain: { '2026-10-23': { from: 8, to: 9, pop: 80, mm: 2 } } } };
   const r = await runBundle({ code, now, runsInWidget: true, family: 'large', events: [], fetch: net(now, rain) });
-  assert.equal(r.record.scheduled.length, 1);
-  assert.equal(r.record.scheduled[0].id, 'nsysu-hud-umbrella');
-  assert.equal(r.record.scheduled[0].at.toISOString(), tp('2026-10-23 07:30').toISOString());
+  const umbrella = r.record.scheduled.filter((n) => n.id === 'nsysu-hud-umbrella');
+  assert.equal(umbrella.length, 1);
+  assert.equal(umbrella[0].at.toISOString(), tp('2026-10-23 07:30').toISOString());
   const dry = await runBundle({ code, now, runsInWidget: true, family: 'large', events: [], fetch: net(now, { weather: { rain: {} } }) });
   assert.deepEqual(dry.record.removed, ['nsysu-hud-umbrella']);
   const off = await runBundle({ code, now, runsInWidget: true, family: 'large', events: [], fetch: net(now, { weather: false }) });
-  assert.equal(off.record.scheduled.length + off.record.removed.length, 0); // no forecast → leave it alone
+  assert.ok(![...off.record.scheduled.map((n) => n.id), ...off.record.removed].includes('nsysu-hud-umbrella')); // no forecast → leave it alone
 });
 
 test('completely offline with no cache still renders a widget', async () => {
   const now = tp('2026-10-22 07:30');
   const r = await runBundle({ code, now, runsInWidget: true, family: 'large', events: calendarEvents(), fetch: async () => { throw new Error('offline'); } });
   assert.equal(r.result.mode, 'morning');
-  const t = widgetTexts(r.record.widget);
-  assert.ok(t.some((x) => x.includes('天氣暫時抓不到')));
-  assert.ok(t.some((x) => x.includes('C++'))); // built-in config copy
+  const t = widgetTexts(r.record.widget).join('|');
+  assert.ok(t.includes('09:10') && /C\+\+|計算機程式/.test(t), t); // built-in config copy
+  const m = await runBundle({ code, now, runsInWidget: true, family: 'medium', events: calendarEvents(), fetch: async () => { throw new Error('offline'); } });
+  assert.ok(widgetTexts(m.record.widget).some((x) => x.includes('天氣暫時抓不到')));
 });
 
 test('in the app: dashboard tabs, notices open in Safari, live YouBike', async () => {
@@ -88,9 +106,9 @@ test('in the app: dashboard tabs, notices open in Safari, live YouBike', async (
   const table = r.record.table;
   const tabsRow = table.rows[1];
   const labels = tabsRow.cells.map((c) => c.title);
-  assert.deepEqual(labels, ['倒數', '課表', '台股', '單車', '公告', '活動', '天氣']);
+  assert.deepEqual(labels, ['行程', '課表', '台股', '單車', '公告', '活動', '天氣', '設定']);
   const cellTitles = () => table.rows.flatMap((row) => row.cells.map((c) => c.title || ''));
-  for (const [i, expect] of [[1, /09:10–12:00/], [2, /台積電/], [5, /EEARS 活動/], [6, /逐時預報/], [0, /考試：BESTEP/]]) {
+  for (const [i, expect] of [[1, /09:10–12:00/], [2, /台積電/], [5, /EEARS 活動/], [6, /逐時預報/], [0, /BESTEP 說寫場/]]) {
     table.rows[1].cells[i].onTap();
     assert.ok(cellTitles().some((t) => expect.test(t)), labels[i]);
   }

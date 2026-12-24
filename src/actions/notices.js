@@ -2,14 +2,24 @@
 // Notice watcher: merge freshly parsed lists with the previous Pages state and decide what is new.
 
 const T = require('../lib/time');
+const R = require('./notice-rules');
 
 const MAX_ITEMS = 200;
 const OLD_DAYS = 14; // an unseen item dated older than this is recorded quietly (e.g. a pinned old post)
 const MAX_PUSH_LINES = 8;
 const FAIL_ALERT_HOURS = 6; // a source failing this long is announced once (it used to be silent)
 
+// An edited title usually comes with an edited text ("延長至…"): let the article be read once more.
+function forgetPage(item) {
+  delete item.pageChecked;
+  delete item.pageTries;
+  if (item.deadlineFrom !== 'page') return;
+  delete item.deadline;
+  delete item.deadlineFrom;
+}
+
 // results: [{ source, items }] or [{ source, error }]; prev: previous notices.json or null (first run).
-function mergeNotices(prev, results, now) {
+function mergeNotices(prev, results, now, filter) {
   const nowIso = now.toISOString();
   const today = T.dateKey(now);
   const firstRun = !prev;
@@ -53,7 +63,9 @@ function mergeNotices(prev, results, now) {
       if (old) {
         const sources = old.sources ? old.sources.slice() : [old.source];
         if (!sources.includes(src.id)) sources.push(src.id);
-        seen.set(it.id, { ...old, title: it.title || old.title, url: it.url || old.url, date: it.date || old.date || null, sources });
+        const next = { ...old, title: it.title || old.title, url: it.url || old.url, date: it.date || old.date || null, sources };
+        if (next.title !== old.title) forgetPage(next);
+        seen.set(it.id, next);
         continue;
       }
       const tooOld = !!it.date && T.diffDays(it.date, today) > OLD_DAYS;
@@ -79,11 +91,14 @@ function mergeNotices(prev, results, now) {
   const byRecent = (a, b) => String(b.firstSeen || '').localeCompare(String(a.firstSeen || '')) ||
     String(b.date || '').localeCompare(String(a.date || ''));
   const kept = [...[...seen.values()].sort(byRecent), ...rest.sort(byRecent)].slice(0, MAX_ITEMS);
+  const rules = R.compileRules(filter);
   const items = kept.sort(byRecent).map((i) => {
-    const out = { ...i };
+    const out = R.annotate(i, rules);
     if (!out.sources || out.sources.length <= 1) delete out.sources;
     return out;
   });
+  const flags = new Map(items.map((i) => [i.id, i]));
+  const fresh = newItems.map((i) => flags.get(i.id) || R.annotate(i, rules));
 
   const enabled = new Set(results.map((r) => r.source.id));
   const baselinedSources = [...new Set([...[...baselined].filter((id) => enabled.has(id)), ...okSources])];
@@ -100,7 +115,8 @@ function mergeNotices(prev, results, now) {
       errors,
       failing, // { sourceId: { since, alertedAt? } } — only sources failing right now
     },
-    newItems,
+    newItems: fresh.filter((i) => !i.hidden),
+    hiddenItems: fresh.filter((i) => i.hidden),
     alerts,
   };
 }
@@ -114,7 +130,9 @@ function noticesDue(prev, now, minMinutes = 25) {
 function noticesPayload(newItems) {
   if (!newItems || !newItems.length) return null;
   const n = newItems.length;
-  const lines = newItems.slice(0, MAX_PUSH_LINES).map((i) => `【${i.group}】${i.title}`);
+  // A title that says 截止 has the date already, unless the date had to come from the article.
+  const due = (i) => (i.deadline && (i.deadlineFrom === 'page' || !i.title.includes('截止')) ? `（${T.md(i.deadline)} 截止）` : '');
+  const lines = newItems.slice(0, MAX_PUSH_LINES).map((i) => `【${i.group}】${i.title}${due(i)}`);
   if (n > MAX_PUSH_LINES) lines.push(`…還有 ${n - MAX_PUSH_LINES} 則，打開小工具看完整列表`);
   return {
     title: `中山公告 ${n} 則`,

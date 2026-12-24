@@ -5,7 +5,12 @@
   "timezone": "Asia/Taipei",
   "weather": {
     "provider": "open-meteo",
-    "forecastUrl": "https://api.open-meteo.com/v1/forecast?latitude=22.627&longitude=120.266&hourly=temperature_2m,apparent_temperature,precipitation_probability,precipitation,weather_code,uv_index,is_day&daily=sunrise,sunset,uv_index_max,precipitation_probability_max,temperature_2m_max,temperature_2m_min&current=temperature_2m,apparent_temperature,weather_code,is_day&timezone=Asia%2FTaipei&forecast_days=2",
+    "forecastUrl": "https://api.open-meteo.com/v1/forecast?latitude=22.627&longitude=120.266&hourly=temperature_2m,apparent_temperature,precipitation_probability,precipitation,weather_code,uv_index,is_day,cloud_cover&daily=sunrise,sunset,uv_index_max,precipitation_probability_max,temperature_2m_max,temperature_2m_min&current=temperature_2m,apparent_temperature,weather_code,is_day&timezone=Asia%2FTaipei&forecast_days=2",
     "_note": "Open-Meteo 免費、免金鑰，但限制是「每個 IP 每天」。由手機直接呼叫（手機 IP 用量很小）；不要從 GitHub Actions 或雲端開發環境大量呼叫，共用 IP 很容易被擋（2026-10-22 測試時雲端 IP 已被擋）。"
+  },
+  "air": {
+    "provider": "open-meteo",
+    "url": "https://air-quality-api.open-meteo.com/v1/air-quality?latitude=22.627&longitude=120.266&hourly=us_aqi,pm2_5&current=us_aqi,pm2_5&timezone=Asia%2FTaipei&forecast_days=2",
+    "_note": "空氣品質，跟天氣一樣免費、免金鑰，只由手機直接呼叫，不要從 GitHub Actions 呼叫。數值是模型推估的美國 AQI（us_aqi），不是環境部測站的實測值，數字和等級都可能跟環境部公布的不同。等級名稱用台灣的六級，只顯示等級，不寫健康或醫療建議。"
   }
 }

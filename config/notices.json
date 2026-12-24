@@ -14,6 +14,16 @@
     { "id": "housing-apply", "group": "住宿", "name": "住退宿申請", "url": "https://housing-osa.nsysu.edu.tw/p/403-1092-5519-1.php", "layout": "rpage-403", "enabled": true },
     { "id": "housing-construction", "group": "住宿", "name": "宿舍施工", "url": "https://housing-osa.nsysu.edu.tw/p/403-1092-5649-1.php", "layout": "rpage-403", "enabled": true }
   ],
+  "filter": {
+    "_note": "標題符合 hide 的公告不推播，小工具也不顯示（App 裡可以展開看）；同時符合 keep 的還是照常。寫法是關鍵字，也可以用正規表示式。",
+    "hide": ["碩士班", "碩士在職", "在職專班", "博士班", "博士後", "碩博士", "碩士生", "博士生", "研究所(?:考試|招生|甄試)", "學位(?:論文|考試)", "替代役", "徵才", "徵聘", "教師甄選", "(?:專任|專案|兼任)(?:助理)?(?:教師|教授|研究員|助理)", "校友"],
+    "keep": ["學士班", "大學部", "大一", "新生", "全校", "工讀"],
+    "important": ["停水", "停電", "停網", "斷網", "水塔", "停課", "補考", "選課", "加退選", "棄選", "宿舍.*(?:申請|抽籤|退宿|關閉)"]
+  },
+  "articlePages": {
+    "_note": "標題沒寫截止日的公告，會打開內文找一次（每則只看一次，每輪最多 12 則）。只看這裡列的網站，它們的內文都實際讀過、確認日期抓得準。學校首頁的公告文章放在別的站（oia、ag-osa、osa、la、pam…），還沒讀過，所以先不列；要加的話先看過抓出來的日期對不對。",
+    "hosts": ["web.ee.nsysu.edu.tw", "oaa.nsysu.edu.tw", "siwan.nsysu.edu.tw", "housing-osa.nsysu.edu.tw"]
+  },
   "courseWatch": {
     "_note": "每天比對使用者 8 門課在 NSYSUCourseAPI 最新版的教室、時間、change 欄位，有變動就推播。",
     "versionUrl": "https://nsysu-opendev.github.io/NSYSUCourseAPI/1151/version.json",

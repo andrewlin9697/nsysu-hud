@@ -8,6 +8,7 @@ const K = require('./stocks');
 const F = require('./feeds');
 const C = require('./constants');
 const DEFAULTS = require('./config-defaults');
+const { dayInfo } = require('./semester');
 
 function ageMinutes(entry, now) {
   const t = entry && T.parseTime(entry.savedAt);
@@ -66,6 +67,7 @@ async function loadConfig(adapter, opts = {}) {
     watchlist: cfg.watchlist,
     macro: cfg['macro-events'],
     youbike: cfg.youbike,
+    styles: cfg.styles,
     _sources: sources,
   };
 }
@@ -86,13 +88,52 @@ async function loadCalendar(adapter, now) {
   }
 }
 
+// iPhone reminders are read only after the user allowed it once inside the app (state.remindersOn).
+async function loadReminders(adapter, now, state) {
+  if (!state.remindersOn || !adapter.reminders) return [];
+  try {
+    const day = T.startOfDay(now);
+    return await adapter.reminders(new Date(day.getTime() - 30 * T.DAY_MS), new Date(day.getTime() + 2 * T.DAY_MS));
+  } catch (e) {
+    if (adapter.log) adapter.log(`提醒事項讀不到：${e.message}`);
+    return [];
+  }
+}
+
+// During the winter break the weather follows the phone (state.locationOn), otherwise the campus.
+async function loadPlace(adapter, cfg, now, state) {
+  if (!state.locationOn || !adapter.location || !dayInfo(T.dateKey(now), cfg.semester || {}).winterBreak) return null;
+  const entry = adapter.readCache('place');
+  let here = entry && ageMinutes(entry, now) < 180 ? entry.json : null;
+  if (!here) {
+    try {
+      here = await adapter.location();
+      adapter.writeCache('place', { savedAt: now.toISOString(), json: here });
+    } catch (e) {
+      here = entry && ageMinutes(entry, now) < 24 * 60 ? entry.json : null;
+    }
+  }
+  const home = cfg.location || {};
+  // Still around campus: keep the usual forecast (and its cache).
+  if (!here || !Number.isFinite(here.lat) || (Math.abs(here.lat - home.lat) < 0.05 && Math.abs(here.lng - home.lng) < 0.05)) return null;
+  return here;
+}
+
+const moveUrl = (url, place) => (place ? url.replace(/latitude=[-\d.]+/, `latitude=${place.lat}`).replace(/longitude=[-\d.]+/, `longitude=${place.lng}`) : url);
+
 async function loadWidgetData(adapter, cfg, opts = {}) {
   const now = adapter.now();
+  const state = opts.state || {};
+  const place = await loadPlace(adapter, cfg, now, state);
+  const at = place ? `-${place.lat}_${place.lng}` : '';
+  const cal = (cfg.watchlist && cfg.watchlist.calendar) || {};
+  const year = T.dateKey(now).slice(0, 4);
+  const none = Promise.resolve({ json: null });
   const pages = (f) => `${C.PAGES_BASE}/data/${f}?v=${Math.floor(now.getTime() / 300000)}`;
   const refresh = !!opts.forceRefresh;
-  const [calendar, weather, stocks, notices, courseState, activities] = await Promise.all([
+  const [calendar, weather, stocks, notices, courseState, activities, reminders, air, twseEx, tpexEx, holidays, holidaysNow] = await Promise.all([
     loadCalendar(adapter, now),
-    cachedJson(adapter, 'weather', cfg.location.weather.forecastUrl, {
+    cachedJson(adapter, `weather${at}`, moveUrl(cfg.location.weather.forecastUrl, place), {
       ttl: 30,
       forceRefresh: refresh,
       validate: (j) => (j && j.hourly && Array.isArray(j.hourly.time)) || (j && j.reason) || '天氣資料格式不對',
@@ -105,6 +146,9 @@ async function loadWidgetData(adapter, cfg, opts = {}) {
     cachedJson(adapter, 'notices', pages('notices.json'), { ttl: 10, allow404: true, forceRefresh: refresh }),
     cachedJson(adapter, 'course-state', pages('course-state.json'), { ttl: 60, allow404: true, forceRefresh: refresh }),
     cachedJson(adapter, 'activities', pages('activities.json'), { ttl: 30, allow404: true, forceRefresh: refresh }),
+    loadReminders(adapter, now, state),
+    cfg.location.air ? cachedJson(adapter, `air${at}`, moveUrl(cfg.location.air.url, place), { ttl: 60, forceRefresh: refresh, validate: (j) => !!(j && (j.hourly || j.current)) || '空品資料格式不對' }) : none,
+    ...[['twse-ex', cal.twseExUrl], ['tpex-ex', cal.tpexExUrl], ['twse-holidays', cal.holidayUrl], [`twse-holidays-${year}`, cal.holidayYearUrl && cal.holidayYearUrl.replace('{year}', year)]].map(([key, url]) => (url ? cachedJson(adapter, key, url, { ttl: 24 * 60, validate: (j) => Array.isArray(j) || Array.isArray(j && j.data) || '台股日程格式不對' }) : none)),
   ]);
   let stockHistory = null;
   try {
@@ -114,7 +158,7 @@ async function loadWidgetData(adapter, cfg, opts = {}) {
   } catch (e) {
     stockHistory = null;
   }
-  return { calendar, weather, stocks, stockHistory, notices, courseState, activities };
+  return { calendar, weather, stocks, stockHistory, notices, courseState, activities, reminders, air, market: { twseEx: twseEx.json, tpexEx: tpexEx.json, holidays: [holidays.json, holidaysNow.json] }, place, state };
 }
 
 // Live YouBike for the in-app dashboard: the full ~6 MB feed, only on demand, cached 2 minutes
