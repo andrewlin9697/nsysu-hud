@@ -3,7 +3,6 @@
 // planet, "5 天" / "明天 12:00", and which colour variant comes up this time. Pure.
 
 const { estimate } = require('../draw');
-const { rotationOf } = require('../rotation');
 
 const CJK_RE = /[\u2E80-\u9FFF\uF900-\uFAFF\uFF00-\uFFEF]/;
 const CJK = '[\\u2E80-\\u9FFF\\uF900-\\uFAFF]';
@@ -59,13 +58,7 @@ function whenShort(i) {
   return `${i.tentative ? '可能' : ''}${i.days === 1 ? '明天' : '今天'}${i.time ? ` ${i.time}` : ''}`;
 }
 
-/**
- * Which of `n` looks a style wears this time. A style comes back every `rotation length` days, so
- * plain `day % n` would show the same one for ever when that length is a multiple of n (8 and 4).
- */
-function variantOf(env, n) {
-  const len = rotationOf(env.ctx && env.ctx.cfg && env.ctx.cfg.styles).length;
-  return ((env.day % len) + Math.floor(env.day / len)) % n;
-}
+// Which of `n` looks a style wears this time: env.day counts how often it has come back.
+const variantOf = (env, n) => Math.abs(env.day || 0) % n;
 
 module.exports = { brief, itemName, whenShort, variantOf, em, CJK_RE };
