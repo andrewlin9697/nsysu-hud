@@ -1,5 +1,15 @@
 'use strict';
-// Shared pieces of the pages: measurements, the title row, and the card shown when data is missing.
+// Shared pieces of the pages.
+//
+//   SIZE, BODY, WIDTH        points on the user's phone; BODY = height for cards and the gaps around them
+//   header(ui, env, L, w, { icon, title, sub, right? })   the title row; right defaults to the temperature
+//   message(ui, L, parent, { icon, title, text, tone?, url? })   a calm card for "nothing here" or
+//                            "couldn't load"; it fills the height that is left
+//   countdown(ui, env, parent, date, size, color)   a live timer in the pages' number font
+//
+// A page is header, SIZE.gap, cards with SIZE.gap (or ui.fill) between them, and one more gap at the
+// end: pages.js adds the button bar. Text in a column isn't squeezed by the preview as it is on the
+// phone, so give narrow columns a size from draw.js fitSize().
 
 // Points on the user's phone (352 × 351). Other iPhones differ by a few points, which the flexible
 // spacers take up; text is measured against the narrowest one.
@@ -30,8 +40,8 @@ function header(ui, env, L, w, o) {
   return row;
 }
 
-// ui.timer leaves a little air after the digits; a tighter box lines them up with the other right edges.
-const countdown = (ui, env, parent, at, size, color, o = {}) => ui.timer(parent, at, env.now, size, color, { design: 'Rounded', weight: 'medium', w: Math.ceil(ui.timerWidth(at, env.now, size) * 0.93), ...o });
+// A live countdown in the pages' number font.
+const countdown = (ui, env, parent, at, size, color, o = {}) => ui.timer(parent, at, env.now, size, color, { design: 'Rounded', weight: 'medium', ...o });
 
 // A calm card for "nothing here" or "couldn't load": icon, one line, one explanation. Fills the height.
 function message(ui, L, parent, o) {
