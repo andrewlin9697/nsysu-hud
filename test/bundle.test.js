@@ -13,9 +13,14 @@ const { ROOT, tp } = require('./helpers');
 
 const { code } = bundle({ entry: path.join(ROOT, 'src/widget/main.js'), root: ROOT, version: 'test' });
 
+// The scenario's services, plus the pictures in art/, which the phone gets from GitHub.
 function net(now, opts) {
   const a = scenarioAdapter(now, opts);
-  return (url) => a.fetch(url);
+  return (url) => {
+    const m = /\/art\/([a-z0-9-]+\.(?:jpg|png))$/.exec(url);
+    const file = m && path.join(ROOT, 'art', m[1]);
+    return file && fs.existsSync(file) ? { status: 200, bytes: fs.readFileSync(file) } : a.fetch(url);
+  };
 }
 
 test('dist/NSYSU-HUD.js is up to date with src/ (run `npm run build`)', () => {
