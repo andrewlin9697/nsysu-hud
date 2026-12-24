@@ -65,7 +65,9 @@ function describe(item, coursesCfg) {
   // "（暫定）" stays visible, but after the exam name instead of in front of it.
   const tentative = /[（(]\s*暫定\s*[）)]/.test(item.display);
   const typed = item.location ? null : (ROOM_RE.exec(item.display) || [])[0];
-  const clean = tidy(String(item.display).replace(typed || '\u0000', ' ').replace(/[（(]\s*[）)]|@/g, ' ').replace(/[（(]\s*(?:暫定|第\s*\d+\s*週)\s*[）)]/g, ' ')) || item.display;
+  const plain = tidy(String(item.display).replace(typed || '\u0000', ' ').replace(/[（(]\s*[）)]|@/g, ' ').replace(/[（(]\s*(?:暫定|第\s*\d+\s*週)\s*[）)]/g, ' ')) || item.display;
+  // "考：機車路考", "考 C++": the label already says it is an exam.
+  const clean = item.kind === 'exam' ? plain.replace(/^考\s*[:：\s]\s*(?=\S)/, '') : plain;
   const m = TYPE_RE.exec(clean);
   const type = m && item.kind === 'exam' ? m[0].replace(/\s+/g, '') : '';
   let name = clean;
