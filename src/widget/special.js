@@ -5,6 +5,7 @@
 // 換風格 puts a special view away, and walks on from the style of the day. Pure.
 
 const T = require('../lib/time');
+const HIDDEN = require('./hidden');
 
 const isDay = (d, today) => {
   const s = String(d || '');
@@ -35,7 +36,7 @@ function specialView(ctx, state) {
   if (ctx.leave && ctx.leave.active && !off.leave) views.push({ name: 'leave', id: ctx.leave.id });
   // Put away the evening before, the ticket is back on the day of the ride.
   if (ctx.ticket && ctx.ticket.active && !off.ticket) views.push({ name: 'ticket', id: `ticket:${ctx.ticket.id}:${T.diffDays(ctx.today, ctx.ticket.key)}` });
-  return views.find((v) => v.id !== hidden) || null;
+  return views.find((v) => v.id !== hidden && !HIDDEN.has(v.name)) || null;
 }
 
 module.exports = { autoStyle, specialView };

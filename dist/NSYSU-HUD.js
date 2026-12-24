@@ -1,9 +1,9 @@
-// NSYSU-HUD 主程式 v1.0.0（build 44e2c5a5fb）
+// NSYSU-HUD 主程式 v1.0.0（build 8bc879d30a）
 // 這個檔案是 `npm run build` 自動產生的，請不要直接修改；原始碼在 src/。
 // 安裝：只要把 install/HUD-Loader.js 貼到 Scriptable，它會自動下載並每天更新這個檔案。
 // https://github.com/andrewlin9697/nsysu-hud
 'use strict';
-const __HUD_BUILD__ = {"version":"1.0.0","hash":"44e2c5a5fb"};
+const __HUD_BUILD__ = {"version":"1.0.0","hash":"8bc879d30a"};
 const __HUD_MODULES__ = {
 "config/campus.json": [function (module, exports, require) {
 module.exports = {"_source":"大樓代號：教務處「各學院教室平面圖」https://oaa.nsysu.edu.tw/p/412-1003-27076.php（2026-12-25 查證：西SW 在圖資 10 樓、醫IL 在圖資 3 樓和 9 樓）。走路距離：Overture Maps 2026-12-16 的校園人行道與階梯（內含 OpenStreetMap，ODbL），以每分鐘 75 公尺、階梯加倍計算，再加進出大樓的時間。例如武嶺到電資大樓約 620 公尺，其中階梯 106 公尺。","_note":"walk 是走路分鐘數的預設值，在 App 的「設定」可以選宿舍、逐棟調整。spareMinutes 是提早多久叫你出門。翠亨各棟離電資大樓從 200 到 780 公尺都有，先取中間值。","dorms":{"wuling":"武嶺山莊","cuiheng":"翠亨山莊"},"defaultDorm":"wuling","spareMinutes":3,"buildings":{"EC":{"name":"電資大樓","codes":["工EC"],"walk":{"wuling":9,"cuiheng":6}},"CM":{"name":"管理學院","codes":["管CM"],"walk":{"wuling":8,"cuiheng":9}},"SS":{"name":"社科院","codes":["社SS"],"walk":{"wuling":8,"cuiheng":9}},"IL":{"name":"圖資大樓","codes":["醫IL","圖IL","圖資"],"walk":{"wuling":7,"cuiheng":8}},"SW":{"name":"圖資 10 樓","codes":["西SW"],"walk":{"wuling":10,"cuiheng":11}},"SC":{"name":"理學院","codes":["理SC","理PH","理CH","理BI","工MS"],"walk":{"wuling":9,"cuiheng":7}},"EN":{"name":"機電大樓","codes":["工EN","工EV"],"walk":{"wuling":8,"cuiheng":8}},"GE":{"name":"通識中心","codes":["通GE"],"walk":{"wuling":5,"cuiheng":11}},"MA":{"name":"海科院","codes":["海MA","海MB","海ME"],"walk":{"wuling":7,"cuiheng":14}},"IR":{"name":"國研大樓","codes":["國IR"],"walk":{"wuling":12,"cuiheng":10}},"LA":{"name":"文學院","codes":["文LA"],"walk":{"wuling":13,"cuiheng":19}},"FA":{"name":"藝術大樓","codes":["文FA"],"walk":{"wuling":10,"cuiheng":18}},"GM":{"name":"體育館","codes":["體GM","體育館"],"walk":{"wuling":11,"cuiheng":10}}}};
@@ -810,8 +810,30 @@ function createApp(deps) {
     if (n >= 0 && acts[n]) await acts[n]();
   }
 
+  // 「微積分小考 下週三早上十點」 → the calendar
+  async function quickAdd() {
+    const a = new sc.Alert();
+    a.title = '新增考試、作業';
+    a.message = '直接打一句話，例如「微積分小考 下週三早上十點」';
+    a.addTextField('科目、類型、日期、時間', '');
+    a.addAction('看看');
+    a.addCancelAction('取消');
+    if ((await a.presentAlert()) < 0) return;
+    const draft = deps.parseAdd(a.textFieldValue(0));
+    if (!draft.ok) { await alertBox('還差一點', draft.missing.includes('date') ? '看不出是哪一天，日期寫「下週三」或「3/12」都可以。' : '看不出要加什麼。'); return; }
+    const b = new sc.Alert();
+    b.title = draft.title;
+    b.message = draft.say;
+    b.addAction('加進行事曆');
+    b.addCancelAction('取消');
+    if ((await b.presentAlert()) < 0) return;
+    const r = await deps.addEvent(draft);
+    await alertBox(r.ok ? '加好了' : '沒有加成功', r.message);
+  }
+
   function agendaTab(ctx) {
     const f = ctx.focus;
+    if (deps.parseAdd) item({ title: '＋ 新增考試、作業', titleColor: 'blue', onSelect: () => quickAdd() });
     const raw = new Map(ctx.countdown.items.map((e) => [`cal:${e.title}|${e.startKey}`, e]));
     const all = f.items.filter((i) => i.kind !== 'macro'); // they have their own section below
     const h = f.hero;
@@ -1059,6 +1081,22 @@ function createApp(deps) {
       sw('locationOn', '寒假天氣跟著我走', '只在寒假用大概位置（約 3 公里）查天氣');
       sw('tapOpensApp', '小工具按鈕改成打開 App', '按了沒反應時再打開');
       sw('classicLarge', '大尺寸改回原本的版面', '不想每天換風格，或畫面怪怪的時候再打開');
+      if (deps.settings) {
+        const st = deps.settings();
+        section('提醒和自動換畫面');
+        const auto = (key, title, subtitle) => item({ title, subtitle, value: st.off[key] ? '關' : '開', valueColor: st.off[key] ? 'gray' : 'blue', onSelect: () => deps.saveSettings({ off: { ...st.off, [key]: !st.off[key] } }) });
+        auto('leave', '該出門了', '每天第一堂或考試，算好走路時間提醒');
+        auto('select', '選課提醒', '開始前 10 分鐘、截止前 1 小時');
+        auto('sunset', '夕陽預報', '70 分以上，日落前 40 分鐘');
+        auto('close', '收盤小卡', '收盤後第一次更新時傳一則');
+        auto('word', '天氣一句話', '前一晚 20:30，明天特別不一樣才傳');
+        auto('autoStyle', '風格跟著日子換', '考試前換成打王，節日換成當天的畫面');
+        const campus = ctx.cfg.campus || { dorms: {} };
+        const dorms = Object.keys(campus.dorms);
+        const dorm = st.dorm || campus.defaultDorm;
+        item({ title: '我住在', subtitle: '用來算走到教室要幾分鐘', value: campus.dorms[dorm] || '—', valueColor: 'blue', onSelect: () => deps.saveSettings({ dorm: dorms[(dorms.indexOf(dorm) + 1) % dorms.length] }) });
+        section('其他開關');
+      }
       const done = Object.keys(ctx.done || {}).length;
       if (done) item({ title: `恢復已完成的 ${done} 項`, subtitle: '只影響小工具，不會動到 iPhone 提醒事項', titleColor: 'blue', onSelect: () => deps.clearDone() });
     }
@@ -1178,6 +1216,8 @@ module.exports = { loadArt };
 // The row of buttons along the bottom of the large widget. On the main view it opens a page, changes
 // the style or refreshes; on a page it switches between pages. The tools page has an icon. `look` adapts it to the style.
 
+const HIDDEN = require('./hidden');
+
 const TABS = [['main', '重點'], ['agenda', '行程'], ['class', '課表'], ['stocks', '台股'], ['weather', '天氣']];
 const HEIGHT = 28;
 
@@ -1207,14 +1247,14 @@ function addBar(ui, w, env, look = {}) {
     cell(`tab:${tab}`, name, (s, f) => ui.text(s, name, 12.5, f, { weight: 'semibold', scale: 0.8 }), tab === env.tab);
   }
   const symbol = (id, label, name, on) => cell(id, label, (s, f) => { ui.fill(s); ui.icon(s, name, 14, f); ui.fill(s); }, on, 32);
-  symbol('tab:tools', '工具', 'timer', env.tab === 'tools');
+  if (!HIDDEN.has('tools')) symbol('tab:tools', '工具', 'timer', env.tab === 'tools');
   if (main) symbol('style:next', '換風格', 'paintbrush.fill', false);
   symbol('refresh', '重新整理', 'arrow.clockwise', false);
   return line;
 }
 
 module.exports = { addBar, TABS, HEIGHT };
-}, {}],
+}, {"./hidden":"src/widget/hidden.js"}],
 
 "src/widget/close-card.js": [function (module, exports, require) {
 'use strict';
@@ -2587,6 +2627,13 @@ function gameView(game, now, nextExam) {
 module.exports = { ITEMS, EXAM_XP, emptyGame, cleanGame, gain, xpFor, levelOf, settle, gameView };
 }, {"../lib/time":"src/lib/time.js"}],
 
+"src/widget/hidden.js": [function (module, exports, require) {
+'use strict';
+// Parts of the second round that aren't finished yet. They are in the code and tested, but the widget
+// doesn't show them; whoever finishes one takes it off this list.
+module.exports = new Set(['campus', 'metro', 'neon', 'leave', 'ticket', 'tools', 'webapp']);
+}, {}],
+
 "src/widget/large.js": [function (module, exports, require) {
 'use strict';
 // The large widget: today's style (or the dim night view, or an opened page), always with a way back
@@ -3593,6 +3640,7 @@ const { renderLock } = require('./lock');
 const { cleanState, applyAction } = require('./state');
 const { PREFIX, reminderPlan, planSignature } = require('./reminders');
 const DEFAULTS = require('./config-defaults');
+const HIDDEN = require('./hidden');
 const { nextBoundary } = require('./mode');
 const { SHOW_BEFORE_MIN } = require('./leave');
 const { NAMES: STYLE_NAMES } = require('./rotation');
@@ -3778,7 +3826,9 @@ async function load(adapter, opts = {}) {
   const how = { cacheOnly: !!opts.cacheOnly, quick: !!opts.quick };
   const cfg = await loadConfig(adapter, { ...how, forceRefresh: !!opts.forceConfig });
   const data = await loadWidgetData(adapter, cfg, { ...how, forceRefresh: !!opts.forceRefresh, state });
-  return { cfg, data, state, ctx: buildContext(adapter.now(), cfg, data) };
+  // Something may have been ticked off while the network was busy: draw with the state of now.
+  const latest = readState(adapter);
+  return { cfg, data, state: latest, ctx: buildContext(adapter.now(), cfg, { ...data, state: latest }) };
 }
 
 // 打王記分: exams that are over turn into treasure. The first time, this term's earlier ones count too.
@@ -4085,7 +4135,7 @@ async function run(opts = {}) {
     // The page in a web view; the native list stays for the switch in the settings, and in case the page
     // can't be shown.
     let closed = null;
-    if (!state.state.classicApp && sc.WebView) {
+    if (!state.state.classicApp && sc.WebView && !HIDDEN.has('webapp')) {
       try {
         app = createWebApp({ ...deps, toggleFlag: deps.setFlag, updateScript: deps.update });
         const done = app.present();
@@ -4127,7 +4177,7 @@ async function run(opts = {}) {
 }
 
 module.exports = { run, version: BUILD.version, build: BUILD, familyOf, scriptableGlobals };
-}, {"../lib/time":"src/lib/time.js","./constants":"src/widget/constants.js","./data":"src/widget/data.js","./context":"src/widget/context.js","./layout":"src/widget/layout.js","./render-widget":"src/widget/render-widget.js","./app":"src/widget/app.js","./adapter-scriptable":"src/widget/adapter-scriptable.js","./large":"src/widget/large.js","./art":"src/widget/art.js","./lock":"src/widget/lock.js","./state":"src/widget/state.js","./reminders":"src/widget/reminders.js","./config-defaults":"src/widget/config-defaults.js","./mode":"src/widget/mode.js","./leave":"src/widget/leave.js","./rotation":"src/widget/rotation.js","./webapp":"src/widget/webapp.js","./tools":"src/widget/tools.js","./game":"src/widget/game.js","./close-card":"src/widget/close-card.js","./countdown":"src/widget/countdown.js","./focus":"src/widget/focus.js","./quick-add":"src/widget/quick-add.js"}],
+}, {"../lib/time":"src/lib/time.js","./constants":"src/widget/constants.js","./data":"src/widget/data.js","./context":"src/widget/context.js","./layout":"src/widget/layout.js","./render-widget":"src/widget/render-widget.js","./app":"src/widget/app.js","./adapter-scriptable":"src/widget/adapter-scriptable.js","./large":"src/widget/large.js","./art":"src/widget/art.js","./lock":"src/widget/lock.js","./state":"src/widget/state.js","./reminders":"src/widget/reminders.js","./config-defaults":"src/widget/config-defaults.js","./hidden":"src/widget/hidden.js","./mode":"src/widget/mode.js","./leave":"src/widget/leave.js","./rotation":"src/widget/rotation.js","./webapp":"src/widget/webapp.js","./tools":"src/widget/tools.js","./game":"src/widget/game.js","./close-card":"src/widget/close-card.js","./countdown":"src/widget/countdown.js","./focus":"src/widget/focus.js","./quick-add":"src/widget/quick-add.js"}],
 
 "src/widget/market.js": [function (module, exports, require) {
 'use strict';
@@ -7029,14 +7079,15 @@ module.exports = { renderWidget, renderError, makeTheme, PALETTE };
 // the 換風格 button moves on to the next one until midnight. Pure.
 
 const T = require('../lib/time');
+const HIDDEN = require('./hidden');
 
 const DEFAULT_ROTATION = ['aurora', 'wave', 'orbit', 'campus', 'metro', 'neon', 'bay', 'rpg', 'play', 'poster', 'bento'];
 const NAMES = { aurora: '極光', wave: '邏輯波形', orbit: '星球軌道', bay: '西子灣', rpg: '打王', play: '正在播放', poster: '大字海報', bento: '資訊磚', campus: '校園夜景', metro: '捷運路線', neon: '雨夜霓虹', night: '深夜', classic: '原本的版面',
   leave: '該出門了', ticket: '高鐵車票', xmas: '聖誕節', fire: '跨年', spring: '春節', school: '開學' };
 
 function rotationOf(cfg) {
-  const list = (cfg && Array.isArray(cfg.rotation) ? cfg.rotation : DEFAULT_ROTATION).filter((k, i, a) => DEFAULT_ROTATION.includes(k) && a.indexOf(k) === i);
-  return list.length ? list : DEFAULT_ROTATION;
+  const list = (cfg && Array.isArray(cfg.rotation) ? cfg.rotation : DEFAULT_ROTATION).filter((k, i, a) => DEFAULT_ROTATION.includes(k) && !HIDDEN.has(k) && a.indexOf(k) === i);
+  return list.length ? list : DEFAULT_ROTATION.filter((k) => !HIDDEN.has(k));
 }
 
 function dayNumber(dateKey) {
@@ -7056,7 +7107,7 @@ function styleFor(dateKey, cfg, state = {}, first = null) {
   const n = dayNumber(dateKey);
   const len = usable.length;
   const today = usable.map((_, k) => ({ name: usable[(((n + k) % len) + len) % len], day: Math.floor((n + k) / len) }));
-  const order = first && NAMES[first] && fine(first) ? [{ name: first, day: Math.abs(n), first: true }, ...today.filter((s) => s.name !== first)] : today;
+  const order = first && NAMES[first] && !HIDDEN.has(first) && fine(first) ? [{ name: first, day: Math.abs(n), first: true }, ...today.filter((s) => s.name !== first)] : today;
   if (!order.length) return { name: 'classic', index: 0, day: 0 };
   const taps = state.style && state.style.date === dateKey ? state.style.n || 0 : 0;
   const i = ((taps % order.length) + order.length) % order.length;
@@ -7065,7 +7116,7 @@ function styleFor(dateKey, cfg, state = {}, first = null) {
 }
 
 module.exports = { DEFAULT_ROTATION, NAMES, rotationOf, styleFor };
-}, {"../lib/time":"src/lib/time.js"}],
+}, {"../lib/time":"src/lib/time.js","./hidden":"src/widget/hidden.js"}],
 
 "src/widget/schedule.js": [function (module, exports, require) {
 'use strict';
@@ -7322,6 +7373,7 @@ module.exports = { dayInfo, examWeekOf, inRange, termProgress, keyDates };
 // 換風格 puts a special view away, and walks on from the style of the day. Pure.
 
 const T = require('../lib/time');
+const HIDDEN = require('./hidden');
 
 const isDay = (d, today) => {
   const s = String(d || '');
@@ -7352,11 +7404,11 @@ function specialView(ctx, state) {
   if (ctx.leave && ctx.leave.active && !off.leave) views.push({ name: 'leave', id: ctx.leave.id });
   // Put away the evening before, the ticket is back on the day of the ride.
   if (ctx.ticket && ctx.ticket.active && !off.ticket) views.push({ name: 'ticket', id: `ticket:${ctx.ticket.id}:${T.diffDays(ctx.today, ctx.ticket.key)}` });
-  return views.find((v) => v.id !== hidden) || null;
+  return views.find((v) => v.id !== hidden && !HIDDEN.has(v.name)) || null;
 }
 
 module.exports = { autoStyle, specialView };
-}, {"../lib/time":"src/lib/time.js"}],
+}, {"../lib/time":"src/lib/time.js","./hidden":"src/widget/hidden.js"}],
 
 "src/widget/state.js": [function (module, exports, require) {
 'use strict';

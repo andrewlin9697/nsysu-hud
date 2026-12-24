@@ -3,6 +3,7 @@
 // The classic layout has its own soak test (soak.test.js); this one covers the daily styles.
 const test = require('node:test');
 const assert = require('node:assert/strict');
+require('../src/widget/hidden').clear(); // the rules are tested with everything visible
 const T = require('../src/lib/time');
 const S = require('../src/dev/scenario');
 const { createFakeAdapter } = require('../src/dev/fake-adapter');

@@ -9,6 +9,7 @@ const { runBundle } = require('../src/dev/run-bundle');
 const { widgetTexts, tapTargets } = require('../src/dev/fake-scriptable');
 const { scenarioAdapter, calendarEvents } = require('../src/dev/scenario');
 const { ROOT, tp } = require('./helpers');
+const HIDDEN = require('../src/widget/hidden');
 
 const { code } = bundle({ entry: path.join(ROOT, 'src/widget/main.js'), root: ROOT, version: 'test' });
 
@@ -45,7 +46,7 @@ test('換風格: the button run only saves, the next redraw wears another style 
 test('page buttons: opening a page, switching, and falling back to the main view later', async () => {
   const p = phone();
   const main = tapTargets((await p.run('2026-10-22 10:35')).record.widget).map((t) => t.id).filter(Boolean);
-  for (const id of ['tab:agenda', 'tab:class', 'tab:stocks', 'tab:weather', 'tab:tools', 'style:next', 'refresh']) assert.ok(main.includes(id), id);
+  for (const id of ['tab:agenda', 'tab:class', 'tab:stocks', 'tab:weather', ...(HIDDEN.has('tools') ? [] : ['tab:tools']), 'style:next', 'refresh']) assert.ok(main.includes(id), id);
   await p.tap('2026-10-22 10:36', 'tab:weather');
   assert.equal(p.state().tab, 'weather');
   const page = await p.run('2026-10-22 10:36');
@@ -158,7 +159,7 @@ test('closing card: one notification with the numbers, by the first refresh afte
   assert.equal(cards(await p.run('2026-10-22 13:51')).length, 0);
 });
 
-test('time to go: the widget switches by itself, 換風格 brings the usual look back', async () => {
+test('time to go: the widget switches by itself, 換風格 brings the usual look back', { skip: HIDDEN.has('leave') && 'the view is not finished yet' }, async () => {
   const p = phone();
   assert.equal((await p.run('2026-10-23 08:20')).result.style, 'rpg'); // an exam tomorrow
   const go = await p.run('2026-10-23 08:35');
