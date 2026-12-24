@@ -1,9 +1,9 @@
-// NSYSU-HUD 主程式 v1.0.0（build dc7a882d19）
+// NSYSU-HUD 主程式 v1.0.0（build f0017f6745）
 // 這個檔案是 `npm run build` 自動產生的，請不要直接修改；原始碼在 src/。
 // 安裝：只要把 install/HUD-Loader.js 貼到 Scriptable，它會自動下載並每天更新這個檔案。
 // https://github.com/andrewlin9697/nsysu-hud
 'use strict';
-const __HUD_BUILD__ = {"version":"1.0.0","hash":"dc7a882d19"};
+const __HUD_BUILD__ = {"version":"1.0.0","hash":"f0017f6745"};
 const __HUD_MODULES__ = {
 "config/campus.json": [function (module, exports, require) {
 module.exports = {"_source":"大樓代號：教務處「各學院教室平面圖」https://oaa.nsysu.edu.tw/p/412-1003-27076.php（2026-12-25 查證：西SW 在圖資 10 樓、醫IL 在圖資 3 樓和 9 樓）。走路距離：Overture Maps 2026-12-16 的校園人行道與階梯（內含 OpenStreetMap，ODbL），以每分鐘 75 公尺、階梯加倍計算，再加進出大樓的時間。例如武嶺到電資大樓約 620 公尺，其中階梯 106 公尺。","_note":"walk 是走路分鐘數的預設值，在 App 的「設定」可以選宿舍、逐棟調整。spareMinutes 是提早多久叫你出門。翠亨各棟離電資大樓從 200 到 780 公尺都有，先取中間值。","dorms":{"wuling":"武嶺山莊","cuiheng":"翠亨山莊"},"defaultDorm":"wuling","spareMinutes":3,"buildings":{"EC":{"name":"電資大樓","codes":["工EC"],"walk":{"wuling":9,"cuiheng":6}},"CM":{"name":"管理學院","codes":["管CM"],"walk":{"wuling":8,"cuiheng":9}},"SS":{"name":"社科院","codes":["社SS"],"walk":{"wuling":8,"cuiheng":9}},"IL":{"name":"圖資大樓","codes":["醫IL","圖IL","圖資"],"walk":{"wuling":7,"cuiheng":8}},"SW":{"name":"圖資 10 樓","codes":["西SW"],"walk":{"wuling":10,"cuiheng":11}},"SC":{"name":"理學院","codes":["理SC","理PH","理CH","理BI","工MS"],"walk":{"wuling":9,"cuiheng":7}},"EN":{"name":"機電大樓","codes":["工EN","工EV"],"walk":{"wuling":8,"cuiheng":8}},"GE":{"name":"通識中心","codes":["通GE"],"walk":{"wuling":5,"cuiheng":11}},"MA":{"name":"海科院","codes":["海MA","海MB","海ME"],"walk":{"wuling":7,"cuiheng":14}},"IR":{"name":"國研大樓","codes":["國IR"],"walk":{"wuling":12,"cuiheng":10}},"LA":{"name":"文學院","codes":["文LA"],"walk":{"wuling":13,"cuiheng":19}},"FA":{"name":"藝術大樓","codes":["文FA"],"walk":{"wuling":10,"cuiheng":18}},"GM":{"name":"體育館","codes":["體GM","體育館"],"walk":{"wuling":11,"cuiheng":10}}}};
@@ -6225,9 +6225,13 @@ function umbrellaAdvice(ctx) {
 // The line under sunrise / sunset: { live } a countdown, or { text }.
 function sunLine(ctx) {
   const s = ctx.sun;
-  if (s.minutes > 0 && s.minutes <= LIVE_MIN) return { live: s.nextAt, text: s.next === 'sunset' ? '後日落' : '後日出' };
+  // 夕陽預報: tonight's score, from the evening on tomorrow's.
+  const q = ctx.sunset && T.diffDays(ctx.today, ctx.sunset.key) <= 1 ? ctx.sunset : null;
+  const tonight = q && q.key === ctx.today;
+  if (s.minutes > 0 && s.minutes <= LIVE_MIN) return { live: s.nextAt, text: s.next === 'sunset' ? `後日落${tonight ? `・${q.score} 分` : ''}` : '後日出' };
   const uv = ctx.weather.sun;
   if (uv && s.next === 'sunset') return { text: `UV ${uv.uv} ${uv.kind === 'strong' ? '很強' : '曬太陽'} ${T.minutesToHm(uv.start)}–${T.minutesToHm(uv.end)}` };
+  if (q && (tonight ? s.next === 'sunset' : ctx.now > s.sunset)) return { text: `${tonight ? '今天' : '明天'}夕陽 ${q.score} 分，${q.label}` };
   if (s.next === 'sunset') return { text: s.cloud == null ? `日出 ${T.hm(s.sunrise)}` : `日落時雲量 ${s.cloud}%` };
   return { text: `${ctx.now < s.sunrise ? '日落' : '今天日落'} ${T.hm(s.sunset)}` };
 }

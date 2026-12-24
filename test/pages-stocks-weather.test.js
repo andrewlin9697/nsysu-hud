@@ -297,14 +297,14 @@ test('the umbrella: whether and when, today by day, tonight and tomorrow in the 
 test('the sun: a live countdown in the last three hours, otherwise the UV window or the clouds', async () => {
   const sun = async (when, scenario) => M.weatherModel(await ctxAt(when, { scenario })).sun;
   const dusk = await sun('2026-10-21T16:30');
-  assert.deepEqual([T.hm(dusk.line.live), dusk.line.text, dusk.position.up], ['17:24', '後日落', true]);
+  assert.deepEqual([T.hm(dusk.line.live), dusk.line.text.replace(/\d+ 分/, 'N 分'), dusk.position.up], ['17:24', '後日落・N 分', true]);
   assert.ok(dusk.position.at > 0.9);
   assert.equal(count(draw(await ctxAt('2026-10-21T16:30'), 'weather'), 'date'), 1);
   assert.equal(count(draw(await ctxAt('2026-10-21T12:30'), 'weather'), 'date'), 0);
   assert.match((await sun('2026-10-24T08:20', DRY)).line.text, /^UV \d+ (很強|曬太陽) \d\d:\d\d–\d\d:\d\d$/);
-  assert.match((await sun('2026-10-24T14:20', { weather: { rain: { x: {} }, uvPeak: 1 } })).line.text, /^日落時雲量 \d+%$/);
+  assert.match((await sun('2026-10-24T14:20', { weather: { rain: { x: {} }, uvPeak: 1 } })).line.text, /^今天夕陽 \d+ 分，(?:很漂亮|值得去看|普通|不太行|看不到)$/);
   const night = await sun('2026-10-23T23:00');
-  assert.deepEqual([night.next, night.line.text, night.position.up, Math.round(night.position.at * 100)], ['sunrise', '今天日落 17:24', false, 45]);
+  assert.deepEqual([night.next, night.line.text.replace(/\d+ 分，.*/, 'N 分'), night.position.up, Math.round(night.position.at * 100)], ['sunrise', '明天夕陽 N 分', false, 45]);
   const early = await sun('2026-10-23T04:00');
   assert.deepEqual([early.line.text, Math.round(early.position.at * 100)], ['後日出', 84]);
 });
