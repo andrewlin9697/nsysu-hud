@@ -4,8 +4,9 @@
 
 const T = require('../lib/time');
 
-const DEFAULT_ROTATION = ['aurora', 'wave', 'orbit', 'bay', 'rpg', 'play', 'poster', 'bento'];
-const NAMES = { aurora: '極光', wave: '邏輯波形', orbit: '星球軌道', bay: '西子灣', rpg: '打王', play: '正在播放', poster: '大字海報', bento: '資訊磚', night: '深夜', classic: '原本的版面' };
+const DEFAULT_ROTATION = ['aurora', 'wave', 'orbit', 'campus', 'metro', 'neon', 'bay', 'rpg', 'play', 'poster', 'bento'];
+const NAMES = { aurora: '極光', wave: '邏輯波形', orbit: '星球軌道', bay: '西子灣', rpg: '打王', play: '正在播放', poster: '大字海報', bento: '資訊磚', campus: '校園夜景', metro: '捷運路線', neon: '雨夜霓虹', night: '深夜', classic: '原本的版面',
+  leave: '該出門了', ticket: '高鐵車票', xmas: '聖誕節', fire: '跨年', spring: '春節', school: '開學' };
 
 function rotationOf(cfg) {
   const list = (cfg && Array.isArray(cfg.rotation) ? cfg.rotation : DEFAULT_ROTATION).filter((k, i, a) => DEFAULT_ROTATION.includes(k) && a.indexOf(k) === i);

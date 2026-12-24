@@ -9,4 +9,6 @@ module.exports = {
   'macro-events': require('../../config/macro-events.json'),
   youbike: require('../../config/youbike.json'),
   styles: require('../../config/styles.json'),
+  campus: require('../../config/campus.json'),
+  foods: require('../../config/foods.json'),
 };

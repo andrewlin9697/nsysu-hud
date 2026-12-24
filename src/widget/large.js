@@ -18,6 +18,15 @@ const STYLES = {
   poster: require('./styles/poster'),
   bento: require('./styles/bento'),
   night: require('./styles/night'),
+  campus: require('./styles/campus'),
+  leave: require('./styles/campus').leave,
+  metro: require('./styles/metro'),
+  neon: require('./styles/neon'),
+  ticket: require('./styles/ticket'),
+  xmas: require('./styles/festival').scene('xmas'),
+  fire: require('./styles/festival').scene('fire'),
+  spring: require('./styles/festival').scene('spring'),
+  school: require('./styles/festival').scene('school'),
 };
 
 // Which style is on: the dim night view from midnight to 06:00 (until 換風格 is tapped), otherwise

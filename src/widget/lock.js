@@ -29,7 +29,7 @@ function shortWhen(h) {
   return h.when || h.label;
 }
 
-const SHORT_VERB = { 後上課: '上課', 後下課: '下課', 後開始: '開始', 後結束: '結束', 後開放: '開放', 後到: '到期' };
+const SHORT_VERB = { 後上課: '上課', 後下課: '下課', 後開始: '開始', 後結束: '結束', 後開放: '開放', 後到: '到期', 後開車: '開車' };
 
 // → { value 0–1, big, small, target? } for the circular widget.
 function circleContent(ctx, param) {

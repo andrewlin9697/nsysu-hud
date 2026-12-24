@@ -25,6 +25,8 @@ function loadConfigs() {
     youbike: readJson('config/youbike.json'),
     notices: readJson('config/notices.json'),
     styles: readJson('config/styles.json'),
+    campus: readJson('config/campus.json'),
+    foods: readJson('config/foods.json'),
   };
 }
 
@@ -166,8 +168,11 @@ const DEMO_EVENTS = [
 ];
 const DEMO_REMINDERS = [['r1', '交 C++ 作業 5', '2026-12-23T23:59', true], ['r2', '還圖書館的書', '2026-10-23T00:00', false], ['r3', '繳宿舍費', '2026-10-26T00:00', false], ['r4', '訂回家的車票', '2026-12-29T00:00', false]];
 
+// The way home for the holidays, and one next to an exam.
+const DEMO_RIDES = [['高鐵 0653 左營 14:55　7車12A', '2026-12-28T14:55', '2026-12-28T16:30'], ['高鐵 1322 左營→台中 18:10 3車5E', '2027-01-08T18:10', '2027-01-08T19:05']];
+
 function demoAdapter(now, opts = {}) {
-  const extra = DEMO_EVENTS.map(([title, start, end, location]) => ({ title, start: T.parseTime(start), end: T.parseTime(end), allDay: false, location: location || null, notes: null, calendar: '個人' }));
+  const extra = [...DEMO_EVENTS, ...(opts.rides ? DEMO_RIDES : [])].map(([title, start, end, location]) => ({ title, start: T.parseTime(start), end: T.parseTime(end), allDay: false, location: location || null, notes: null, calendar: '個人' }));
   const a = scenarioAdapter(now, { ...opts, calendar: [...calendarEvents(), ...extra] });
   a.reminders = async (from, to) => DEMO_REMINDERS.map(([id, title, due, hasTime]) => ({ id, title, due: T.parseTime(due), hasTime, list: '提醒事項' })).filter((r) => r.due >= from && r.due < to);
   return a;

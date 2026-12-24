@@ -1,12 +1,20 @@
-// NSYSU-HUD 主程式 v1.0.0（build 4a73930d4a）
+// NSYSU-HUD 主程式 v1.0.0（build b073abf06c）
 // 這個檔案是 `npm run build` 自動產生的，請不要直接修改；原始碼在 src/。
 // 安裝：只要把 install/HUD-Loader.js 貼到 Scriptable，它會自動下載並每天更新這個檔案。
 // https://github.com/andrewlin9697/nsysu-hud
 'use strict';
-const __HUD_BUILD__ = {"version":"1.0.0","hash":"4a73930d4a"};
+const __HUD_BUILD__ = {"version":"1.0.0","hash":"b073abf06c"};
 const __HUD_MODULES__ = {
+"config/campus.json": [function (module, exports, require) {
+module.exports = {"_source":"大樓代號：教務處「各學院教室平面圖」https://oaa.nsysu.edu.tw/p/412-1003-27076.php（2026-12-25 查證：西SW 在圖資 10 樓、醫IL 在圖資 3 樓和 9 樓）。走路距離：Overture Maps 2026-12-16 的校園人行道與階梯（內含 OpenStreetMap，ODbL），以每分鐘 75 公尺、階梯加倍計算，再加進出大樓的時間。例如武嶺到電資大樓約 620 公尺，其中階梯 106 公尺。","_note":"walk 是走路分鐘數的預設值，在 App 的「設定」可以選宿舍、逐棟調整。spareMinutes 是提早多久叫你出門。翠亨各棟離電資大樓從 200 到 780 公尺都有，先取中間值。","dorms":{"wuling":"武嶺山莊","cuiheng":"翠亨山莊"},"defaultDorm":"wuling","spareMinutes":3,"buildings":{"EC":{"name":"電資大樓","codes":["工EC"],"walk":{"wuling":9,"cuiheng":6}},"CM":{"name":"管理學院","codes":["管CM"],"walk":{"wuling":8,"cuiheng":9}},"SS":{"name":"社科院","codes":["社SS"],"walk":{"wuling":8,"cuiheng":9}},"IL":{"name":"圖資大樓","codes":["醫IL","圖IL","圖資"],"walk":{"wuling":7,"cuiheng":8}},"SW":{"name":"圖資 10 樓","codes":["西SW"],"walk":{"wuling":10,"cuiheng":11}},"SC":{"name":"理學院","codes":["理SC","理PH","理CH","理BI","工MS"],"walk":{"wuling":9,"cuiheng":7}},"EN":{"name":"機電大樓","codes":["工EN","工EV"],"walk":{"wuling":8,"cuiheng":8}},"GE":{"name":"通識中心","codes":["通GE"],"walk":{"wuling":5,"cuiheng":11}},"MA":{"name":"海科院","codes":["海MA","海MB","海ME"],"walk":{"wuling":7,"cuiheng":14}},"IR":{"name":"國研大樓","codes":["國IR"],"walk":{"wuling":12,"cuiheng":10}},"LA":{"name":"文學院","codes":["文LA"],"walk":{"wuling":13,"cuiheng":19}},"FA":{"name":"藝術大樓","codes":["文FA"],"walk":{"wuling":10,"cuiheng":18}},"GM":{"name":"體育館","codes":["體GM","體育館"],"walk":{"wuling":11,"cuiheng":10}}}};
+}, {}],
+
 "config/courses.json": [function (module, exports, require) {
 module.exports = {"_source":"NSYSU-OpenDev NSYSUCourseAPI 1151/20261021_160131/all.json（2026-10-22 取得），課號與教室已核對","semester":"1151","timezone":"Asia/Taipei","periods":{"1":["08:10","09:00"],"2":["09:10","10:00"],"3":["10:10","11:00"],"4":["11:10","12:00"],"5":["13:10","14:00"],"6":["14:10","15:00"],"7":["15:10","16:00"],"8":["16:10","17:00"],"9":["17:10","18:00"],"C":["12:10","13:00"]},"courses":[{"id":"EE1700B","name":"數位系統設計","short":"數位設計","nameEn":"Design of Digital Systems","teacher":"王朝欽","weekday":1,"periods":"234","room":"工EC 3009","building":"EC"},{"id":"CHEM115","name":"學術英語：化學實驗寫作與表達","short":"英語化學","nameEn":"Academic Writing for Experimental Reports in Chemistry","teacher":"傅安德","weekday":1,"periods":"567","room":"西SW 1007","building":"SW"},{"id":"GENL0001J","name":"中文思辨與表達（一）","short":"中文思辨","nameEn":"Critical Thinking and Expression in Chinese (I)","teacher":"陳明聖","weekday":2,"periods":"234","room":"醫IL 3017","building":"IL"},{"id":"GESP408","name":"國際商務領導英語（高級）","short":"商務英文","nameEn":"English for International Business Leadership (Advanced)","teacher":"傅安德","weekday":2,"periods":"567","room":"管CM 1019","building":"CM"},{"id":"EE1300B","name":"計算機概論","short":"計概","nameEn":"Introduction to Computers","teacher":"翁愷貽","weekday":3,"periods":"234","room":"工EC 2002","building":"EC"},{"id":"EE1301B","name":"計算機程式","short":"C++","nameEn":"Computer Programming","teacher":"魏家博","weekday":4,"periods":"234","room":"工EC 3014","building":"EC"},{"id":"EE1003B","name":"微積分（一）","short":"微積分","nameEn":"Calculus (I)","teacher":"陳美如","weekday":5,"periods":"234","room":"工EC 2011","building":"EC"},{"id":"PHY102E","name":"普通物理（一）","short":"普物","nameEn":"General Physics (I)","teacher":"岩本祥","weekday":5,"periods":"567","room":"工EC 3013","building":"EC"}],"buildingToYouBike":{"EC":"501209051","CM":"501209039","SW":"501209070","IL":"501209052","_note":"EC=工學院、CM=管理學院（社科院與管院之間的站）。SW、IL 沒有確認過最近的站，先用西灣藝廊、圖資大樓，之後可改。"}};
+}, {}],
+
+"config/foods.json": [function (module, exports, require) {
+module.exports = {"_source":"起始清單：Overture Maps 2026-12-16 公開資料裡，哈瑪星到西子灣一帶可信度 0.9 以上的店家。沒有逐家確認是否還在營業，請在 App 的「工具」換成自己常吃的；在 App 改過之後就以手機上的清單為準。","list":["鐵男食堂","胖師傅小火鍋","福鴻現炒羊肉","拾壹船麵","汕頭莊陽春麵","丹丹漢堡","珍飽便當","美食自助餐館","新海灣手工拉麵","小豆町食堂","哈瑪星土魠魚羹","八方雲集","大丸麵食家","米栗豆鍋燒麵","岡本烏龍麵","驛站食堂"]};
 }, {}],
 
 "config/location.json": [function (module, exports, require) {
@@ -22,7 +30,7 @@ module.exports = {"_source":"中山大學教務處 115 學年度行事曆中文�
 }, {}],
 
 "config/styles.json": [function (module, exports, require) {
-module.exports = {"_note":"大尺寸小工具的風格輪替：照順序每天換一套。想拿掉哪一套就刪掉那一行；全部刪掉會用預設的 8 套。可用的名稱：aurora 極光、wave 邏輯波形、orbit 星球軌道、bay 西子灣、rpg 打王、play 正在播放、poster 大字海報、bento 資訊磚。","rotation":["aurora","wave","orbit","bay","rpg","play","poster","bento"]};
+module.exports = {"_note":"大尺寸小工具的風格輪替：照順序每天換一套。想拿掉哪一套就刪掉那一行；全部刪掉會用預設的 11 套。可用的名稱：aurora 極光、wave 邏輯波形、orbit 星球軌道、campus 校園夜景、metro 捷運路線、neon 雨夜霓虹、bay 西子灣、rpg 打王、play 正在播放、poster 大字海報、bento 資訊磚。","rotation":["aurora","wave","orbit","campus","metro","neon","bay","rpg","play","poster","bento"]};
 }, {}],
 
 "config/watchlist.json": [function (module, exports, require) {
@@ -1147,7 +1155,7 @@ module.exports = { loadArt };
 "src/widget/bar.js": [function (module, exports, require) {
 'use strict';
 // The row of buttons along the bottom of the large widget. On the main view it opens a page, changes
-// the style or refreshes; on a page it switches between pages. `look` adapts it to the style.
+// the style or refreshes; on a page it switches between pages. The tools page has an icon. `look` adapts it to the style.
 
 const TABS = [['main', '重點'], ['agenda', '行程'], ['class', '課表'], ['stocks', '台股'], ['weather', '天氣']];
 const HEIGHT = 28;
@@ -1177,8 +1185,10 @@ function addBar(ui, w, env, look = {}) {
     if (main && tab === 'main') continue;
     cell(`tab:${tab}`, name, (s, f) => ui.text(s, name, 12.5, f, { weight: 'semibold', scale: 0.8 }), tab === env.tab);
   }
-  if (main) cell('style:next', '換風格', (s, f) => { ui.fill(s); ui.icon(s, 'paintbrush.fill', 14, f); ui.fill(s); }, false, 34);
-  cell('refresh', '重新整理', (s, f) => { ui.fill(s); ui.icon(s, 'arrow.clockwise', 14, f); ui.fill(s); }, false, 34);
+  const symbol = (id, label, name, on) => cell(id, label, (s, f) => { ui.fill(s); ui.icon(s, name, 14, f); ui.fill(s); }, on, 32);
+  symbol('tab:tools', '工具', 'timer', env.tab === 'tools');
+  if (main) symbol('style:next', '換風格', 'paintbrush.fill', false);
+  symbol('refresh', '重新整理', 'arrow.clockwise', false);
   return line;
 }
 
@@ -1197,8 +1207,10 @@ module.exports = {
   'macro-events': require('../../config/macro-events.json'),
   youbike: require('../../config/youbike.json'),
   styles: require('../../config/styles.json'),
+  campus: require('../../config/campus.json'),
+  foods: require('../../config/foods.json'),
 };
-}, {"../../config/courses.json":"config/courses.json","../../config/semester.json":"config/semester.json","../../config/location.json":"config/location.json","../../config/watchlist.json":"config/watchlist.json","../../config/macro-events.json":"config/macro-events.json","../../config/youbike.json":"config/youbike.json","../../config/styles.json":"config/styles.json"}],
+}, {"../../config/courses.json":"config/courses.json","../../config/semester.json":"config/semester.json","../../config/location.json":"config/location.json","../../config/watchlist.json":"config/watchlist.json","../../config/macro-events.json":"config/macro-events.json","../../config/youbike.json":"config/youbike.json","../../config/styles.json":"config/styles.json","../../config/campus.json":"config/campus.json","../../config/foods.json":"config/foods.json"}],
 
 "src/widget/constants.js": [function (module, exports, require) {
 'use strict';
@@ -1213,7 +1225,7 @@ module.exports = {
   PAGES_BASE,
   BUNDLE_URL: `${RAW_BASE}/dist/NSYSU-HUD.js`,
   REPO_URL: `https://github.com/${REPO}`,
-  CONFIG_NAMES: ['courses', 'semester', 'location', 'watchlist', 'macro-events', 'youbike', 'styles'],
+  CONFIG_NAMES: ['courses', 'semester', 'location', 'watchlist', 'macro-events', 'youbike', 'styles', 'campus', 'foods'],
   CONFIG_TTL_MIN: 6 * 60,
 };
 }, {}],
@@ -1236,7 +1248,11 @@ const G = require('./agenda');
 const N = require('./notice-view');
 const Q = require('./air');
 const D = require('./market');
-const { buildFocus } = require('./focus');
+const { buildFocus, describe } = require('./focus');
+const { leaveInfo } = require('./leave');
+const { ticketInfo } = require('./ticket');
+const { gameView } = require('./game');
+const { studyView, foodView, foodsOf } = require('./tools');
 
 const WEATHER_STALE_MIN = 180;
 const STOCK_STALE_MIN = 20;
@@ -1405,6 +1421,7 @@ function buildContext(now, cfg, data = {}) {
     tomorrowBlocks,
     term: safe(() => termProgress(today, sem), null),
     done: (data.state && data.state.done) || {},
+    settings: (data.state && data.state.settings) || {},
     airNow: safe(() => airInfo(data.air, now), null),
     sun: null,
     market: { events: safe(() => marketDates(data.market, cfg.watchlist || {}, now), []) },
@@ -1412,12 +1429,19 @@ function buildContext(now, cfg, data = {}) {
   };
   ctx.sun = safe(() => W.sunTimes(ctx.weather.wx, now), null);
   ctx.stocks.history = data.stockHistory && typeof data.stockHistory === 'object' ? data.stockHistory : {};
+  ctx.examList = safe(() => items.filter((e) => e.kind === 'exam').map((e) => ({ e, d: describe(e, courses) })), []);
+  ctx.leave = safe(() => leaveInfo(ctx, ctx.examList), null);
+  ctx.ticket = safe(() => ticketInfo(events, now, items), null);
+  ctx.study = studyView(data.state, now);
+  ctx.food = foodView(data.state, foodsOf(cfg, ctx.settings), now);
+  const nextExam = ctx.examList.find(({ e }) => !e.uncertain && e.end > now);
+  ctx.game = safe(() => gameView(data.state && data.state.game, now, nextExam && { id: `cal:${nextExam.e.title}|${nextExam.e.startKey}`, name: nextExam.d.title, key: nextExam.e.startKey, days: T.diffDays(today, nextExam.e.startKey) }), gameView(null, now, null));
   ctx.focus = buildFocus(ctx);
   return ctx;
 }
 
 module.exports = { buildContext, ageMin, noticesStale };
-}, {"../lib/time":"src/lib/time.js","../lib/macro":"src/lib/macro.js","./semester":"src/widget/semester.js","./schedule":"src/widget/schedule.js","./countdown":"src/widget/countdown.js","./weather":"src/widget/weather.js","./stocks":"src/widget/stocks.js","./feeds":"src/widget/feeds.js","./mode":"src/widget/mode.js","./activities-view":"src/widget/activities-view.js","./agenda":"src/widget/agenda.js","./notice-view":"src/widget/notice-view.js","./air":"src/widget/air.js","./market":"src/widget/market.js","./focus":"src/widget/focus.js"}],
+}, {"../lib/time":"src/lib/time.js","../lib/macro":"src/lib/macro.js","./semester":"src/widget/semester.js","./schedule":"src/widget/schedule.js","./countdown":"src/widget/countdown.js","./weather":"src/widget/weather.js","./stocks":"src/widget/stocks.js","./feeds":"src/widget/feeds.js","./mode":"src/widget/mode.js","./activities-view":"src/widget/activities-view.js","./agenda":"src/widget/agenda.js","./notice-view":"src/widget/notice-view.js","./air":"src/widget/air.js","./market":"src/widget/market.js","./focus":"src/widget/focus.js","./leave":"src/widget/leave.js","./ticket":"src/widget/ticket.js","./game":"src/widget/game.js","./tools":"src/widget/tools.js"}],
 
 "src/widget/countdown.js": [function (module, exports, require) {
 'use strict';
@@ -1633,6 +1657,8 @@ async function loadConfig(adapter, opts = {}) {
     macro: cfg['macro-events'],
     youbike: cfg.youbike,
     styles: cfg.styles,
+    campus: cfg.campus,
+    foods: cfg.foods,
     _sources: sources,
   };
 }
@@ -2121,10 +2147,10 @@ function dayWord(days) {
   return days <= 0 ? '今天' : days === 1 ? '明天' : days === 2 ? '後天' : `${days} 天後`;
 }
 
-const RANK = { exam: 0, deadline: 0, class: 0, opening: 0, event: 0.2, todo: 0.2, activity: 0.3, review: 0.5, date: 0.5, notice: 4, market: 4, macro: 6 };
+const RANK = { exam: 0, deadline: 0, class: 0, opening: 0, event: 0.2, todo: 0.2, ride: 0, activity: 0.3, review: 0.5, date: 0.5, notice: 4, market: 4, macro: 6 };
 const ICONS = {
   exam: 'graduationcap.fill', deadline: 'clock.fill', class: 'book.fill', opening: 'bell.fill', event: 'calendar', todo: 'checkmark.circle',
-  activity: 'person.2.fill', review: 'doc.text.fill', date: 'flag.fill', notice: 'megaphone.fill', market: 'chart.bar.fill', macro: 'chart.bar.fill',
+  ride: 'tram.fill', activity: 'person.2.fill', review: 'doc.text.fill', date: 'flag.fill', notice: 'megaphone.fill', market: 'chart.bar.fill', macro: 'chart.bar.fill',
 };
 
 // o: { id, kind, title, short, key, time, at, place, color, url, tab, tentative, done, icon, note }
@@ -2183,6 +2209,12 @@ function listItems(ctx, counted) {
   }
   if (ctx.todayInfo.afterTerm) out.push(makeItem({ id: 'setup:term', kind: 'todo', title: '新學期課表還沒設定', key: ctx.today, at: ctx.now, color: 'orange', note: '選完課把課號給 Claude' }, ctx));
   const counting = new Set(counted.map((c) => `${c.raw.title}|${c.raw.startKey}`));
+  const tk = ctx.ticket;
+  if (tk && !tk.gone) {
+    counting.add(tk.id.replace(/^cal:/, ''));
+    const seat = [tk.car && `${tk.car} 車`, tk.seat].filter(Boolean).join(' ');
+    out.push(makeItem({ id: tk.id, kind: 'ride', title: `高鐵 ${[tk.train, [tk.from, tk.to].filter(Boolean).join('→')].filter(Boolean).join(' ')}`, short: `高鐵${tk.train ? ` ${tk.train}` : ''}`, key: tk.key, time: tk.time, at: tk.departAt, place: seat || null, color: T.diffDays(ctx.today, tk.key) <= 1 ? 'orange' : 'secondary', done: true }, ctx));
+  }
   for (const [key, list] of [[ctx.today, ctx.agenda.today], [ctx.tomorrow, ctx.agenda.tomorrow]]) {
     for (const e of list) {
       if (counting.has(`${e.title}|${e.startKey}`) || C.examOver(e, ctx.now)) continue;
@@ -2271,9 +2303,9 @@ function itemHero(i, ctx, label) {
   if (i.opened) return hero({ kind: i.kind, id: i.id, label: '開始了', name: compact(i.title), title: i.title, big: '現在', day: '現在', when: `今天 ${i.opened} 開始`, color: 'orange', icon: i.icon, url: i.url, tab: i.tab, progress: 1, progressLabel: '已經開始' }, ctx);
   if (i.late) return hero({ kind: i.kind, id: i.id, label: '還沒完成', name: compact(i.title), title: i.title, big: '過期', day: '今天', when: i.note, color: 'red', icon: i.icon, url: i.url, tab: i.tab, progress: 1, progressLabel: '已過期' }, ctx);
   return hero({
-    kind: i.kind, id: i.id, label: label || (i.kind === 'opening' ? `${i.when.replace(` ${i.time}`, '')}開放預約` : i.kind === 'event' ? (i.until ? '進行中' : `${dayWord(i.days)}行程`) : i.kind === 'deadline' ? '快截止了' : '接下來'),
+    kind: i.kind, id: i.id, label: label || (i.kind === 'opening' ? `${i.when.replace(` ${i.time}`, '')}開放預約` : i.kind === 'ride' ? `${dayWord(i.days)}的高鐵` : i.kind === 'event' ? (i.until ? '進行中' : `${dayWord(i.days)}行程`) : i.kind === 'deadline' ? '快截止了' : '接下來'),
     name: i.kind === 'opening' ? i.title.replace(/ 開放預約$/, '') : compact(i.title), title: i.title, place: i.place || (i.kind === 'opening' ? `${i.note} 場次` : null), big: i.time || (i.days <= 2 ? dayWord(i.days) : String(i.days)), unit: i.time || i.days <= 2 ? '' : '天',
-    day: dayWord(i.days), when: i.time ? `${dayWord(i.days)} ${i.time}` : i.until || i.dateText, target: soon ? i.at : null, verb: i.kind === 'opening' ? '後開放' : i.kind === 'deadline' || i.kind === 'todo' ? '後到' : '後開始',
+    day: dayWord(i.days), when: i.time ? `${dayWord(i.days)} ${i.time}` : i.until || i.dateText, target: soon ? i.at : null, verb: i.kind === 'opening' ? '後開放' : i.kind === 'ride' ? '後開車' : i.kind === 'deadline' || i.kind === 'todo' ? '後到' : '後開始',
     color: i.color === 'secondary' ? 'blue' : i.color, icon: i.icon, url: i.url, tab: i.tab, days: i.days, progress: soon ? null : Math.max(0, 1 - i.days / 30), progressLabel: soon ? '倒數' : i.days ? `還有 ${i.days} 天` : i.kind === 'todo' || i.kind === 'deadline' ? '今天到期' : '就是今天',
   }, ctx);
 }
@@ -2308,7 +2340,7 @@ function pickHero(ctx, counted, items) {
   // The class you're about to walk to beats an exam on another day (the exam still tops the list).
   if (nt && (!nearExam || nearExam.raw.startKey > ctx.today || (!nearExam.raw.allDay && nt.startAt < nearExam.raw.start && nt.endAt > nearExam.raw.start)) && (nt.minutesUntil <= 240 || T.parts(now).minutes < 6 * 60)) return classHero(nt, ctx);
   if (nearExam) return examHero(nearExam, ctx);
-  const soon = items.find((i) => i.time && i.at > now && i.at - now <= HOUR && ['opening', 'event', 'deadline', 'date', 'todo'].includes(i.kind));
+  const soon = items.find((i) => i.time && i.at > now && i.at - now <= HOUR && ['opening', 'event', 'ride', 'deadline', 'date', 'todo'].includes(i.kind));
   if (soon) return itemHero(soon, ctx);
   if (nt) return classHero(nt, ctx);
   const opened = items.find((i) => i.opened);
@@ -2317,18 +2349,18 @@ function pickHero(ctx, counted, items) {
   const next = status.next;
   const nextDays = next ? T.diffDays(ctx.today, next.dateKey) : 99;
   if (info.winterBreak) {
-    const now3 = items.find((i) => i.time && i.at > now && (i.at - now <= 3 * HOUR || (i.kind === 'deadline' && i.days === 0)) && ['event', 'deadline', 'date'].includes(i.kind));
+    const now3 = items.find((i) => i.time && i.at > now && (i.at - now <= 3 * HOUR || (i.kind === 'deadline' && i.days === 0)) && ['event', 'ride', 'deadline', 'date'].includes(i.kind));
     const t = now3 ? itemHero(now3, ctx) : termHero(ctx);
     if (t) return t;
   }
-  const event = items.find((i) => i.time && i.at > now && i.days <= 1 && ['event', 'deadline', 'date', 'opening'].includes(i.kind) && (i.days === 0 || !(next && nextDays === 1)));
+  const event = items.find((i) => i.time && i.at > now && i.days <= 1 && ['event', 'ride', 'deadline', 'date', 'opening'].includes(i.kind) && (i.days === 0 || !(next && nextDays === 1)));
   if (event && (event.days === 0 || nextDays > 1)) return itemHero(event, ctx);
   // The last day of something without a time: before tomorrow's first class, and before a hint.
   const due = items.find((i) => i.kind === 'deadline' && i.days === 0 && !i.tentative);
   if (due) return itemHero(due, ctx);
   if (next && nextDays <= 1) return classHero(next, ctx);
   // A reminder that has been overdue for days stays in the list, but doesn't hog the big spot.
-  const near = items.find((i) => i.days <= 14 && i.late <= 1 && ['exam', 'deadline', 'review', 'date', 'event', 'todo'].includes(i.kind) && !i.tentative && !(next && nextDays <= 3 && i.days > nextDays));
+  const near = items.find((i) => i.days <= 14 && i.late <= 1 && ['exam', 'deadline', 'review', 'date', 'event', 'ride', 'todo'].includes(i.kind) && !i.tentative && !(next && nextDays <= 3 && i.days > nextDays));
   if (near && near.kind === 'exam') {
     const c = counted.find((x) => x.item.id === near.id);
     if (c) return hero({ ...examHero(c, ctx), big: near.days <= 2 ? dayWord(near.days) : String(near.days), unit: near.days <= 2 ? '' : '天', target: null, progress: Math.max(0, 1 - near.days / 14), progressLabel: `還有 ${near.days} 天`, label: '下一場考試', when: near.dateText + (near.time ? ` ${near.time}` : '') }, ctx);
@@ -2379,6 +2411,126 @@ function buildFocus(ctx) {
 module.exports = { buildFocus, describe, matchCourses, baseName, tidy, compact, whenText, dayWord, ICONS };
 }, {"../lib/time":"src/lib/time.js","../lib/macro":"src/lib/macro.js","./schedule":"src/widget/schedule.js","./activities-view":"src/widget/activities-view.js","./weather":"src/widget/weather.js","./semester":"src/widget/semester.js","./countdown":"src/widget/countdown.js"}],
 
+"src/widget/game.js": [function (module, exports, require) {
+'use strict';
+// 打王記分: ticking things off gives experience, every exam that is over drops one treasure, and days
+// in a row with something done make a streak. Pure; the numbers live in the widget's state.
+
+const T = require('../lib/time');
+
+const XP = { rem: 20, cal: 30, date: 30, open: 10, act: 10, notice: 10 };
+const EXAM_XP = 100;
+const MAX_LOOT = 60;
+
+// Treasures. The first ones belong to a course, the rest go round.
+const ITEMS = [
+  { id: 'integral', name: '積分彎刀', match: /微積分|calculus/i },
+  { id: 'apple', name: '牛頓蘋果', match: /普物|物理|physics/i },
+  { id: 'gate', name: '邏輯閘戒指', match: /數位|邏輯|digital/i },
+  { id: 'mouse', name: '指標滑鼠', match: /C\+\+|計算機程式|程式/i },
+  { id: 'disk', name: '軟碟盾牌', match: /計概|計算機概論/i },
+  { id: 'flask', name: '發光燒瓶', match: /化學|chem/i },
+  { id: 'quill', name: '羽毛筆', match: /英文|英語|商務|中文|english/i },
+  { id: 'sword', name: '長劍' }, { id: 'potion', name: '大補藥水' }, { id: 'crown', name: '皇冠' }, { id: 'gem', name: '寶石' }, { id: 'boots', name: '飛天靴' },
+];
+
+const emptyGame = () => ({ xp: 0, last: null, streak: 0, best: 0, loot: [], exams: {}, seeded: false });
+
+function cleanGame(raw) {
+  const g = raw && typeof raw === 'object' ? raw : {};
+  const out = emptyGame();
+  if (Number.isFinite(g.xp) && g.xp > 0) out.xp = Math.round(g.xp);
+  if (/^\d{4}-\d{2}-\d{2}$/.test(String(g.last || ''))) out.last = g.last;
+  for (const k of ['streak', 'best']) if (Number.isInteger(g[k]) && g[k] > 0) out[k] = g[k];
+  out.loot = (Array.isArray(g.loot) ? g.loot : []).filter((x) => x && x.id && ITEMS.some((i) => i.id === x.item)).slice(-MAX_LOOT).map((x) => ({ id: String(x.id), item: x.item, name: String(x.name || ''), key: String(x.key || '') }));
+  for (const [id, e] of Object.entries(g.exams && typeof g.exams === 'object' ? g.exams : {})) if (e && e.end) out.exams[id] = { name: String(e.name || ''), end: String(e.end) };
+  out.seeded = g.seeded === true;
+  return out;
+}
+
+// Something was done today: experience, and the streak goes on.
+function gain(game, xp, now) {
+  const today = T.dateKey(now);
+  const g = { ...game, xp: Math.max(0, game.xp + xp) };
+  if (xp > 0 && g.last !== today) {
+    g.streak = g.last === T.addDays(today, -1) ? g.streak + 1 : 1;
+    g.last = today;
+    g.best = Math.max(g.best, g.streak);
+  }
+  return g;
+}
+
+const xpFor = (id) => XP[String(id).split(':')[0]] || 10;
+
+// Level 1 needs 200, every level 50 more: { level, have, need }
+function levelOf(xp) {
+  let level = 1;
+  let rest = xp;
+  while (rest >= 150 + 50 * level && level < 99) { rest -= 150 + 50 * level; level += 1; }
+  return { level, have: rest, need: 150 + 50 * level };
+}
+
+function itemFor(exam, loot) {
+  const own = ITEMS.find((i) => i.match && i.match.test(exam.name));
+  const count = (id) => loot.filter((x) => x.item === id).length;
+  if (own && !count(own.id)) return own.id;
+  const rest = ITEMS.filter((i) => !i.match);
+  return rest.slice().sort((a, b) => count(a.id) - count(b.id))[0].id;
+}
+
+/**
+ * Remembers the exams ahead and turns the ones that are over into treasure.
+ * exams: [{ id, name, end: Date }] seen in the calendar now; past: the same for finished ones, given
+ * once so that this term's midterms count too. → { game, dropped: [loot] } (same object when nothing changed)
+ */
+function settle(game, exams, now, past = null) {
+  const g = { ...game, exams: { ...game.exams }, loot: game.loot.slice() };
+  let changed = false;
+  const dropped = [];
+  const open = (id, name, end, pay) => {
+    if (g.loot.some((x) => x.id === id)) return;
+    const loot = { id, item: itemFor({ name }, g.loot), name, key: T.dateKey(end) };
+    g.loot.push(loot);
+    dropped.push(loot);
+    if (pay) g.xp += EXAM_XP;
+    changed = true;
+  };
+  if (past && !g.seeded) {
+    for (const e of past) if (e.end <= now) open(e.id, e.name, e.end, true);
+    g.seeded = true;
+    changed = true;
+  }
+  for (const e of exams || []) {
+    const old = g.exams[e.id];
+    if (e.end > now && (!old || old.end !== e.end.toISOString() || old.name !== e.name)) { g.exams[e.id] = { name: e.name, end: e.end.toISOString() }; changed = true; }
+  }
+  for (const [id, e] of Object.entries(g.exams)) {
+    const end = T.parseTime(e.end);
+    if (!end) delete g.exams[id];
+    else if (end <= now) { open(id, e.name, end, true); delete g.exams[id]; changed = true; }
+    // Moved or removed from the calendar while still ahead.
+    else if (exams && !exams.some((x) => x.id === id) && end - now < 40 * T.DAY_MS) { delete g.exams[id]; changed = true; }
+  }
+  g.loot = g.loot.slice(-MAX_LOOT);
+  return { game: changed ? g : game, dropped };
+}
+
+/** What styles and pages draw: { level, have, need, total, streak, alive, loot: newest first, chest: next exam or null } */
+function gameView(game, now, nextExam) {
+  const g = cleanGame(game);
+  const today = T.dateKey(now);
+  const alive = g.last === today;
+  const streak = alive || g.last === T.addDays(today, -1) ? g.streak : 0;
+  return {
+    ...levelOf(g.xp), total: g.xp, streak, alive, best: g.best,
+    loot: g.loot.slice().reverse().map((x) => ({ ...x, label: (ITEMS.find((i) => i.id === x.item) || {}).name || '' })),
+    chest: nextExam || null,
+  };
+}
+
+module.exports = { ITEMS, EXAM_XP, emptyGame, cleanGame, gain, xpFor, levelOf, settle, gameView };
+}, {"../lib/time":"src/lib/time.js"}],
+
 "src/widget/large.js": [function (module, exports, require) {
 'use strict';
 // The large widget: today's style (or the dim night view, or an opened page), always with a way back
@@ -2400,6 +2552,15 @@ const STYLES = {
   poster: require('./styles/poster'),
   bento: require('./styles/bento'),
   night: require('./styles/night'),
+  campus: require('./styles/campus'),
+  leave: require('./styles/campus').leave,
+  metro: require('./styles/metro'),
+  neon: require('./styles/neon'),
+  ticket: require('./styles/ticket'),
+  xmas: require('./styles/festival').scene('xmas'),
+  fire: require('./styles/festival').scene('fire'),
+  spring: require('./styles/festival').scene('spring'),
+  school: require('./styles/festival').scene('school'),
 };
 
 // Which style is on: the dim night view from midnight to 06:00 (until 換風格 is tapped), otherwise
@@ -2445,7 +2606,7 @@ function renderLarge(sc, ctx, opts = {}) {
 }
 
 module.exports = { STYLES, currentStyle, makeEnv, neededArt, renderLarge };
-}, {"../lib/time":"src/lib/time.js","./ui":"src/widget/ui.js","./bar":"src/widget/bar.js","./rotation":"src/widget/rotation.js","./pages":"src/widget/pages.js","./styles/aurora":"src/widget/styles/aurora.js","./styles/wave":"src/widget/styles/wave.js","./styles/orbit":"src/widget/styles/orbit.js","./styles/bay":"src/widget/styles/bay.js","./styles/rpg":"src/widget/styles/rpg.js","./styles/play":"src/widget/styles/play.js","./styles/poster":"src/widget/styles/poster.js","./styles/bento":"src/widget/styles/bento.js","./styles/night":"src/widget/styles/night.js"}],
+}, {"../lib/time":"src/lib/time.js","./ui":"src/widget/ui.js","./bar":"src/widget/bar.js","./rotation":"src/widget/rotation.js","./pages":"src/widget/pages.js","./styles/aurora":"src/widget/styles/aurora.js","./styles/wave":"src/widget/styles/wave.js","./styles/orbit":"src/widget/styles/orbit.js","./styles/bay":"src/widget/styles/bay.js","./styles/rpg":"src/widget/styles/rpg.js","./styles/play":"src/widget/styles/play.js","./styles/poster":"src/widget/styles/poster.js","./styles/bento":"src/widget/styles/bento.js","./styles/night":"src/widget/styles/night.js","./styles/campus":"src/widget/styles/campus.js","./styles/metro":"src/widget/styles/metro.js","./styles/neon":"src/widget/styles/neon.js","./styles/ticket":"src/widget/styles/ticket.js","./styles/festival":"src/widget/styles/festival.js"}],
 
 "src/widget/layout.js": [function (module, exports, require) {
 'use strict';
@@ -3144,6 +3305,86 @@ module.exports = {
 };
 }, {"../lib/time":"src/lib/time.js","../lib/macro":"src/lib/macro.js","./stocks":"src/widget/stocks.js","./feeds":"src/widget/feeds.js","./weather":"src/widget/weather.js","./mode":"src/widget/mode.js","./activities-view":"src/widget/activities-view.js"}],
 
+"src/widget/leave.js": [function (module, exports, require) {
+'use strict';
+// 該出門了: when to leave the dorm for the first class or exam of a day. Walking times come from
+// config/campus.json (real paths on campus), the dorm and corrections from the app's settings. Pure.
+
+const T = require('../lib/time');
+const S = require('./schedule');
+
+const LONG_BREAK_MIN = 180; // after a gap this long the way starts at the dorm again
+const SHOW_BEFORE_MIN = 25; // the widget switches this long before it is time to go
+
+// "工EC 3014" → "EC"; null when the place isn't on campus (or unknown).
+function buildingOf(place, campus) {
+  const s = String(place || '').replace(/\s+/g, '');
+  if (!s) return null;
+  const all = Object.entries((campus && campus.buildings) || {});
+  const hit = all.find(([, b]) => (b.codes || []).some((c) => s.includes(c)));
+  if (hit) return hit[0];
+  const code = /(?:^|[^A-Z])([A-Z]{2})\d{3,4}/.exec(s); // "EC 3014" without the college in front
+  const id = code && all.find(([, b]) => (b.codes || []).some((c) => c.endsWith(code[1])));
+  return id ? id[0] : null;
+}
+
+function dormOf(campus, settings) {
+  const dorms = (campus && campus.dorms) || {};
+  const id = settings && dorms[settings.dorm] ? settings.dorm : dorms[campus && campus.defaultDorm] ? campus.defaultDorm : Object.keys(dorms)[0];
+  return id ? { id, name: dorms[id], short: String(dorms[id]).slice(0, 2), chosen: !!(settings && dorms[settings.dorm]) } : null;
+}
+
+function walkMinutes(building, dorm, campus, settings) {
+  const own = settings && settings.walk && settings.walk[building];
+  if (Number.isFinite(own)) return own;
+  const b = campus && campus.buildings && campus.buildings[building];
+  const n = b && b.walk && dorm && b.walk[dorm.id];
+  return Number.isFinite(n) ? n : null;
+}
+
+/**
+ * Every walk from the dorm in the next `days` days, soonest first:
+ * [{ id, kind: 'class' | 'exam', key, title, room, usualRoom, start: '09:10', startAt, at, minutes, to: { id, name }, from: dorm }]
+ * exams: [{ e: calendar item, d: describe(e) }] — an exam takes the place of the class in that slot.
+ */
+function departures(ctx, exams, days = 7) {
+  const campus = ctx.cfg.campus;
+  const dorm = dormOf(campus, ctx.settings);
+  if (!dorm) return [];
+  const spare = Number.isFinite(campus.spareMinutes) ? campus.spareMinutes : 3;
+  const out = [];
+  for (let i = 0; i < days; i++) {
+    const key = T.addDays(ctx.today, i);
+    const sit = exams.filter(({ e }) => !e.allDay && !e.uncertain && e.startKey === key);
+    const list = S.blocksForDate(key, ctx.courses, ctx.cfg.semester || {})
+      .map((b) => ({ kind: 'class', title: b.course.short || b.course.name, room: b.course.room, start: b.start, startAt: T.at(key, b.startMin), endAt: T.at(key, b.endMin), course: b.course }))
+      .filter((b) => !sit.some(({ e }) => e.start < b.endAt && e.end > b.startAt))
+      .concat(sit.map(({ e, d }) => ({ kind: 'exam', title: d.title, room: d.place, usualRoom: d.usualRoom, start: T.hm(e.start), startAt: e.start, endAt: e.end, course: d.course })))
+      .sort((a, b) => a.startAt - b.startAt);
+    let busyUntil = null;
+    for (const x of list) {
+      const away = busyUntil && x.startAt - busyUntil < LONG_BREAK_MIN * 60000;
+      if (!busyUntil || x.endAt > busyUntil) busyUntil = x.endAt;
+      if (away) continue;
+      const to = buildingOf(x.room, campus);
+      const minutes = to && walkMinutes(to, dorm, campus, ctx.settings);
+      if (minutes == null) continue;
+      out.push({ ...x, id: `leave:${key}:${x.start}`, key, minutes, to: { id: to, name: campus.buildings[to].name }, from: dorm, at: T.addMinutes(x.startAt, -(minutes + spare)) });
+    }
+  }
+  return out;
+}
+
+/** The next walk, with `active` while the widget should show it, or null. */
+function leaveInfo(ctx, exams) {
+  const next = departures(ctx, exams, 2).find((x) => x.startAt > ctx.now);
+  if (!next) return null;
+  return { ...next, late: ctx.now >= next.at, active: ctx.now >= T.addMinutes(next.at, -SHOW_BEFORE_MIN) };
+}
+
+module.exports = { buildingOf, dormOf, walkMinutes, departures, leaveInfo, SHOW_BEFORE_MIN };
+}, {"../lib/time":"src/lib/time.js","./schedule":"src/widget/schedule.js"}],
+
 "src/widget/lock.js": [function (module, exports, require) {
 'use strict';
 // Lock-screen widgets (circular, rectangular, inline). iOS draws them in one tint, so only shapes and
@@ -3176,7 +3417,7 @@ function shortWhen(h) {
   return h.when || h.label;
 }
 
-const SHORT_VERB = { 後上課: '上課', 後下課: '下課', 後開始: '開始', 後結束: '結束', 後開放: '開放', 後到: '到期' };
+const SHORT_VERB = { 後上課: '上課', 後下課: '下課', 後開始: '開始', 後結束: '結束', 後開放: '開放', 後到: '到期', 後開車: '開車' };
 
 // → { value 0–1, big, small, target? } for the circular widget.
 function circleContent(ctx, param) {
@@ -4030,7 +4271,7 @@ module.exports = { shortTitle, recentVisible, deadlines };
 
 "src/widget/pages.js": [function (module, exports, require) {
 'use strict';
-// Pages opened with the buttons (行程、課表、台股、天氣), dressed in today's style: the style gives a
+// Pages opened with the buttons (行程、課表、台股、天氣、工具), dressed in today's style: the style gives a
 // skin, pages/look.js makes sure everything on it can be read, and each page draws its own cards.
 
 const { createLook } = require('./pages/look');
@@ -4041,6 +4282,7 @@ const PAGES = {
   class: require('./pages/timetable'),
   stocks: require('./pages/stocks'),
   weather: require('./pages/weather'),
+  tools: require('./pages/tools'),
 };
 
 /** skin: { bg | gradient, card, text, sec, ter, accent, bar } and optionally { r, border, bw } for cards */
@@ -4055,7 +4297,7 @@ function render(ui, env, skin) {
 }
 
 module.exports = { render };
-}, {"./pages/look":"src/widget/pages/look.js","./pages/parts":"src/widget/pages/parts.js","./pages/agenda":"src/widget/pages/agenda.js","./pages/timetable":"src/widget/pages/timetable.js","./pages/stocks":"src/widget/pages/stocks.js","./pages/weather":"src/widget/pages/weather.js"}],
+}, {"./pages/look":"src/widget/pages/look.js","./pages/parts":"src/widget/pages/parts.js","./pages/agenda":"src/widget/pages/agenda.js","./pages/timetable":"src/widget/pages/timetable.js","./pages/stocks":"src/widget/pages/stocks.js","./pages/weather":"src/widget/pages/weather.js","./pages/tools":"src/widget/pages/tools.js"}],
 
 "src/widget/pages/agenda-model.js": [function (module, exports, require) {
 'use strict';
@@ -5597,6 +5839,21 @@ function noClasses(ctx, env) {
 module.exports = { render };
 }, {"../../lib/time":"src/lib/time.js","../draw":"src/widget/draw.js","./look":"src/widget/pages/look.js","./timetable-model":"src/widget/pages/timetable-model.js","./agenda-model":"src/widget/pages/agenda-model.js","./agenda":"src/widget/pages/agenda.js","./parts":"src/widget/pages/parts.js"}],
 
+"src/widget/pages/tools.js": [function (module, exports, require) {
+'use strict';
+// Placeholder until the tools page is finished.
+const { header, message } = require('./parts');
+
+function render(ui, env, L, w) {
+  header(ui, env, L, w, { icon: 'timer', title: '工具' });
+  ui.space(w, 8);
+  message(ui, L, w, { icon: 'timer', title: '工具' });
+  ui.space(w, 8);
+}
+
+module.exports = { render };
+}, {"./parts":"src/widget/pages/parts.js"}],
+
 "src/widget/pages/weather-model.js": [function (module, exports, require) {
 'use strict';
 // What the 天氣 page shows, worked out from the context: the next useful twelve hours, whether and when
@@ -6339,8 +6596,9 @@ module.exports = { renderWidget, renderError, makeTheme, PALETTE };
 
 const T = require('../lib/time');
 
-const DEFAULT_ROTATION = ['aurora', 'wave', 'orbit', 'bay', 'rpg', 'play', 'poster', 'bento'];
-const NAMES = { aurora: '極光', wave: '邏輯波形', orbit: '星球軌道', bay: '西子灣', rpg: '打王', play: '正在播放', poster: '大字海報', bento: '資訊磚', night: '深夜', classic: '原本的版面' };
+const DEFAULT_ROTATION = ['aurora', 'wave', 'orbit', 'campus', 'metro', 'neon', 'bay', 'rpg', 'play', 'poster', 'bento'];
+const NAMES = { aurora: '極光', wave: '邏輯波形', orbit: '星球軌道', bay: '西子灣', rpg: '打王', play: '正在播放', poster: '大字海報', bento: '資訊磚', campus: '校園夜景', metro: '捷運路線', neon: '雨夜霓虹', night: '深夜', classic: '原本的版面',
+  leave: '該出門了', ticket: '高鐵車票', xmas: '聖誕節', fire: '跨年', spring: '春節', school: '開學' };
 
 function rotationOf(cfg) {
   const list = (cfg && Array.isArray(cfg.rotation) ? cfg.rotation : DEFAULT_ROTATION).filter((k, i, a) => DEFAULT_ROTATION.includes(k) && a.indexOf(k) === i);
@@ -6622,23 +6880,58 @@ module.exports = { dayInfo, examWeekOf, inRange, termProgress, keyDates };
 // adapter stores it. Buttons send { id } and applyAction returns the next state.
 
 const T = require('../lib/time');
+const G = require('./game');
+const { pickFood } = require('./tools');
 
-const TABS = ['main', 'agenda', 'class', 'stocks', 'weather'];
+const TABS = ['main', 'agenda', 'class', 'stocks', 'weather', 'tools'];
 const TAB_MINUTES = 12; // an opened tab falls back to the main view after this long
 const KEEP_DONE_DAYS = 60;
 const UNDO_MINUTES = 10; // how long 復原 stays after ticking something off
 const TAP_SECONDS = 45; // a redraw this soon after a tap answers from the cache
 const NIGHT_END = 6 * 60; // the dim view lasts from midnight until 06:00
-const FLAGS = ['remindersOn', 'remindersAsked', 'locationOn', 'locationAsked', 'notifyAsked', 'notifyFailed', 'tapOpensApp', 'classicLarge'];
+const FLAGS = ['remindersOn', 'remindersAsked', 'locationOn', 'locationAsked', 'notifyAsked', 'notifyFailed', 'tapOpensApp', 'classicLarge', 'classicApp'];
+const SWITCHES = ['leave', 'sunset', 'close', 'word', 'select', 'autoStyle', 'ticket']; // all on until switched off
+
+// What the user chose in the app: { dorm, walk: { EC: 9 }, foods: [names] | null, off: { sunset: true } }
+function cleanSettings(raw) {
+  const s = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
+  const walk = {};
+  for (const [k, n] of Object.entries(s.walk && typeof s.walk === 'object' ? s.walk : {})) if (/^[A-Z]{2}$/.test(k) && Number.isFinite(n) && n >= 1 && n <= 90) walk[k] = Math.round(n);
+  const foods = Array.isArray(s.foods) ? s.foods.map((x) => String(x || '').trim().slice(0, 20)).filter((x, i, a) => x && a.indexOf(x) === i).slice(0, 80) : null;
+  const off = {};
+  for (const k of SWITCHES) if (s.off && s.off[k] === true) off[k] = true;
+  return { dorm: /^[a-z]+$/.test(String(s.dorm || '')) ? s.dorm : null, walk, foods: foods && foods.length ? foods : null, off };
+}
+
+// A session that ran to its end counts by itself, even if nothing looked at the state in between.
+function cleanStudy(s, out, now) {
+  const oldest = T.addDays(T.dateKey(now), -20);
+  for (const [key, n] of Object.entries(s.studyLog && typeof s.studyLog === 'object' ? s.studyLog : {})) if (/^\d{4}-\d{2}-\d{2}$/.test(key) && key >= oldest && Number.isFinite(n) && n > 0) out.studyLog[key] = Math.round(n);
+  const start = s.study && T.parseTime(s.study.startedAt);
+  const minutes = s.study && s.study.minutes;
+  if (!start || !Number.isFinite(minutes) || minutes <= 0 || minutes > 240 || start > now) return;
+  const end = new Date(start.getTime() + minutes * 60000);
+  if (end > now) out.study = { startedAt: start.toISOString(), minutes };
+  else if (now - end < 2 * T.DAY_MS) {
+    const key = T.dateKey(start);
+    out.studyLog[key] = (out.studyLog[key] || 0) + minutes;
+    out.game = G.gain(out.game, minutes, end);
+  }
+}
 
 function cleanState(raw, now) {
   const s = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
   const today = T.dateKey(now);
-  const out = { tab: 'main', tabAt: null, style: null, awake: null, done: {}, lastDone: null, badStyles: {}, play: null };
+  const out = { tab: 'main', tabAt: null, style: null, awake: null, done: {}, lastDone: null, badStyles: {}, play: null, settings: cleanSettings(s.settings), game: G.cleanGame(s.game), study: null, studyLog: {}, food: null, hidden: null, auto: null };
   // Switches from the app: what the user allowed, and whether taps should open the app instead.
   for (const k of FLAGS) out[k] = s[k] === true;
+  cleanStudy(s, out, now);
+  if (s.food && s.food.date === today && s.food.pick) out.food = { date: today, n: Number.isInteger(s.food.n) ? s.food.n : 1, pick: String(s.food.pick) };
+  if (typeof s.hidden === 'string') out.hidden = s.hidden; // the special view 換風格 took away
+  if (s.auto && s.auto.date === today && s.auto.name) out.auto = { date: today, name: String(s.auto.name) };
   const tabAt = T.parseTime(s.tabAt);
-  if (TABS.includes(s.tab) && tabAt && now - tabAt >= 0 && now - tabAt < TAB_MINUTES * 60000) Object.assign(out, { tab: s.tab, tabAt: tabAt.toISOString() });
+  // The tools page stays open while the study timer runs.
+  if (TABS.includes(s.tab) && tabAt && now - tabAt >= 0 && (now - tabAt < TAB_MINUTES * 60000 || (s.tab === 'tools' && out.study))) Object.assign(out, { tab: s.tab, tabAt: tabAt.toISOString() });
   if (s.style && s.style.date === today && Number.isInteger(s.style.n)) out.style = { date: today, n: s.style.n };
   if (s.awake === today) out.awake = today;
   const tapped = T.parseTime(s.tappedAt);
@@ -6657,9 +6950,10 @@ function cleanState(raw, now) {
   return out;
 }
 
-// → { state, refresh, complete, reopen } — refresh: refetch live data; complete / reopen: the id of an
-// iPhone reminder to tick off, or to bring back.
-function applyAction(state, action, now) {
+// opts: { foods: names to choose from, view: id of the special view on screen }
+// → { state, refresh, complete, reopen, study } — refresh: refetch live data; complete / reopen: the id of an
+// iPhone reminder to tick off, or to bring back; study: the end of the session to ring at, or null to cancel.
+function applyAction(state, action, now, opts = {}) {
   const id = String((action && action.id) || '');
   const next = { ...state, done: { ...state.done } };
   const today = T.dateKey(now);
@@ -6671,6 +6965,8 @@ function applyAction(state, action, now) {
   if (id === 'style:next') {
     // In the dim night view the first tap brings back today's style; further taps change it.
     if (T.parts(now).minutes < NIGHT_END && state.awake !== today) next.awake = today;
+    // The same for a special view (time to go, train ticket): the first tap only puts it away.
+    else if (opts.view && state.hidden !== opts.view) next.hidden = opts.view;
     else next.style = { date: today, n: (state.style && state.style.date === today ? state.style.n : 0) + 1 };
     Object.assign(next, { tab: 'main', tabAt: null, play: null });
     return { state: next };
@@ -6682,6 +6978,7 @@ function applyAction(state, action, now) {
   }
   if (id.startsWith('done:')) {
     const item = id.slice(5);
+    if (!state.done[item]) next.game = G.gain(state.game || G.emptyGame(), G.xpFor(item), now);
     next.done[item] = now.toISOString();
     next.lastDone = { id: item, at: now.toISOString() };
     if (state.tab !== 'main') next.tabAt = now.toISOString();
@@ -6691,16 +6988,41 @@ function applyAction(state, action, now) {
     const last = state.lastDone && state.lastDone.id;
     if (!last) return { state: next };
     delete next.done[last];
+    if (state.game) next.game = G.gain(state.game, -G.xpFor(last), now);
     next.lastDone = null;
     if (state.tab !== 'main') next.tabAt = now.toISOString();
     return { state: next, reopen: last.startsWith('rem:') ? last.slice(4) : null };
+  }
+  if (/^study:\d{1,3}$/.test(id)) {
+    const minutes = Math.min(240, Math.max(1, Number(id.slice(6))));
+    next.study = { startedAt: now.toISOString(), minutes };
+    if (state.tab !== 'main') next.tabAt = now.toISOString();
+    return { state: next, study: new Date(now.getTime() + minutes * 60000) };
+  }
+  if (id === 'study:stop') {
+    const start = state.study && T.parseTime(state.study.startedAt);
+    const spent = start ? Math.floor((now - start) / 60000) : 0;
+    next.study = null;
+    if (spent >= 1) {
+      next.studyLog = { ...state.studyLog, [today]: ((state.studyLog || {})[today] || 0) + spent };
+      next.game = G.gain(state.game || G.emptyGame(), spent, now);
+    }
+    if (state.tab !== 'main') next.tabAt = now.toISOString();
+    return { state: next, study: null };
+  }
+  if (id === 'food:next') {
+    const before = state.food && state.food.date === today ? state.food : null;
+    const pick = pickFood(opts.foods || [], before && before.pick, now);
+    next.food = pick ? { date: today, n: (before ? before.n : 0) + 1, pick } : null;
+    if (state.tab !== 'main') next.tabAt = now.toISOString();
+    return { state: next };
   }
   if (id === 'refresh') return { state: next, refresh: true };
   return { state: next };
 }
 
-module.exports = { TABS, NIGHT_END, cleanState, applyAction };
-}, {"../lib/time":"src/lib/time.js"}],
+module.exports = { TABS, SWITCHES, NIGHT_END, cleanState, cleanSettings, applyAction };
+}, {"../lib/time":"src/lib/time.js","./game":"src/widget/game.js","./tools":"src/widget/tools.js"}],
 
 "src/widget/stocks.js": [function (module, exports, require) {
 'use strict';
@@ -7933,6 +8255,38 @@ function render(ui, f, env) {
 
 module.exports = { skin, render, heroText, ringText, MATERIALS };
 }, {"../draw":"src/widget/draw.js","../pages/look":"src/widget/pages/look.js","./shorten":"src/widget/styles/shorten.js","./bento-tiles":"src/widget/styles/bento-tiles.js"}],
+
+"src/widget/styles/campus.js": [function (module, exports, require) {
+'use strict';
+// Placeholder until this style is finished.
+const bento = require('./bento');
+
+module.exports = { art: bento.art, skin: bento.skin, render: bento.render, leave: bento };
+}, {"./bento":"src/widget/styles/bento.js"}],
+
+"src/widget/styles/festival.js": [function (module, exports, require) {
+'use strict';
+// Placeholder until this style is finished.
+const bento = require('./bento');
+
+module.exports = { art: bento.art, skin: bento.skin, render: bento.render, scene: () => bento };
+}, {"./bento":"src/widget/styles/bento.js"}],
+
+"src/widget/styles/metro.js": [function (module, exports, require) {
+'use strict';
+// Placeholder until this style is finished.
+const bento = require('./bento');
+
+module.exports = { art: bento.art, skin: bento.skin, render: bento.render };
+}, {"./bento":"src/widget/styles/bento.js"}],
+
+"src/widget/styles/neon.js": [function (module, exports, require) {
+'use strict';
+// Placeholder until this style is finished.
+const bento = require('./bento');
+
+module.exports = { art: bento.art, skin: bento.skin, render: bento.render };
+}, {"./bento":"src/widget/styles/bento.js"}],
 
 "src/widget/styles/night.js": [function (module, exports, require) {
 'use strict';
@@ -10796,6 +11150,14 @@ const variantOf = (env, n) => Math.abs(env.day || 0) % n;
 module.exports = { brief, itemName, whenShort, variantOf, em, CJK_RE };
 }, {"../draw":"src/widget/draw.js"}],
 
+"src/widget/styles/ticket.js": [function (module, exports, require) {
+'use strict';
+// Placeholder until this style is finished.
+const bento = require('./bento');
+
+module.exports = { art: bento.art, skin: bento.skin, render: bento.render };
+}, {"./bento":"src/widget/styles/bento.js"}],
+
 "src/widget/styles/wave-signals.js": [function (module, exports, require) {
 'use strict';
 // 邏輯波形, the data half: one day as digital signals, like a logic analyser would record it.
@@ -11584,6 +11946,105 @@ function render(ui, f, env) {
 
 module.exports = { skin, render, layout, placeLabels, factLine, edgeWord, LOOKS, PLOT, GAP };
 }, {"../../lib/time":"src/lib/time.js","../draw":"src/widget/draw.js","./wave-signals":"src/widget/styles/wave-signals.js","./shorten":"src/widget/styles/shorten.js"}],
+
+"src/widget/ticket.js": [function (module, exports, require) {
+'use strict';
+// 高鐵車票: one calendar line, "高鐵 0653 左營 14:55　7車12A", becomes a ticket on the widget. Pure.
+
+const T = require('../lib/time');
+const C = require('./countdown');
+
+const STATIONS = ['南港', '台北', '板橋', '桃園', '新竹', '苗栗', '台中', '彰化', '雲林', '嘉義', '台南', '左營'];
+const STATION_RE = new RegExp(STATIONS.join('|'), 'g');
+const NOT_A_RIDE_RE = /開賣|搶票|訂票|買票|購票|取票|付款|退票|改票|開搶|預購/;
+const SHOW_BEFORE_MS = 24 * 3600000;
+const AFTER_MS = 10 * 60000; // stays this long after departure (the doors, the wrong platform…)
+
+function parseRide(text) {
+  const s = String(text || '').replace(/臺/g, '台').replace(/[：]/g, ':').replace(/[０-９]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xfee0)).replace(/　/g, ' ');
+  const times = [...s.matchAll(/(?<!\d)([01]?\d|2[0-3]):([0-5]\d)(?!\d)/g)].map((m) => `${T.pad2(Number(m[1]))}:${m[2]}`);
+  const seat = /(?:第)?\s*(\d{1,2})\s*(?:號)?\s*車(?:廂)?\s*[-－,，、]?\s*(\d{1,2})\s*(?:排|[-－])?\s*([A-Ea-e])(?![a-z])/.exec(s) || /車廂\s*[:]?\s*(\d{1,2})\s*[,，、\/]?\s*(?:座位|位子)?\s*[:]?\s*(\d{1,2})\s*(?:排|[-－])?\s*([A-Ea-e])(?![a-z])/.exec(s);
+  const rest = s.replace(seat ? seat[0] : '\u0000', ' ').replace(/\d{1,2}:\d{2}/g, ' ').replace(/\d{1,4}[\/.]\d{1,2}(?:[\/.]\d{1,2})?/g, ' ');
+  const train = /(?<![\dA-Za-z])(\d{3,4})(?!\d)\s*(?:車?次)?/.exec(rest);
+  const stops = [...new Set(rest.match(STATION_RE) || [])];
+  return { train: train ? train[1] : null, from: stops[0] || null, to: stops[1] || null, times, car: seat ? String(Number(seat[1])) : null, seat: seat ? `${Number(seat[2])}${seat[3].toUpperCase()}` : null };
+}
+
+// One calendar event (normalized) → ride, or null when it isn't one.
+function rideOf(e) {
+  const title = String(e.title || '').replace(/臺/g, '台');
+  if (!/高鐵|\bTHSR\b/i.test(title) || NOT_A_RIDE_RE.test(title)) return null;
+  const a = parseRide(title);
+  const b = parseRide([e.location, e.notes].filter(Boolean).join(' '));
+  const times = a.times.length ? a.times : e.allDay ? b.times : [];
+  const x = { train: a.train || b.train, from: a.from || b.from, to: a.from ? a.to : b.to, car: a.car || b.car, seat: a.seat || b.seat };
+  if (!x.train && !(x.from && (times.length || !e.allDay))) return null;
+  const departAt = times[0] ? T.at(e.startKey, times[0]) : e.allDay ? null : e.start;
+  if (!departAt) return null;
+  let arriveAt = times[1] ? T.at(e.startKey, times[1]) : !e.allDay && !times[0] && e.end > e.start ? e.end : null;
+  if (arriveAt && (arriveAt <= departAt || arriveAt - departAt > 3 * 3600000)) arriveAt = null;
+  return { id: `cal:${e.title}|${e.startKey}`, ...x, key: e.startKey, departAt, arriveAt, time: T.hm(departAt) };
+}
+
+/** The next ride, with `active` while the widget should be the ticket; null without one. */
+function ticketInfo(events, now, exams = []) {
+  const rides = (Array.isArray(events) ? events : []).map((e) => e && C.normalizeEvent(e)).filter(Boolean).map(rideOf)
+    .filter((r) => r && r.departAt.getTime() + AFTER_MS > now.getTime()).sort((a, b) => a.departAt - b.departAt);
+  const r = rides[0];
+  if (!r) return null;
+  // An exam before the train matters more until it is over.
+  const examFirst = exams.some((e) => e.kind === 'exam' && !e.uncertain && e.end > now && e.start < r.departAt);
+  return { ...r, gone: r.departAt <= now, active: !examFirst && r.departAt - now <= SHOW_BEFORE_MS };
+}
+
+module.exports = { parseRide, rideOf, ticketInfo };
+}, {"../lib/time":"src/lib/time.js","./countdown":"src/widget/countdown.js"}],
+
+"src/widget/tools.js": [function (module, exports, require) {
+'use strict';
+// 讀書計時 and 今晚吃什麼, as the tools page and the app show them. Pure.
+
+const T = require('../lib/time');
+
+const STUDY_ID = 'nsysu-hud-study';
+const LENGTHS = [25, 50];
+
+// state.study = { startedAt, minutes }; state.studyLog = { 'YYYY-MM-DD': minutes }
+function studyView(state, now) {
+  const s = (state && state.study) || null;
+  const log = (state && state.studyLog) || {};
+  const today = T.dateKey(now);
+  const start = s && T.parseTime(s.startedAt);
+  const end = start && new Date(start.getTime() + s.minutes * 60000);
+  const running = !!end && end > now;
+  const week = Array.from({ length: 7 }, (_, i) => T.addDays(today, i - 6)).map((key) => ({ key, day: T.weekdayName(key), minutes: log[key] || 0 }));
+  return {
+    running, startedAt: running ? start : null, endsAt: running ? end : null, minutes: running ? s.minutes : null,
+    progress: running ? Math.min(1, Math.max(0, (now - start) / (end - start))) : 0,
+    today: log[today] || 0, week, lengths: LENGTHS,
+  };
+}
+
+const foodsOf = (cfg, settings) => (settings && settings.foods && settings.foods.length ? settings.foods : ((cfg && cfg.foods && cfg.foods.list) || []));
+
+// The pick stays until the next morning.
+function foodView(state, foods, now) {
+  const f = (state && state.food) || null;
+  const pick = f && f.date === T.dateKey(now) && foods.includes(f.pick) ? f.pick : null;
+  return { pick, count: pick ? f.n : 0, list: foods, meal: T.parts(now).minutes < 10 * 60 + 30 ? '早餐' : T.parts(now).minutes < 15 * 60 ? '中午' : '今晚' };
+}
+
+function pickFood(foods, before, now) {
+  const rest = foods.filter((x) => x !== before);
+  const from = rest.length ? rest : foods;
+  if (!from.length) return null;
+  // Good enough shuffling from the clock, and repeatable in tests.
+  const x = Math.abs(Math.imul(Math.floor(now.getTime() / 1000) ^ 0x5bd1e995, 0x27d4eb2d)) >>> 3;
+  return from[x % from.length];
+}
+
+module.exports = { STUDY_ID, LENGTHS, studyView, foodsOf, foodView, pickFood };
+}, {"../lib/time":"src/lib/time.js"}],
 
 "src/widget/ui.js": [function (module, exports, require) {
 'use strict';

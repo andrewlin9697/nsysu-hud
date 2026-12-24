@@ -47,7 +47,7 @@ function check(ctx, name, tab, o, where) {
     assert.ok(t.id || t.url, `${where}: ${JSON.stringify(t)}`);
     if (t.url) assert.match(t.url, /^(https?|scriptable):/, where);
   }
-  if (!o.legacy) for (const id of tab === 'main' ? ['tab:agenda', 'tab:class', 'tab:stocks', 'tab:weather', 'style:next', 'refresh'] : ['tab:main']) assert.ok(taps.some((t) => t.id === id), `${where}: ${id} missing`);
+  if (!o.legacy) for (const id of tab === 'main' ? ['tab:agenda', 'tab:class', 'tab:stocks', 'tab:weather', 'tab:tools', 'style:next', 'refresh'] : ['tab:main']) assert.ok(taps.some((t) => t.id === id), `${where}: ${id} missing`);
   // Small enough for the widget's memory and time limits.
   assert.ok(drawStats.ops - before < 1500, `${where}: ${drawStats.ops - before} draw operations`);
   if (tab === 'main' && !(o.state && o.state.play)) {

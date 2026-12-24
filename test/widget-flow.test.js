@@ -45,7 +45,7 @@ test('換風格: the button run only saves, the next redraw wears another style 
 test('page buttons: opening a page, switching, and falling back to the main view later', async () => {
   const p = phone();
   const main = tapTargets((await p.run('2026-10-22 10:35')).record.widget).map((t) => t.id).filter(Boolean);
-  for (const id of ['tab:agenda', 'tab:class', 'tab:stocks', 'tab:weather', 'style:next', 'refresh']) assert.ok(main.includes(id), id);
+  for (const id of ['tab:agenda', 'tab:class', 'tab:stocks', 'tab:weather', 'tab:tools', 'style:next', 'refresh']) assert.ok(main.includes(id), id);
   await p.tap('2026-10-22 10:36', 'tab:weather');
   assert.equal(p.state().tab, 'weather');
   const page = await p.run('2026-10-22 10:36');

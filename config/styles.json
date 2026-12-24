@@ -1,4 +1,4 @@
 {
-  "_note": "大尺寸小工具的風格輪替：照順序每天換一套。想拿掉哪一套就刪掉那一行；全部刪掉會用預設的 8 套。可用的名稱：aurora 極光、wave 邏輯波形、orbit 星球軌道、bay 西子灣、rpg 打王、play 正在播放、poster 大字海報、bento 資訊磚。",
-  "rotation": ["aurora", "wave", "orbit", "bay", "rpg", "play", "poster", "bento"]
+  "_note": "大尺寸小工具的風格輪替：照順序每天換一套。想拿掉哪一套就刪掉那一行；全部刪掉會用預設的 11 套。可用的名稱：aurora 極光、wave 邏輯波形、orbit 星球軌道、campus 校園夜景、metro 捷運路線、neon 雨夜霓虹、bay 西子灣、rpg 打王、play 正在播放、poster 大字海報、bento 資訊磚。",
+  "rotation": ["aurora", "wave", "orbit", "campus", "metro", "neon", "bay", "rpg", "play", "poster", "bento"]
 }

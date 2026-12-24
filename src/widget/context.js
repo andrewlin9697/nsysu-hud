@@ -15,7 +15,11 @@ const G = require('./agenda');
 const N = require('./notice-view');
 const Q = require('./air');
 const D = require('./market');
-const { buildFocus } = require('./focus');
+const { buildFocus, describe } = require('./focus');
+const { leaveInfo } = require('./leave');
+const { ticketInfo } = require('./ticket');
+const { gameView } = require('./game');
+const { studyView, foodView, foodsOf } = require('./tools');
 
 const WEATHER_STALE_MIN = 180;
 const STOCK_STALE_MIN = 20;
@@ -184,6 +188,7 @@ function buildContext(now, cfg, data = {}) {
     tomorrowBlocks,
     term: safe(() => termProgress(today, sem), null),
     done: (data.state && data.state.done) || {},
+    settings: (data.state && data.state.settings) || {},
     airNow: safe(() => airInfo(data.air, now), null),
     sun: null,
     market: { events: safe(() => marketDates(data.market, cfg.watchlist || {}, now), []) },
@@ -191,6 +196,13 @@ function buildContext(now, cfg, data = {}) {
   };
   ctx.sun = safe(() => W.sunTimes(ctx.weather.wx, now), null);
   ctx.stocks.history = data.stockHistory && typeof data.stockHistory === 'object' ? data.stockHistory : {};
+  ctx.examList = safe(() => items.filter((e) => e.kind === 'exam').map((e) => ({ e, d: describe(e, courses) })), []);
+  ctx.leave = safe(() => leaveInfo(ctx, ctx.examList), null);
+  ctx.ticket = safe(() => ticketInfo(events, now, items), null);
+  ctx.study = studyView(data.state, now);
+  ctx.food = foodView(data.state, foodsOf(cfg, ctx.settings), now);
+  const nextExam = ctx.examList.find(({ e }) => !e.uncertain && e.end > now);
+  ctx.game = safe(() => gameView(data.state && data.state.game, now, nextExam && { id: `cal:${nextExam.e.title}|${nextExam.e.startKey}`, name: nextExam.d.title, key: nextExam.e.startKey, days: T.diffDays(today, nextExam.e.startKey) }), gameView(null, now, null));
   ctx.focus = buildFocus(ctx);
   return ctx;
 }
