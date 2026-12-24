@@ -333,7 +333,7 @@ function createApp(deps) {
     for (const s of a.upcoming) {
       const opened = !s.openAt || s.openAt <= ctx.now;
       const when = `${T.mdw(s.dateKey)}${s.start}${s.end ? `–${s.end}` : ''}`;
-      const extra = s.conflict ? `跟「${s.conflict}」衝堂` : opened ? '' : `${T.mdw(T.dateKey(s.openAt))}${T.hm(s.openAt)} 開放預約`;
+      const extra = s.declined ? '這次不去' : s.conflict ? `跟「${s.conflict}」衝堂` : opened ? '' : `${T.mdw(T.dateKey(s.openAt))}${T.hm(s.openAt)} 開放預約`;
       item({
         title: s.name,
         subtitle: [when, s.location, extra].filter(Boolean).join(' · '),

@@ -137,6 +137,17 @@ function eveSeqId(dateKey) {
   return `eears-eve-${dateKey.replace(/-/g, '')}`;
 }
 
+// Buttons under the evening message (long press on the iPhone). 「這次不去」 deletes the reminder that
+// is waiting at ntfy; the next run sees the deletion and doesn't schedule it again. {topic} is filled
+// in when the message is sent, so the topic never gets into a file or a log.
+function eveActions(groups, cfg) {
+  const actions = [{ action: 'view', label: '去預約', url: cfg.bookingUrl, clear: true }];
+  if (cfg.remindBeforeMinutes > 0 && groups.length <= 2) {
+    for (const g of groups) actions.push({ action: 'http', label: groups.length === 1 ? '這次不去' : `不去 ${T.hm(g.open)} 的`, url: `https://ntfy.sh/{topic}/${seqId(g.open)}`, method: 'DELETE', clear: true });
+  }
+  return actions;
+}
+
 // The evening before: everything that opens for booking tomorrow, in one message.
 function evePayload(dateKey, groups, cfg) {
   const times = groups.map((g) => T.hm(g.open));
@@ -146,8 +157,9 @@ function evePayload(dateKey, groups, cfg) {
   const lead = cfg.remindBeforeMinutes;
   return {
     title: `明天${oneTime ? ` ${times[0]} ` : ''}開放預約：${names.join('、')}`,
-    message: [...limitLines(lines), lead > 0 ? `開放前 ${lead} 分鐘會再提醒一次` : ''].filter(Boolean).join('\n'),
+    message: [...limitLines(lines), lead > 0 ? `開放前 ${lead} 分鐘會再提醒一次${groups.length <= 2 ? '，不去就長按這則選「這次不去」' : ''}` : ''].filter(Boolean).join('\n'),
     click: cfg.bookingUrl,
+    actions: eveActions(groups, cfg),
     tags: ['calendar'],
     priority: 3,
     delay: String(Math.floor(T.at(T.addDays(dateKey, -1), cfg.remindEveAt).getTime() / 1000)),
@@ -202,7 +214,7 @@ function freedPayload(sessions, cfg) {
   };
 }
 
-function stateEvent(s) {
+function stateEvent(s, declined) {
   return {
     id: s.id,
     type: s.type,
@@ -213,13 +225,15 @@ function stateEvent(s) {
     avail: s.avail,
     openAt: s.openAt ? s.openAt.toISOString() : null,
     conflict: s.clash.conflict ? s.clash.conflict.course : undefined,
+    declined: declined.has(s.id) || undefined, // the user pressed 「這次不去」
   };
 }
 
 /**
  * prev: previous activities.json (null on the first run)
  * typesJson / eventsJson: raw API responses
- * ctx: { now, cfg (config/activities.json), courses, semester }
+ * ctx: { now, cfg (config/activities.json), courses, semester, declined: Map(sequence id → ms) of reminders
+ *        the user deleted with 「這次不去」, null when that couldn't be read }
  * → { state, pushes: [{ kind, payload } | { kind, cancel }], summary: [log lines] }
  */
 function planActivities(prev, typesJson, eventsJson, ctx) {
@@ -273,6 +287,8 @@ function planActivities(prev, typesJson, eventsJson, ctx) {
   }
   const prevScheduled = (prev && prev.scheduled) || {};
   const scheduled = {};
+  const deleted = ctx.declined === undefined ? new Map() : ctx.declined;
+  const declined = new Set(); // session ids
   for (const { seq, open, remind, sessions: group, payload } of planned.sort((x, y) => x.remind - y.remind || x.seq.localeCompare(y.seq))) {
     const ahead = (remind - now) / 60000;
     const old = prevScheduled[seq];
@@ -281,8 +297,18 @@ function planActivities(prev, typesJson, eventsJson, ctx) {
       if (old) scheduled[seq] = old; // already at ntfy (or firing now): leave it alone
       continue;
     }
+    const goneAt = old && deleted && deleted.get(seq);
+    const refused = old && (old.declined || (goneAt && goneAt >= new Date(old.sentAt).getTime() - 60000));
+    // A session that wasn't on the list when the button was pressed brings the reminder back.
+    if (refused && group.every((s) => (old.sessions || []).includes(s.id))) {
+      scheduled[seq] = { ...old, declined: true };
+      for (const s of group) declined.add(s.id);
+      summary.push(`    這次不去：${payload.title}（不再提醒）`);
+      continue;
+    }
     const h = hash({ title: payload.title, message: payload.message, delay: payload.delay });
-    const stale = !old || old.hash !== h || now - new Date(old.sentAt) >= RESEND_AFTER_MIN * 60000;
+    // Not knowing what was refused, an unchanged reminder is left alone rather than brought back.
+    const stale = !old || old.hash !== h || refused || (deleted && now - new Date(old.sentAt) >= RESEND_AFTER_MIN * 60000);
     scheduled[seq] = { remindAt: remind.toISOString(), openAt: open.toISOString(), hash: h, sentAt: stale ? now.toISOString() : old.sentAt, sessions: group.map((s) => s.id) };
     if (stale) {
       pushes.push({ kind: 'activities-open', payload });
@@ -319,7 +345,7 @@ function planActivities(prev, typesJson, eventsJson, ctx) {
   if (!firstRun && cfg.notifyFreedSpots) {
     const freed = upcoming.filter((s) => {
       const old = prevById.get(s.id);
-      return attendable(s) && old && old.avail === 0 && s.avail > 0 && s.openAt && s.openAt <= now && now < s.cutoffAt && !prevFreed.has(s.id);
+      return attendable(s) && !declined.has(s.id) && !(old && old.declined) && old && old.avail === 0 && s.avail > 0 && s.openAt && s.openAt <= now && now < s.cutoffAt && !prevFreed.has(s.id);
     });
     const payload = freedPayload(freed, cfg);
     if (payload) {
@@ -338,7 +364,7 @@ function planActivities(prev, typesJson, eventsJson, ctx) {
       firstRun,
       source: cfg.apiBase || null,
       types: Object.fromEntries([...watched].filter((c) => types[c]).map((c) => [c, { name: types[c].name, openRule: types[c].openRule, cutoffHours: types[c].cutoffHours, active: types[c].active }])),
-      events: sessions.map(stateEvent),
+      events: sessions.map((s) => stateEvent(s, prevById.get(s.id) && prevById.get(s.id).declined && !(s.openAt && s.openAt > now) ? new Set([s.id]) : declined)),
       scheduled,
       freedNotified,
       errors,

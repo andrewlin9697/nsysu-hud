@@ -8,6 +8,7 @@ const K = require('./stocks');
 const F = require('./feeds');
 const C = require('./constants');
 const DEFAULTS = require('./config-defaults');
+const { terms } = require('../lib/term');
 const { dayInfo } = require('./semester');
 
 function ageMinutes(entry, now) {
@@ -76,8 +77,7 @@ async function loadConfig(adapter, opts = {}) {
     sources[name] = r.json ? (r.fromCache ? 'cache' : 'network') : 'builtin';
   }));
   return {
-    courses: cfg.courses,
-    semester: cfg.semester,
+    ...terms({ courses: cfg.courses, semester: cfg.semester, nextCourses: cfg['courses-next'], nextSemester: cfg['semester-next'] }, T.dateKey(adapter.now())),
     location: cfg.location,
     watchlist: cfg.watchlist,
     macro: cfg['macro-events'],

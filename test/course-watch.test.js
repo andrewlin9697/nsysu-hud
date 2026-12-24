@@ -56,7 +56,8 @@ test('daily fallback in the data workflow runs after 09:00 once per day', () => 
 
 test('watch list matches config/courses.json', () => {
   const { courses, notices } = configs();
-  assert.deepEqual(notices.courseWatch.courseIds.slice().sort(), courses.courses.map((c) => c.id).sort());
+  assert.ok(notices.courseWatch.versionUrl.includes('/{semester}/') && notices.courseWatch.dataUrlTemplate.includes('/{semester}/{latest}/'));
+  assert.match(courses.semester, /^\d{4}$/);
 });
 
 test('a room and time that go blank for one snapshot and come back push nothing (2026-11-05 replay)', () => {

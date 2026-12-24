@@ -160,12 +160,34 @@ test('the evening before an opening gets its own reminder at 21:00, next to the 
   assert.equal(e.delay, unix('2026-10-27 21:00'));
   assert.equal(e.priority, 3);
   assert.match(e.message, /^11\/4（三）12:00–13:00 English Club・/);
-  assert.match(e.message, /開放前 5 分鐘會再提醒一次$/);
+  assert.match(e.message, /開放前 5 分鐘會再提醒一次，不去就長按這則選「這次不去」$/);
   // Unchanged: nothing is sent again. After 21:00 the evening reminder is left alone.
   assert.equal(plan(r.state, tp('2026-10-26 10:10'), EVENTS, eve).pushes.length, 0);
   const late = plan(r.state, tp('2026-10-27 21:30'), EVENTS, eve);
   assert.ok(late.state.scheduled['eears-eve-20261028']);
   assert.ok(!late.pushes.some((p) => p.payload && p.payload.sequence_id === 'eears-eve-20261028'));
+});
+
+test('「這次不去」: the reminder stays away until another session joins, and the widget knows', () => {
+  const eve = { remindEveAt: '21:00' };
+  const seq = 'eears-open-20261028-1200';
+  const first = plan(null, tp('2026-10-26 10:00'), EVENTS, eve);
+  const buttons = first.pushes.find((p) => p.payload.sequence_id === 'eears-eve-20261028').payload.actions;
+  assert.deepEqual(buttons.map((b) => [b.action, b.label, b.method || null]), [['view', '去預約', null], ['http', '這次不去', 'DELETE']]);
+  assert.equal(buttons[1].url, `https://ntfy.sh/{topic}/${seq}`); // the topic is filled in only when it is sent
+  const pressed = new Map([[seq, tp('2026-10-27 21:02').getTime()]]);
+  const run = (prev, when, declined, events = EVENTS) => A.planActivities(prev, TYPES, events, { now: tp(when), cfg: { ...cfg, ...eve }, courses, semester, declined });
+  const mine = (r) => r.pushes.filter((p) => (p.payload && p.payload.sequence_id === seq) || p.cancel === seq);
+  // Without the button the unchanged reminder would be sent again after twelve hours.
+  assert.equal(mine(run(first.state, '2026-10-27 23:00', new Map())).length, 1);
+  const after = run(first.state, '2026-10-27 23:00', pressed);
+  assert.deepEqual([mine(after).length, after.state.scheduled[seq].declined], [0, true]);
+  const ids = after.state.scheduled[seq].sessions;
+  assert.ok(ids.length && after.state.events.filter((e) => ids.includes(e.id)).every((e) => e.declined === true));
+  assert.equal(mine(run(after.state, '2026-10-28 09:00', new Map())).length, 0); // ntfy forgets after 12 hours, the state doesn't
+  assert.equal(mine(run(first.state, '2026-10-27 23:00', null)).length, 0); // unknown: nothing is brought back
+  const more = [...EVENTS, { ...EVENTS.find((e) => e.id === ids[0]), id: 99999 }];
+  assert.equal(mine(run(after.state, '2026-10-28 09:00', new Map(), more)).length, 1);
 });
 
 test('evening reminder: different opening times are listed one by one; cancelled when the sessions vanish', () => {

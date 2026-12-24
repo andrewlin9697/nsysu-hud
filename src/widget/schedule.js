@@ -52,6 +52,7 @@ function blocksForWeekday(coursesCfg, weekday) {
 }
 
 function blocksForDate(key, coursesCfg, sem) {
+  if (sem && sem.next && key >= sem.next.classesStart) return blocksForDate(key, coursesCfg.next || { ...coursesCfg, courses: [] }, sem.next);
   if (!dayInfo(key, sem).classDay) return [];
   return blocksForWeekday(coursesCfg, T.weekdayOf(key));
 }
@@ -124,6 +125,9 @@ function buildingOf(room) {
 // Only unambiguous single-room changes are applied; the original stays in config.
 function applyCourseState(coursesCfg, state) {
   if (!state || !state.courses) return coursesCfg;
+  // The state follows one term at a time; without a mark it is the first one's.
+  const mine = !state.semester || !coursesCfg.semester || state.semester === coursesCfg.semester;
+  if (!mine) return coursesCfg.next ? { ...coursesCfg, next: applyCourseState(coursesCfg.next, state) } : coursesCfg;
   const courses = (coursesCfg.courses || []).map((c) => {
     const s = state.courses[c.id];
     if (!s) return c;

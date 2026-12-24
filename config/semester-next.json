@@ -1,0 +1,29 @@
+{
+  "_source": "中山大學教務處 115 學年度行事曆中文版 ICAL（115.12.24 更新），https://oaa.nsysu.edu.tw/p/406-1003-388410,r1896.php，2026-12-25 逐條核對。選課異常處理、棄選、暑期選課在行事曆上標「暫訂」。116 學年度的開學日還沒公布，公布後加一行 nextSemesterStart。",
+  "_note": "開學日（classesStart）0 點起自動換成這一份，不用改別的地方。課表在 courses-next.json。",
+  "semester": "1152",
+  "classesStart": "2027-02-22",
+  "midtermWeek": { "start": "2027-04-12", "end": "2027-04-16", "note": "期中考試（授課教師另有規定者依其規定）" },
+  "finalWeek": { "start": "2027-06-07", "end": "2027-06-11", "note": "期末考試" },
+  "breakName": "暑假",
+  "winterBreakStart": "2027-06-14",
+  "semesterEnd": "2027-07-31",
+  "noClassDays": [
+    { "date": "2027-02-28", "name": "和平紀念日放假" },
+    { "date": "2027-03-01", "name": "和平紀念日補假" },
+    { "date": "2027-04-04", "name": "兒童節放假" },
+    { "date": "2027-04-05", "name": "清明節放假" },
+    { "date": "2027-04-06", "name": "兒童節補假" },
+    { "date": "2027-04-30", "name": "勞動節補假" },
+    { "date": "2027-05-01", "name": "勞動節放假" },
+    { "date": "2027-06-09", "name": "端午節放假" }
+  ],
+  "_keyDatesSource": "選課 加退選二：教務處 115-2 學生選課須知（2026-12-24 公布）。其他：上面那份行事曆。",
+  "keyDates": [
+    { "start": "2027-01-15", "end": "2027-02-22", "name": "繳學雜費", "url": "https://tfstu.nsysu.edu.tw/tfstu/tfstu_login2.asp" },
+    { "start": "2027-02-24", "time": "09:00", "end": "2027-02-26", "endTime": "22:00", "result": "2027-03-02 14:00", "name": "選課 加退選二", "remind": true, "url": "https://selcrs.nsysu.edu.tw/" },
+    { "start": "2027-03-03", "end": "2027-03-08", "name": "選課異常處理", "tentative": true, "url": "https://selcrs.nsysu.edu.tw/" },
+    { "start": "2027-04-29", "end": "2027-05-07", "name": "課程棄選", "tentative": true, "url": "https://selcrs.nsysu.edu.tw/" },
+    { "start": "2027-06-07", "end": "2027-07-05", "name": "暑期課程選課", "tentative": true, "url": "https://selcrs.nsysu.edu.tw/" }
+  ]
+}

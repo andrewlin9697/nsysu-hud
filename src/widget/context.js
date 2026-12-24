@@ -3,7 +3,7 @@
 
 const T = require('../lib/time');
 const M = require('../lib/macro');
-const { dayInfo, termProgress } = require('./semester');
+const { dayInfo, termProgress, breakNameOf } = require('./semester');
 const S = require('./schedule');
 const C = require('./countdown');
 const W = require('./weather');
@@ -159,6 +159,7 @@ function buildContext(now, cfg, data = {}) {
     courses,
     status,
     todayInfo,
+    breakName: breakNameOf(sem),
     tomorrowInfo,
     nextInfo,
     countdown: { items, alerts, error: calendar.error || null },
