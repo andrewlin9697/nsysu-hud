@@ -207,6 +207,8 @@ function itemTile(i, ctx, m) {
   const near = i.days <= 1;
   const t = { key: i.id, icon: i.icon, hue, url: i.url, tab: i.tab, title: i.title, label: i.dateText };
   if (i.overdue) Object.assign(t, { big: '過期', label: i.note || i.dateText, bigHue: RED });
+  else if (i.until === '現在') Object.assign(t, { big: '現在', label: '開始了' });
+  else if (i.until) Object.assign(t, { pre: '到', big: i.until.replace(/^到 /, ''), label: '進行中', draw: (cv, c) => calendarDots(cv, c, hue, ctx.today, Math.max(0, T.diffDays(ctx.today, T.dateKey(i.at)))) });
   else if (near && timed(i.time)) Object.assign(t, { big: i.time, label: i.days ? '明天' : '今天', draw: (cv, c) => clock(cv, c, hue, i.time) });
   else if (near) Object.assign(t, { big: i.days ? '明天' : '今天' });
   else Object.assign(t, { big: String(i.days), unit: '天後' });

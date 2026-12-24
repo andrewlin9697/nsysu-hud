@@ -42,7 +42,7 @@ function stage(h, day) {
   const c = castOf(h);
   if (h.kind === 'exam') return { bg: at(BATTLE), who: `boss-${c ? c.boss : 'exam'}`, type: 'boss' };
   if (h.kind === 'class' || h.kind === 'now') return { bg: at(BATTLE), who: `mob-${c ? c.mob : CAST[hash(h.title) % CAST.length].mob}`, type: 'mob' };
-  if (h.kind === 'opening' || /票|開賣|搶|預約/.test(h.title)) return { bg: at(['ruins', 'dungeon', 'roof']), who: 'gate', type: 'thing' };
+  if (h.kind === 'opening' || /票|開賣|搶|預約/.test(h.title)) return { bg: at(['ruins', 'dungeon', 'roof']), who: 'gate', type: 'thing', open: h.big === '現在' };
   if (h.kind === 'deadline') return { bg: at(['dungeon', 'ruins', 'roof']), who: 'chest', type: 'thing' };
   if (h.kind === 'review') return { bg: at(['dungeon', 'ruins', 'roof']), who: 'prize', type: 'thing' };
   if (h.kind === 'todo') return { bg: at(['field', 'roof', 'ruins']), who: 'letter', type: 'thing' };
@@ -291,7 +291,7 @@ function still(h) {
 function quest(i) {
   const late = i.overdue;
   const rest = i.id === 'date:break';
-  const when = late ? '過期' : i.days >= 2 ? `${i.tentative ? '約 ' : ''}${i.days} 天` : `${i.tentative ? '可能' : ''}${i.days === 1 ? '明天' : '今天'}${i.time ? ` ${i.time}` : ''}`;
+  const when = late ? '過期' : i.until ? i.until : i.days >= 2 ? `${i.tentative ? '約 ' : ''}${i.days} 天` : `${i.tentative ? '可能' : ''}${i.days === 1 ? '明天' : '今天'}${i.time ? ` ${i.time}` : ''}`;
   return {
     tag: rest ? '補給' : i.id === 'date:term' ? '新章' : i.id === 'setup:term' ? '新章' : TAG[i.kind] || '任務',
     title: rest ? '寒假回血' : i.title, when,
@@ -382,7 +382,7 @@ function picture(ui, f, env, w, s, haveBg) {
     const r = ui.row(b, { h: 20 });
     ui.fill(r);
     const plate = ui.row(r, { h: 20, pad: [0, 7, 0, 7], gap: 6, r: 4, bg: c(FILL, 0.78) });
-    ui.text(plate, NAME[s.who], 11.5, c(C.yellow), { weight: 'bold', scale: 0.7 });
+    ui.text(plate, s.open ? '門開了' : NAME[s.who], 11.5, c(C.yellow), { weight: 'bold', scale: 0.7 });
     const n = s.type === 'mob' ? periodsOf(h, env) : '';
     if (n) ui.text(plate, n, 11.5, c(C.text), { weight: 'semibold', scale: 0.7 });
   }

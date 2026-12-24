@@ -32,7 +32,7 @@ test('the widget reads all of them, in order, together with the break and the ne
   const list = keyDates(sem.winterBreakStart, { ...sem, winterBreakStart: null });
   assert.deepEqual(list.map((d) => d.name).sort(), [...sem.keyDates.map((d) => d.name), '開學'].sort());
   assert.deepEqual(list.map((d) => d.startKey), list.map((d) => d.startKey).sort());
-  assert.deepEqual(keyDates('2027-02-26', sem).map((d) => [d.name, d.endKey]), [['選課加退選二', '2027-02-26']]);
+  assert.deepEqual(keyDates('2027-02-26', sem).map((d) => [d.name, d.endKey]), [['選課 加退選二', '2027-02-26']]);
   assert.deepEqual(keyDates('2027-03-01', sem).map((d) => [d.name, d.startKey, d.time]), [['加退選二結果公布', '2027-03-02', '14:00']]);
   assert.deepEqual(keyDates('2027-03-03', sem), []);
 });

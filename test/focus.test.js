@@ -82,7 +82,7 @@ test('winter break: days until term, except when something on the calendar is cl
   assert.ok(ids(focus('2026-12-28 10:00', [lunch])).includes('跟同學吃飯'));
   assert.equal(focus('2026-12-28 12:30', [lunch]).hero.name, '跟同學吃飯');
   assert.equal(focus('2027-02-21 20:00', []).hero.name, '明天開學');
-  const after = focus('2027-02-22 08:00', []);
+  const after = focus('2027-03-04 08:00', []);
   assert.equal(after.hero.title, '新學期課表還沒設定');
 });
 
@@ -141,7 +141,7 @@ test('a class day starts with the first class from midnight on, even when an exa
 test('new term without a timetable: says so with today\'s date instead of a made-up deadline', () => {
   const f = focus('2027-03-04 10:00', []);
   assert.deepEqual([f.hero.label, f.hero.name, f.hero.big, f.hero.tab], ['新學期', '課表還沒設定', '3/4', 'class']);
-  assert.equal(focus('2027-02-23 10:00', []).hero.title, '選課加退選二'); // opens tomorrow at 09:00: that comes first
+  assert.equal(focus('2027-02-23 10:00', []).hero.title, '選課 加退選二'); // opens tomorrow at 09:00: that comes first
   assert.equal(f.hero.target, null);
 });
 
@@ -199,13 +199,13 @@ test('course selection: opening hour, still running, last day with its closing h
   const at = (when) => focus(when, []);
   const row = (f) => [f.hero, ...f.items].find((i) => /初選一/.test(i.title));
   const before = row(at('2027-01-20 10:00'));
-  assert.deepEqual([before.title, before.time, before.when, before.note, before.tentative], ['選課初選一', '09:00', '9 天後', '到 2/1', false]);
+  assert.deepEqual([before.title, before.time, before.when, before.note, before.tentative], ['選課 初選一', '09:00', '9 天後', '到 2/1', false]);
   const morning = at('2027-01-29 07:00');
-  assert.deepEqual([morning.hero.title, morning.hero.big, morning.hero.verb], ['選課初選一', '09:00', '後開始']);
+  assert.deepEqual([morning.hero.title, morning.hero.big, morning.hero.verb], ['選課 初選一', '09:00', '後開始']);
   const running = row(at('2027-01-30 10:00'));
-  assert.deepEqual([running.title, running.time, running.kind], ['選課初選一（到 2/1 17:00）', null, 'date']);
+  assert.deepEqual([running.title, running.time, running.kind], ['選課 初選一', null, 'date']);
   const last = at('2027-02-01 15:00');
-  assert.deepEqual([last.hero.title, last.hero.big, last.hero.verb, last.hero.kind], ['選課初選一截止', '17:00', '後到', 'deadline']);
+  assert.deepEqual([last.hero.title, last.hero.big, last.hero.verb, last.hero.kind], ['選課 初選一截止', '17:00', '後到', 'deadline']);
   assert.ok(!shown(at('2027-02-01 17:30')).some((t) => /初選一/.test(t)));
   assert.ok(shown(at('2027-02-02 09:00')).includes('初選一結果公布'));
   assert.ok(shown(at('2027-02-02 14:30')).includes('初選一結果公布')); // just out: stays for an hour
@@ -256,16 +256,22 @@ test('days off: timetable copies stay out; trips that began earlier show their e
   assert.ok(!shown(focus('2026-12-25 08:30', copy)).some((t) => /微積分/.test(t)));
   const camp = focus('2026-11-21 10:00', [one('電機營', at8('2026-11-20', '18:00'), at8('2026-11-22', '12:00'))]);
   const row = [camp.hero, ...camp.items].find((i) => /電機營/.test(i.title));
-  assert.match(row.title, /到 11\/22 12:00/);
+  assert.deepEqual([row.title, row.when], ['電機營', '到 11/22']);
   assert.ok(!/18:00/.test(`${row.when}${row.big || ''}`));
 });
 
 test('periods say until when; tickets stay for an hour after they go on sale; same title twice a day', () => {
   const run = focus('2027-01-30 10:00', []).items.find((i) => /初選一/.test(i.title));
-  assert.equal(run.when, '到 2/1');
-  assert.equal(focus('2027-02-01 09:00', []).hero.title, '選課初選一截止');
-  const sale = [focus('2027-01-05 00:20', [])].flatMap((f) => [f.hero, ...f.items]).find((i) => /高鐵春節/.test(i.title));
-  assert.equal(sale.when, '現在');
+  assert.deepEqual([run.title, run.when, run.until, run.note], ['選課 初選一', '到 2/1', '到 2/1', '2/1 17:00 截止']);
+  const eve = focus('2027-01-01 00:30', [one('跨年', at8('2026-12-31', '22:00'), at8('2027-01-01', '02:00'))]).items.find((i) => i.title === '跨年');
+  assert.equal(eve.when, '到 02:00');
+  assert.equal(focus('2027-02-01 09:00', []).hero.title, '選課 初選一截止');
+  const sale = focus('2027-01-05 00:20', []).hero; // the link must not vanish the moment sales open
+  assert.deepEqual([sale.title, sale.big, sale.label, sale.when, /thsrc/.test(sale.url), sale.target], ['高鐵春節車票開賣', '現在', '開始了', '今天 00:00 開始', true, null]);
+  assert.equal(focus('2027-01-29 09:20', []).hero.big, '現在'); // course selection has just opened
+  assert.equal(focus('2027-01-29 10:20', []).hero.kind, 'term');
+  assert.equal(focus('2027-02-22 08:30', []).hero.title, '繳學雜費截止'); // its last day beats the timetable hint
+  assert.equal(focus('2026-11-10 20:00', [one('報名截止：程式競賽', '2026-11-10', '2026-11-11')]).hero.kind, 'deadline'); // and tomorrow's first class
   assert.ok(!shown(focus('2027-01-05 01:05', [])).some((t) => /高鐵春節/.test(t)));
   const tutor = focus('2027-01-06 08:00', [one('家教', at8('2027-01-06', '10:00'), at8('2027-01-06', '11:00')), one('家教', at8('2027-01-06', '19:00'), at8('2027-01-06', '20:00'))]);
   assert.deepEqual([tutor.hero, ...tutor.items].filter((i) => i.title === '家教').map((i) => i.time || i.big).sort(), ['10:00', '19:00']);

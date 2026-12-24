@@ -56,6 +56,7 @@ function skin(ui, env) {
 // "今天 14:00" / "明天" / "5 天後" / "約 5 天後"
 function whenOf(i) {
   if (i.overdue) return '已過期';
+  if (i.until) return i.until;
   if (i.days >= 2) return `${i.tentative ? '約 ' : ''}${i.days} 天後`;
   return `${i.tentative ? '可能' : ''}${i.days ? '明天' : '今天'}${i.time ? ` ${i.time}` : ''}`;
 }

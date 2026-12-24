@@ -1,9 +1,9 @@
-// NSYSU-HUD 主程式 v1.0.0（build 42e81dec4a）
+// NSYSU-HUD 主程式 v1.0.0（build 9eed37ca08）
 // 這個檔案是 `npm run build` 自動產生的，請不要直接修改；原始碼在 src/。
 // 安裝：只要把 install/HUD-Loader.js 貼到 Scriptable，它會自動下載並每天更新這個檔案。
 // https://github.com/andrewlin9697/nsysu-hud
 'use strict';
-const __HUD_BUILD__ = {"version":"1.0.0","hash":"42e81dec4a"};
+const __HUD_BUILD__ = {"version":"1.0.0","hash":"9eed37ca08"};
 const __HUD_MODULES__ = {
 "config/courses.json": [function (module, exports, require) {
 module.exports = {"_source":"NSYSU-OpenDev NSYSUCourseAPI 1151/20261021_160131/all.json（2026-10-22 取得），課號與教室已核對","semester":"1151","timezone":"Asia/Taipei","periods":{"1":["08:10","09:00"],"2":["09:10","10:00"],"3":["10:10","11:00"],"4":["11:10","12:00"],"5":["13:10","14:00"],"6":["14:10","15:00"],"7":["15:10","16:00"],"8":["16:10","17:00"],"9":["17:10","18:00"],"C":["12:10","13:00"]},"courses":[{"id":"EE1700B","name":"數位系統設計","short":"數位設計","nameEn":"Design of Digital Systems","teacher":"王朝欽","weekday":1,"periods":"234","room":"工EC 3009","building":"EC"},{"id":"CHEM115","name":"學術英語：化學實驗寫作與表達","short":"英語化學","nameEn":"Academic Writing for Experimental Reports in Chemistry","teacher":"傅安德","weekday":1,"periods":"567","room":"西SW 1007","building":"SW"},{"id":"GENL0001J","name":"中文思辨與表達（一）","short":"中文思辨","nameEn":"Critical Thinking and Expression in Chinese (I)","teacher":"陳明聖","weekday":2,"periods":"234","room":"醫IL 3017","building":"IL"},{"id":"GESP408","name":"國際商務領導英語（高級）","short":"商務英文","nameEn":"English for International Business Leadership (Advanced)","teacher":"傅安德","weekday":2,"periods":"567","room":"管CM 1019","building":"CM"},{"id":"EE1300B","name":"計算機概論","short":"計概","nameEn":"Introduction to Computers","teacher":"翁愷貽","weekday":3,"periods":"234","room":"工EC 2002","building":"EC"},{"id":"EE1301B","name":"計算機程式","short":"C++","nameEn":"Computer Programming","teacher":"魏家博","weekday":4,"periods":"234","room":"工EC 3014","building":"EC"},{"id":"EE1003B","name":"微積分（一）","short":"微積分","nameEn":"Calculus (I)","teacher":"陳美如","weekday":5,"periods":"234","room":"工EC 2011","building":"EC"},{"id":"PHY102E","name":"普通物理（一）","short":"普物","nameEn":"General Physics (I)","teacher":"岩本祥","weekday":5,"periods":"567","room":"工EC 3013","building":"EC"}],"buildingToYouBike":{"EC":"501209051","CM":"501209039","SW":"501209070","IL":"501209052","_note":"EC=工學院、CM=管理學院（社科院與管院之間的站）。SW、IL 沒有確認過最近的站，先用西灣藝廊、圖資大樓，之後可改。"}};
@@ -18,7 +18,7 @@ module.exports = {"_note":"美股大事。at 為台北時間（+08:00），已�
 }, {}],
 
 "config/semester.json": [function (module, exports, require) {
-module.exports = {"_source":"中山大學教務處 115 學年度行事曆中文版 ICAL（115.11.12 更新），https://oaa.nsysu.edu.tw/p/406-1003-386121,r1896.php","semester":"1151","classesStart":"2026-09-07","midtermWeek":{"start":"2026-10-27","end":"2026-10-30","note":"期中考試（授課教師另有規定者依其規定）"},"finalWeek":{"start":"2026-12-21","end":"2026-12-24","note":"期末考試"},"winterBreakStart":"2026-12-28","semesterEnd":"2027-01-31","noClassDays":[{"date":"2026-09-25","name":"中秋節放假"},{"date":"2026-09-28","name":"教師節放假"},{"date":"2026-10-09","name":"國慶紀念日補假"},{"date":"2026-10-10","name":"國慶紀念日放假"},{"date":"2026-10-25","name":"臺灣光復節放假"},{"date":"2026-10-26","name":"臺灣光復節補假"},{"date":"2026-12-25","name":"行憲紀念日放假"},{"date":"2027-01-01","name":"元旦放假"}],"events":[{"start":"2026-11-02","end":"2026-11-13","name":"校慶系列活動（照常上課）"}],"nextSemesterStart":"2027-02-22","_keyDatesSource":"2026-12-24 查證。繳學雜費（1/15 開放列印繳費單、2/22 截止）：上面那份 115.11.12 更新的行事曆。選課四個階段的日期、起訖時間和結果公布時間：教務處 12/24 公布的 115-2 學生選課須知（https://oaa.nsysu.edu.tw/p/406-1003-388390,r701.php 的 PDF，115.12.8 教務會議通過），行事曆上「暫訂」的日期已經過時（初選二、加退選一各晚一天，加退選二多一天）；初選一只有學士班選通識。繳費單網址取自 115 新生手冊（https://selcrs.nsysu.edu.tw/stu_enroll/115newstu_note.pdf）。高鐵：官網疏運日程表（https://www.thsrc.com.tw/ArticleContent/60dbfb79-ac20-4280-8ffb-b09e7c94f043）寫 1/5 開放預售 2/2–2/11 的車票；官網沒寫幾點，0 點是媒體報導（三立新聞）。宿舍寒假不清宿、過年不關宿，續住不用申請（https://housing-osa.nsysu.edu.tw/p/406-1092-385966,r3512.php），所以沒有列。","keyDates":[{"start":"2027-01-05","time":"00:00","name":"高鐵春節車票開賣","note":"1/4 晚上 12 點開搶","url":"https://irs.thsrc.com.tw/IMINT/?locale=tw"},{"start":"2027-01-15","end":"2027-02-22","name":"繳學雜費","url":"https://tfstu.nsysu.edu.tw/tfstu/tfstu_login2.asp"},{"start":"2027-01-29","time":"00:00","name":"高鐵 228 車票開賣","note":"1/28 晚上 12 點","url":"https://irs.thsrc.com.tw/IMINT/?locale=tw"},{"start":"2027-01-29","time":"09:00","end":"2027-02-01","endTime":"17:00","result":"2027-02-02 14:00","name":"選課初選一","url":"https://selcrs.nsysu.edu.tw/"},{"start":"2027-02-11","time":"09:00","end":"2027-02-12","endTime":"17:00","result":"2027-02-15 14:00","name":"選課初選二","url":"https://selcrs.nsysu.edu.tw/"},{"start":"2027-02-16","time":"09:00","end":"2027-02-17","endTime":"17:00","result":"2027-02-18 14:00","name":"選課加退選一","url":"https://selcrs.nsysu.edu.tw/"},{"start":"2027-02-24","time":"09:00","end":"2027-02-26","endTime":"22:00","result":"2027-03-02 14:00","name":"選課加退選二","url":"https://selcrs.nsysu.edu.tw/"}]};
+module.exports = {"_source":"中山大學教務處 115 學年度行事曆中文版 ICAL（115.11.12 更新），https://oaa.nsysu.edu.tw/p/406-1003-386121,r1896.php","semester":"1151","classesStart":"2026-09-07","midtermWeek":{"start":"2026-10-27","end":"2026-10-30","note":"期中考試（授課教師另有規定者依其規定）"},"finalWeek":{"start":"2026-12-21","end":"2026-12-24","note":"期末考試"},"winterBreakStart":"2026-12-28","semesterEnd":"2027-01-31","noClassDays":[{"date":"2026-09-25","name":"中秋節放假"},{"date":"2026-09-28","name":"教師節放假"},{"date":"2026-10-09","name":"國慶紀念日補假"},{"date":"2026-10-10","name":"國慶紀念日放假"},{"date":"2026-10-25","name":"臺灣光復節放假"},{"date":"2026-10-26","name":"臺灣光復節補假"},{"date":"2026-12-25","name":"行憲紀念日放假"},{"date":"2027-01-01","name":"元旦放假"}],"events":[{"start":"2026-11-02","end":"2026-11-13","name":"校慶系列活動（照常上課）"}],"nextSemesterStart":"2027-02-22","_keyDatesSource":"2026-12-24 查證。繳學雜費（1/15 開放列印繳費單、2/22 截止）：上面那份 115.11.12 更新的行事曆。選課四個階段的日期、起訖時間和結果公布時間：教務處 12/24 公布的 115-2 學生選課須知（https://oaa.nsysu.edu.tw/p/406-1003-388390,r701.php 的 PDF，115.12.8 教務會議通過），行事曆上「暫訂」的日期已經過時（初選二、加退選一各晚一天，加退選二多一天）；初選一只有學士班選通識。繳費單網址取自 115 新生手冊（https://selcrs.nsysu.edu.tw/stu_enroll/115newstu_note.pdf）。高鐵：官網疏運日程表（https://www.thsrc.com.tw/ArticleContent/60dbfb79-ac20-4280-8ffb-b09e7c94f043）寫 1/5 開放預售 2/2–2/11 的車票；官網沒寫幾點，0 點是媒體報導（三立新聞）。宿舍寒假不清宿、過年不關宿，續住不用申請（https://housing-osa.nsysu.edu.tw/p/406-1092-385966,r3512.php），所以沒有列。","keyDates":[{"start":"2027-01-05","time":"00:00","name":"高鐵春節車票開賣","note":"1/4 晚上 12 點開搶","url":"https://irs.thsrc.com.tw/IMINT/?locale=tw"},{"start":"2027-01-15","end":"2027-02-22","name":"繳學雜費","url":"https://tfstu.nsysu.edu.tw/tfstu/tfstu_login2.asp"},{"start":"2027-01-29","time":"00:00","name":"高鐵 228 車票開賣","note":"1/28 晚上 12 點","url":"https://irs.thsrc.com.tw/IMINT/?locale=tw"},{"start":"2027-01-29","time":"09:00","end":"2027-02-01","endTime":"17:00","result":"2027-02-02 14:00","name":"選課 初選一","url":"https://selcrs.nsysu.edu.tw/"},{"start":"2027-02-11","time":"09:00","end":"2027-02-12","endTime":"17:00","result":"2027-02-15 14:00","name":"選課 初選二","url":"https://selcrs.nsysu.edu.tw/"},{"start":"2027-02-16","time":"09:00","end":"2027-02-17","endTime":"17:00","result":"2027-02-18 14:00","name":"選課 加退選一","url":"https://selcrs.nsysu.edu.tw/"},{"start":"2027-02-24","time":"09:00","end":"2027-02-26","endTime":"22:00","result":"2027-03-02 14:00","name":"選課 加退選二","url":"https://selcrs.nsysu.edu.tw/"}]};
 }, {}],
 
 "config/styles.json": [function (module, exports, require) {
@@ -2130,7 +2130,7 @@ function makeItem(o, ctx) {
   return {
     id: o.id, kind: o.kind, icon: o.icon || ICONS[o.kind] || 'circle.fill', title: o.title, short: o.short || o.title, key: o.key, time: o.time || null, at, days,
     when: o.late ? '已過期' : o.until ? o.until : whenText(o.key, o.time, ctx.today, o.tentative), dateText: T.mdw(o.key), md: T.md(o.key), place: o.place || null, note: o.note || null,
-    color, url: o.url || null, tab: o.tab || 'agenda', tentative: !!o.tentative, canDone: !!o.done, overdue: !!o.late, late: o.late || 0,
+    color, url: o.url || null, tab: o.tab || 'agenda', tentative: !!o.tentative, canDone: !!o.done, overdue: !!o.late, late: o.late || 0, opened: o.opened || null, until: o.until || null, // "到 2/1", "現在": instead of a day
     // An exam within 48 hours always comes first, whatever else is on today.
     rank: o.kind === 'exam' && !o.tentative && at - ctx.now <= 72 * HOUR && days <= 2 ? -10 + days : (at - ctx.now) / T.DAY_MS + (RANK[o.kind] || 0),
   };
@@ -2162,16 +2162,18 @@ function listItems(ctx, counted) {
     const long = d.endKey > d.startKey;
     const startAt = d.time ? T.at(d.startKey, d.time) : null;
     const endAt = long && d.endTime ? T.at(d.endKey, d.endTime) : null;
-    const open = !long && startAt && startAt <= ctx.now; // tickets on sale since a moment ago: keep the link for an hour
-    if (endAt ? endAt <= ctx.now : open && ctx.now - startAt >= HOUR) continue; // over
+    // Tickets on sale, course selection open: for the first hour that is the news, link included.
+    const opened = !!startAt && startAt <= ctx.now && ctx.now - startAt < HOUR;
+    const open = !long && !!startAt && startAt <= ctx.now;
+    if (endAt ? endAt <= ctx.now : open && !opened) continue; // over
     const running = long && (startAt ? startAt <= ctx.now : d.startKey <= ctx.today);
     const lastDay = running && d.endKey === ctx.today;
     const time = lastDay ? d.endTime : running || open ? null : d.time;
     out.push(makeItem({
       id: d.id, kind: lastDay ? 'deadline' : 'date', short: lastDay ? `${d.name}截止` : d.name, key: running ? ctx.today : d.startKey, time,
-      title: lastDay ? `${d.name}截止` : running ? `${d.name}（到 ${T.md(d.endKey)}${d.endTime ? ` ${d.endTime}` : ''}）` : d.name,
-      until: open ? '現在' : running && !lastDay ? `到 ${T.md(d.endKey)}` : null, color: open ? 'orange' : undefined, at: running ? endAt || T.at(d.endKey, '23:59') : open ? new Date(startAt.getTime() + HOUR) : startAt || T.at(d.startKey, '23:59'),
-      tentative: d.tentative, url: d.url, note: lastDay ? null : d.note || (long ? `到 ${T.md(d.endKey)}` : null), done: d.id !== 'date:term' && d.id !== 'date:break',
+      title: lastDay ? `${d.name}截止` : d.name,
+      until: open ? '現在' : running && !lastDay ? `到 ${T.md(d.endKey)}` : null, color: open || opened ? 'orange' : undefined, opened: opened ? d.time : null, at: running ? endAt || T.at(d.endKey, '23:59') : open ? new Date(startAt.getTime() + HOUR) : startAt || T.at(d.startKey, '23:59'),
+      tentative: d.tentative, url: d.url, note: lastDay ? null : running ? (d.endTime ? `${T.md(d.endKey)} ${d.endTime} 截止` : null) : d.note || (long ? `到 ${T.md(d.endKey)}` : null), done: d.id !== 'date:term' && d.id !== 'date:break',
     }, ctx));
   }
   if (ctx.todayInfo.afterTerm) out.push(makeItem({ id: 'setup:term', kind: 'todo', title: '新學期課表還沒設定', key: ctx.today, at: ctx.now, color: 'orange', note: '選完課把課號給 Claude' }, ctx));
@@ -2181,7 +2183,7 @@ function listItems(ctx, counted) {
       if (counting.has(`${e.title}|${e.startKey}`) || C.examOver(e, ctx.now)) continue;
       if (key === ctx.tomorrow && e.startKey <= ctx.today) continue; // a multi-day event already listed today
       out.push(makeItem({
-        id: out.some((x) => x.id === `cal:${e.title}|${e.startKey}`) ? `cal:${e.title}|${e.startKey}|${T.hm(e.start)}` : `cal:${e.title}|${e.startKey}`, kind: 'event', title: `${tidy(e.display) || e.display}${!e.allDay && e.startKey < key ? `（到 ${T.md(e.lastKey)} ${T.hm(e.end)}）` : ''}`, key, time: e.allDay || e.startKey < key ? null : T.hm(e.start), at: e.allDay ? T.at(key, '20:00') : e.start, place: e.place, color: e.ongoing && !e.allDay ? 'blue' : 'secondary', done: true,
+        id: out.some((x) => x.id === `cal:${e.title}|${e.startKey}`) ? `cal:${e.title}|${e.startKey}|${T.hm(e.start)}` : `cal:${e.title}|${e.startKey}`, kind: 'event', title: tidy(e.display) || e.display, key, until: key === ctx.today && (e.startKey < key || e.lastKey > key) && (e.allDay ? e.lastKey > key : e.start <= ctx.now) ? `到 ${e.lastKey > key ? T.md(e.lastKey) : T.hm(e.end)}` : null, time: e.allDay || e.startKey < key ? null : T.hm(e.start), at: e.allDay ? T.at(key, '20:00') : e.start, place: e.place, color: e.ongoing && !e.allDay ? 'blue' : 'secondary', done: true,
       }, ctx));
     }
   }
@@ -2261,11 +2263,12 @@ function itemHero(i, ctx, label) {
   if (i.id === 'date:term' && i.days === 0) label = '新學期第一天';
   const soon = i.time && i.at - ctx.now < 36 * HOUR && i.at > ctx.now;
   if (i.id === 'setup:term') return hero({ kind: 'todo', id: i.id, label: '新學期', name: '課表還沒設定', title: i.title, big: T.md(ctx.today), day: '今天', when: i.note, color: 'orange', icon: i.icon, tab: 'class', progress: 1 }, ctx);
+  if (i.opened) return hero({ kind: i.kind, id: i.id, label: '開始了', name: compact(i.title), title: i.title, big: '現在', day: '現在', when: `今天 ${i.opened} 開始`, color: 'orange', icon: i.icon, url: i.url, tab: i.tab, progress: 1, progressLabel: '已經開始' }, ctx);
   if (i.late) return hero({ kind: i.kind, id: i.id, label: '還沒完成', name: compact(i.title), title: i.title, big: '過期', day: '今天', when: i.note, color: 'red', icon: i.icon, url: i.url, tab: i.tab, progress: 1, progressLabel: '已過期' }, ctx);
   return hero({
-    kind: i.kind, id: i.id, label: label || (i.kind === 'opening' ? `${i.when.replace(` ${i.time}`, '')}開放預約` : i.kind === 'event' ? `${dayWord(i.days)}行程` : i.kind === 'deadline' ? '快截止了' : '接下來'),
+    kind: i.kind, id: i.id, label: label || (i.kind === 'opening' ? `${i.when.replace(` ${i.time}`, '')}開放預約` : i.kind === 'event' ? (i.until ? '進行中' : `${dayWord(i.days)}行程`) : i.kind === 'deadline' ? '快截止了' : '接下來'),
     name: i.kind === 'opening' ? i.title.replace(/ 開放預約$/, '') : compact(i.title), title: i.title, place: i.place || (i.kind === 'opening' ? `${i.note} 場次` : null), big: i.time || (i.days <= 2 ? dayWord(i.days) : String(i.days)), unit: i.time || i.days <= 2 ? '' : '天',
-    day: dayWord(i.days), when: i.time ? `${dayWord(i.days)} ${i.time}` : i.dateText, target: soon ? i.at : null, verb: i.kind === 'opening' ? '後開放' : i.kind === 'deadline' || i.kind === 'todo' ? '後到' : '後開始',
+    day: dayWord(i.days), when: i.time ? `${dayWord(i.days)} ${i.time}` : i.until || i.dateText, target: soon ? i.at : null, verb: i.kind === 'opening' ? '後開放' : i.kind === 'deadline' || i.kind === 'todo' ? '後到' : '後開始',
     color: i.color === 'secondary' ? 'blue' : i.color, icon: i.icon, url: i.url, tab: i.tab, days: i.days, progress: soon ? null : Math.max(0, 1 - i.days / 30), progressLabel: soon ? '倒數' : i.days ? `還有 ${i.days} 天` : i.kind === 'todo' || i.kind === 'deadline' ? '今天到期' : '就是今天',
   }, ctx);
 }
@@ -2303,6 +2306,8 @@ function pickHero(ctx, counted, items) {
   const soon = items.find((i) => i.time && i.at > now && i.at - now <= HOUR && ['opening', 'event', 'deadline', 'date', 'todo'].includes(i.kind));
   if (soon) return itemHero(soon, ctx);
   if (nt) return classHero(nt, ctx);
+  const opened = items.find((i) => i.opened);
+  if (opened && !nt) return itemHero(opened, ctx);
   const info = ctx.todayInfo;
   const next = status.next;
   const nextDays = next ? T.diffDays(ctx.today, next.dateKey) : 99;
@@ -2313,6 +2318,9 @@ function pickHero(ctx, counted, items) {
   }
   const event = items.find((i) => i.time && i.at > now && i.days <= 1 && ['event', 'deadline', 'date', 'opening'].includes(i.kind) && (i.days === 0 || !(next && nextDays === 1)));
   if (event && (event.days === 0 || nextDays > 1)) return itemHero(event, ctx);
+  // The last day of something without a time: before tomorrow's first class, and before a hint.
+  const due = items.find((i) => i.kind === 'deadline' && i.days === 0 && !i.tentative);
+  if (due) return itemHero(due, ctx);
   if (next && nextDays <= 1) return classHero(next, ctx);
   // A reminder that has been overdue for days stays in the list, but doesn't hog the big spot.
   const near = items.find((i) => i.days <= 14 && i.late <= 1 && ['exam', 'deadline', 'review', 'date', 'event', 'todo'].includes(i.kind) && !i.tentative && !(next && nextDays <= 3 && i.days > nextDays));
@@ -4182,8 +4190,9 @@ function rowText(i, group, ctx) {
   let right = i.kind === 'notice' ? `剩 ${i.days} 天` : i.when.replace(/ \d{1,2}:\d{2}$/, '');
   if (near) {
     time = i.overdue ? overdueSince(i, ctx) : i.time || (i.kind === 'notice' ? '截止' : i.kind === 'todo' || i.kind === 'deadline' ? `${LABELS[group]}內` : '全天');
-    right = i.overdue ? '已過期' : i.tentative ? '日期未定' : i.time && i.at <= ctx.now ? '進行中' : '';
+    right = i.overdue ? '已過期' : i.until && i.until !== '現在' ? i.until : i.tentative ? '日期未定' : i.time && i.at <= ctx.now ? '進行中' : '';
   }
+  if (i.until) time = i.until === '現在' ? '現在' : '進行中'; // running since an earlier day
   const room = WIDTH - 2 * DIM.side - DIM.label - DIM.lead - DIM.time - 12 - (live ? 50 : estimate(right, 12));
   const title = fitTitle(i, room, 14, ctx.courses);
   // Then whatever else fits: the time if the first column has the date, the place, "到 2/1".
@@ -6558,7 +6567,7 @@ function keyDates(key, sem) {
   // "result": when the outcome is announced; listed once the period itself is over.
   for (const d of Array.isArray(sem.keyDates) ? sem.keyDates : []) {
     const m = d && d.name && /^(\d{4}-\d{2}-\d{2})(?:[ T](\d{1,2}:\d{2}))?$/.exec(String(d.result || ''));
-    if (m && key > String(d.end || d.start)) list.push({ id: `date:${d.start}:${d.name}:result`, name: `${String(d.name).replace(/^選課/, '')}結果公布`, startKey: m[1], endKey: m[1], time: m[2] || null, endTime: null, tentative: !!d.tentative, note: null, url: d.url || null });
+    if (m && key > String(d.end || d.start)) list.push({ id: `date:${d.start}:${d.name}:result`, name: `${String(d.name).replace(/^選課\s*/, '')}結果公布`, startKey: m[1], endKey: m[1], time: m[2] || null, endTime: null, tentative: !!d.tentative, note: null, url: d.url || null });
   }
   if (sem.winterBreakStart) list.push({ id: 'date:break', name: '寒假開始', startKey: sem.winterBreakStart, endKey: sem.winterBreakStart, time: null, tentative: false, note: null, url: null });
   if (sem.nextSemesterStart) list.push({ id: 'date:term', name: '開學', startKey: sem.nextSemesterStart, endKey: sem.nextSemesterStart, time: null, tentative: false, note: null, url: null });
@@ -6933,6 +6942,7 @@ function skin(ui, env) {
 // "今天 14:00" / "明天" / "5 天後" / "約 5 天後"
 function whenOf(i) {
   if (i.overdue) return '已過期';
+  if (i.until) return i.until;
   if (i.days >= 2) return `${i.tentative ? '約 ' : ''}${i.days} 天後`;
   return `${i.tentative ? '可能' : ''}${i.days ? '明天' : '今天'}${i.time ? ` ${i.time}` : ''}`;
 }
@@ -7503,6 +7513,8 @@ function itemTile(i, ctx, m) {
   const near = i.days <= 1;
   const t = { key: i.id, icon: i.icon, hue, url: i.url, tab: i.tab, title: i.title, label: i.dateText };
   if (i.overdue) Object.assign(t, { big: '過期', label: i.note || i.dateText, bigHue: RED });
+  else if (i.until === '現在') Object.assign(t, { big: '現在', label: '開始了' });
+  else if (i.until) Object.assign(t, { pre: '到', big: i.until.replace(/^到 /, ''), label: '進行中', draw: (cv, c) => calendarDots(cv, c, hue, ctx.today, Math.max(0, T.diffDays(ctx.today, T.dateKey(i.at)))) });
   else if (near && timed(i.time)) Object.assign(t, { big: i.time, label: i.days ? '明天' : '今天', draw: (cv, c) => clock(cv, c, hue, i.time) });
   else if (near) Object.assign(t, { big: i.days ? '明天' : '今天' });
   else Object.assign(t, { big: String(i.days), unit: '天後' });
@@ -8067,7 +8079,7 @@ function oneMore(ctx) {
   const first = firstToday(ctx);
   const i = list.find((x) => first && x.time && !x.days && x.at.getTime() === first.getTime()) || list[0];
   if (!i) return null;
-  const when = i.overdue ? '已過期' : i.days >= 2 ? `${i.tentative ? '約 ' : ''}${i.days} 天後` : `${i.tentative ? '可能' : ''}${i.days ? '明天' : '今天'}${i.time ? ` ${i.time}` : ''}`;
+  const when = i.overdue ? '已過期' : i.until ? i.until : i.days >= 2 ? `${i.tentative ? '約 ' : ''}${i.days} 天後` : `${i.tentative ? '可能' : ''}${i.days ? '明天' : '今天'}${i.time ? ` ${i.time}` : ''}`;
   return { item: i, when };
 }
 
@@ -9253,7 +9265,7 @@ function itemTrack(i, env) {
     kicker: i.kind === 'todo' ? `待辦・${when}` : `${i.tentative ? '可能是 ' : ''}${when}`, name: opening ? i.title.replace(/ 開放預約$/, '') : compact(i.title, 14), type: '',
     sub: i.place ? `${i.place}${i.note === '平常教室' ? '（平常教室）' : ''}` : i.note ? `${i.note}${opening ? ' 場次' : ''}` : '', extra: '',
     progress: 1 - wait / (days * T.DAY_MS), left: label, since: null, mid: '', target: live ? i.at : null,
-    right: i.days <= 2 ? `${i.tentative ? '可能' : ''}${dayName(i)}` : `${i.tentative ? '約' : '剩'} ${i.days} 天`, playing: false, url: i.url, tab: i.tab,
+    right: i.until ? i.until : i.days <= 2 ? `${i.tentative ? '可能' : ''}${dayName(i)}` : `${i.tentative ? '約' : '剩'} ${i.days} 天`, playing: false, url: i.url, tab: i.tab,
   };
   if (i.overdue) Object.assign(t, { kicker: '還沒完成・已過期', left: '時間到了', right: '', progress: 1 });
   return t;
@@ -9468,8 +9480,8 @@ function queue(f, env, n) {
   const rows = f.items.slice(n, n + 2).map((i) => ({
     cover: coverOf(i, courses),
     title: compact(i.title, 15),
-    sub: i.overdue ? i.note : spaced(i.days || !i.time ? i.dateText : '今天', i.time, i.place),
-    right: i.overdue ? '已過期' : i.time && !i.days ? i.time : `${i.tentative ? (i.days <= 2 ? '可能' : '約 ') : ''}${i.days <= 2 ? dayName(i) : `${i.days} 天後`}`,
+    sub: i.overdue || (i.until && i.note) ? i.note : i.until ? '進行中' : spaced(i.days || !i.time ? i.dateText : '今天', i.time, i.place),
+    right: i.overdue ? '已過期' : i.until ? i.until : i.time && !i.days ? i.time : `${i.tentative ? (i.days <= 2 ? '可能' : '約 ') : ''}${i.days <= 2 ? dayName(i) : `${i.days} 天後`}`,
     url: i.url || env.link(i.tab),
   }));
   const spare = [];
@@ -9620,6 +9632,8 @@ module.exports = {
   '過': [1000, 'M340 -522H880V-414H465V-83H340ZM409 -828H854V-490H724V-723H534V-490H409ZM563 -386H763V-159H563V-248H660V-296H563ZM798 -522H929V-201Q929 -161 921 -136Q913 -112 887 -98Q862 -85 830 -82Q799 -79 760 -79Q757 -105 748 -136Q738 -168 727 -191Q744 -190 762 -190Q779 -190 785 -190Q798 -190 798 -202ZM498 -386H600V-134H498ZM569 -674H779V-586H672V-465H569ZM57 -790 166 -855Q201 -820 236 -778Q272 -736 293 -705L180 -627Q168 -649 147 -678Q126 -706 102 -736Q79 -765 57 -790ZM40 -620H248V-506H40ZM257 -199Q282 -131 326 -98Q371 -66 436 -56Q502 -47 587 -46Q641 -46 712 -48Q783 -51 856 -55Q930 -59 990 -65Q980 -51 971 -27Q962 -3 955 22Q948 48 944 68Q889 71 829 74Q769 76 707 77Q645 78 584 78Q497 78 430 69Q363 60 312 36Q262 11 224 -36Q187 -84 160 -162ZM195 -381H239L261 -384L320 -360Q299 -192 245 -76Q191 39 110 99Q101 85 84 66Q67 47 48 30Q30 12 16 3Q90 -47 135 -140Q180 -232 195 -360ZM61 -254V-356L108 -381H250L249 -270H124Q107 -270 88 -266Q68 -261 61 -254ZM61 -254Q58 -269 50 -291Q41 -313 32 -334Q23 -356 17 -368Q30 -371 43 -378Q56 -385 71 -401Q82 -411 101 -436Q120 -461 142 -493Q165 -525 186 -556Q206 -586 219 -607V-611L254 -625L340 -587Q323 -561 300 -527Q277 -493 252 -457Q226 -421 201 -388Q176 -354 155 -330Q155 -330 141 -322Q127 -315 108 -303Q89 -291 75 -278Q61 -265 61 -254Z'],
   '期': [1000, 'M617 -813H865V-682H617ZM617 -589H865V-462H617ZM617 -363H865V-234H617ZM803 -813H943V-58Q943 -8 932 22Q921 52 892 69Q863 86 822 91Q781 96 724 95Q721 66 710 26Q698 -15 684 -42Q712 -40 742 -40Q773 -40 783 -40Q794 -40 798 -44Q803 -49 803 -60ZM557 -813H693V-443Q693 -383 690 -312Q686 -240 676 -166Q666 -93 647 -25Q628 43 597 96Q585 83 564 66Q542 50 520 36Q498 21 482 14Q517 -49 533 -128Q549 -208 553 -290Q557 -372 557 -443ZM36 -746H532V-620H36ZM174 -578H404V-469H174ZM174 -424H404V-315H174ZM25 -267H521V-141H25ZM111 -844H241V-223H111ZM334 -844H467V-223H334ZM141 -142 278 -102Q250 -47 209 8Q168 62 128 98Q115 85 94 69Q73 53 51 38Q29 22 12 13Q51 -16 86 -58Q121 -99 141 -142ZM292 -89 402 -150Q422 -129 444 -103Q467 -77 488 -52Q508 -26 520 -5L403 63Q393 43 374 16Q355 -10 334 -38Q312 -66 292 -89Z'],
   '月': [1000, 'M279 -811H766V-669H279ZM280 -573H771V-435H280ZM276 -339H763V-198H276ZM176 -811H326V-467Q326 -402 318 -326Q311 -250 291 -172Q271 -95 232 -26Q193 43 130 95Q119 80 98 59Q78 38 56 19Q33 0 17 -10Q72 -56 104 -112Q136 -168 152 -229Q167 -290 172 -351Q176 -412 176 -468ZM697 -811H852V-81Q852 -20 836 14Q820 48 782 66Q742 85 686 90Q631 94 554 94Q550 72 540 44Q530 16 518 -12Q506 -40 494 -59Q526 -57 562 -56Q597 -55 626 -55Q654 -55 666 -55Q683 -55 690 -62Q697 -68 697 -83Z'],
+  '現': [1000, 'M37 -802H393V-668H37ZM44 -515H382V-382H44ZM10 -173Q60 -184 124 -200Q187 -215 258 -234Q328 -252 397 -271L416 -144Q322 -116 224 -88Q126 -59 46 -36ZM563 -555V-515H789V-555ZM563 -406V-367H789V-406ZM563 -703V-663H789V-703ZM428 -820H931V-249H428ZM675 -301H814V-68Q814 -44 816 -38Q819 -33 828 -33Q830 -33 834 -33Q838 -33 842 -33Q847 -33 849 -33Q856 -33 860 -41Q864 -49 866 -74Q868 -99 869 -148Q883 -137 904 -126Q926 -116 949 -108Q972 -100 990 -95Q984 -23 970 18Q956 58 930 74Q905 91 865 91Q858 91 850 91Q841 91 832 91Q824 91 816 91Q808 91 801 91Q749 91 722 76Q695 61 685 26Q675 -9 675 -67ZM494 -264H636Q631 -199 618 -144Q605 -88 576 -42Q546 4 492 40Q438 76 351 102Q344 84 331 62Q318 39 302 18Q287 -4 272 -18Q344 -35 387 -59Q430 -83 452 -114Q473 -144 482 -182Q490 -219 494 -264ZM148 -749H288V-162L148 -142Z'],
+  '在': [1000, 'M51 -725H952V-586H51ZM386 -397H909V-263H386ZM348 -65H947V69H348ZM578 -548H725V6H578ZM359 -856 511 -820Q473 -696 416 -576Q358 -456 276 -353Q195 -250 84 -176Q77 -197 64 -223Q52 -249 39 -274Q26 -300 15 -318Q83 -360 138 -421Q193 -482 236 -554Q279 -627 310 -704Q340 -781 359 -856ZM158 -433H305V94H158Z'],
 };
 }, {}],
 
@@ -9916,7 +9930,7 @@ function namesOf(i, courses) {
 }
 
 // First column of the timetable: "23:59", "明天", "5 天", "過期".
-const rowOf = (i) => ({ a: i.overdue ? '過期' : i.days >= 2 ? `${i.tentative ? '約 ' : ''}${i.days} 天` : i.tentative ? `約${i.days ? '明天' : '今天'}` : i.days === 1 ? '明天' : i.time || '今天' });
+const rowOf = (i) => ({ a: i.overdue ? '過期' : i.until ? i.until : i.days >= 2 ? `${i.tentative ? '約 ' : ''}${i.days} 天` : i.tentative ? `約${i.days ? '明天' : '今天'}` : i.days === 1 ? '明天' : i.time || '今天' });
 
 // ---------------------------------------------------------------- blocks of text
 
@@ -10257,7 +10271,7 @@ function stage(h, day) {
   const c = castOf(h);
   if (h.kind === 'exam') return { bg: at(BATTLE), who: `boss-${c ? c.boss : 'exam'}`, type: 'boss' };
   if (h.kind === 'class' || h.kind === 'now') return { bg: at(BATTLE), who: `mob-${c ? c.mob : CAST[hash(h.title) % CAST.length].mob}`, type: 'mob' };
-  if (h.kind === 'opening' || /票|開賣|搶|預約/.test(h.title)) return { bg: at(['ruins', 'dungeon', 'roof']), who: 'gate', type: 'thing' };
+  if (h.kind === 'opening' || /票|開賣|搶|預約/.test(h.title)) return { bg: at(['ruins', 'dungeon', 'roof']), who: 'gate', type: 'thing', open: h.big === '現在' };
   if (h.kind === 'deadline') return { bg: at(['dungeon', 'ruins', 'roof']), who: 'chest', type: 'thing' };
   if (h.kind === 'review') return { bg: at(['dungeon', 'ruins', 'roof']), who: 'prize', type: 'thing' };
   if (h.kind === 'todo') return { bg: at(['field', 'roof', 'ruins']), who: 'letter', type: 'thing' };
@@ -10506,7 +10520,7 @@ function still(h) {
 function quest(i) {
   const late = i.overdue;
   const rest = i.id === 'date:break';
-  const when = late ? '過期' : i.days >= 2 ? `${i.tentative ? '約 ' : ''}${i.days} 天` : `${i.tentative ? '可能' : ''}${i.days === 1 ? '明天' : '今天'}${i.time ? ` ${i.time}` : ''}`;
+  const when = late ? '過期' : i.until ? i.until : i.days >= 2 ? `${i.tentative ? '約 ' : ''}${i.days} 天` : `${i.tentative ? '可能' : ''}${i.days === 1 ? '明天' : '今天'}${i.time ? ` ${i.time}` : ''}`;
   return {
     tag: rest ? '補給' : i.id === 'date:term' ? '新章' : i.id === 'setup:term' ? '新章' : TAG[i.kind] || '任務',
     title: rest ? '寒假回血' : i.title, when,
@@ -10597,7 +10611,7 @@ function picture(ui, f, env, w, s, haveBg) {
     const r = ui.row(b, { h: 20 });
     ui.fill(r);
     const plate = ui.row(r, { h: 20, pad: [0, 7, 0, 7], gap: 6, r: 4, bg: c(FILL, 0.78) });
-    ui.text(plate, NAME[s.who], 11.5, c(C.yellow), { weight: 'bold', scale: 0.7 });
+    ui.text(plate, s.open ? '門開了' : NAME[s.who], 11.5, c(C.yellow), { weight: 'bold', scale: 0.7 });
     const n = s.type === 'mob' ? periodsOf(h, env) : '';
     if (n) ui.text(plate, n, 11.5, c(C.text), { weight: 'semibold', scale: 0.7 });
   }
@@ -10732,6 +10746,7 @@ function itemName(i, max, courses) {
 
 // "今天 14:00" / "明天" / "5 天" / "約 5 天" / "可能明天"
 function whenShort(i) {
+  if (i.until) return i.until;
   if (i.days >= 2) return `${i.tentative ? '約 ' : ''}${i.days} 天`;
   return `${i.tentative ? '可能' : ''}${i.days === 1 ? '明天' : '今天'}${i.time ? ` ${i.time}` : ''}`;
 }

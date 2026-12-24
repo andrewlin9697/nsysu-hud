@@ -169,8 +169,9 @@ function rowText(i, group, ctx) {
   let right = i.kind === 'notice' ? `剩 ${i.days} 天` : i.when.replace(/ \d{1,2}:\d{2}$/, '');
   if (near) {
     time = i.overdue ? overdueSince(i, ctx) : i.time || (i.kind === 'notice' ? '截止' : i.kind === 'todo' || i.kind === 'deadline' ? `${LABELS[group]}內` : '全天');
-    right = i.overdue ? '已過期' : i.tentative ? '日期未定' : i.time && i.at <= ctx.now ? '進行中' : '';
+    right = i.overdue ? '已過期' : i.until && i.until !== '現在' ? i.until : i.tentative ? '日期未定' : i.time && i.at <= ctx.now ? '進行中' : '';
   }
+  if (i.until) time = i.until === '現在' ? '現在' : '進行中'; // running since an earlier day
   const room = WIDTH - 2 * DIM.side - DIM.label - DIM.lead - DIM.time - 12 - (live ? 50 : estimate(right, 12));
   const title = fitTitle(i, room, 14, ctx.courses);
   // Then whatever else fits: the time if the first column has the date, the place, "到 2/1".

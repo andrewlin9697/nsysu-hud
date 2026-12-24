@@ -56,7 +56,7 @@ iPhone（Scriptable 小工具，直接抓）            GitHub Actions（排程�
 
 **A. 考試／作業倒數（iPhone 行事曆）**
 - 用 Scriptable `CalendarEvent.between` 讀未來 45 天、所有行事曆（排除節日類行事曆）。
-- 依標題關鍵字分類：考試（`考試|期中|期末|小考|Quiz|Exam|Midterm|Final`）、截止（`截止|繳交|deadline|Deadline|due|報名`）。不符合的事件忽略。
+- 依標題關鍵字分類：考試（`考試|期中|期末|小考|段考|測驗|隨堂考|上機考|補考|Quiz|Exam|Midterm|Final`，或「考」開頭／結尾；但「範圍、考完、聚餐、檢討、停課、取消、報告、專題」等不算）、截止（`截止|繳交|deadline|Deadline|due|報名`）。不符合的事件忽略。
 - 標題開頭是 `留意公告:` 的是**日期未確定**，顯示成灰色「約」。
 - 顯示「D-2」「明天」「今天 19:00」這種格式；≤2 天紅、≤7 天橘。
 - 範例資料在 `fixtures/calendar-events.json`（真實標題）。
