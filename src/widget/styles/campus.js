@@ -69,7 +69,9 @@ const cross = (a, b, gap = 3) => a.x < b.x + b.w + gap && b.x < a.x + a.w + gap 
 /** The room over its building and 「宿舍」 over the dormitory: { room, home } boxes that never touch. */
 function chips(trip) {
   const home = trip.dorm ? chipBox('宿舍', '', at(MAP.dorm[trip.dorm]), { size: 11.5, pad: 7, h: 20, top: 16 }) : null;
-  const room = chipBox(trip.room, trip.note, at(MAP.roof[trip.spot]), { size: 14, pad: 10, h: 25, top: 38, high: 27 });
+  const look = { size: 14, pad: 10, h: 25, top: 38 };
+  let room = chipBox(trip.room, trip.note, at(MAP.roof[trip.spot]), { ...look, high: 27 });
+  if (home && cross(room, home)) room = chipBox(trip.room, trip.note, at(MAP.roof[trip.spot]), look);
   if (home && cross(room, home)) {
     if (room.side === 'down') home.y = Math.max(16, room.y - home.h - 8);
     else room.y = home.y - room.h - 8 >= 38 ? home.y - room.h - 8 : home.y + home.h + 14;
