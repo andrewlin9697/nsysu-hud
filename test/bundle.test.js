@@ -7,7 +7,7 @@ const fs = require('fs');
 const { bundle } = require('../scripts/bundle');
 const { runBundle } = require('../src/dev/run-bundle');
 const { widgetTexts } = require('../src/dev/fake-scriptable');
-const { DEFAULT_ROTATION } = require('../src/widget/rotation');
+const { NAMES } = require('../src/widget/rotation');
 const { scenarioAdapter, calendarEvents } = require('../src/dev/scenario');
 const { ROOT, tp } = require('./helpers');
 
@@ -38,7 +38,7 @@ test('the large widget wears a style of the rotation and shows the hero of the m
   const now = tp('2026-10-23 12:20');
   const r = await runBundle({ code, now, runsInWidget: true, family: 'large', events: calendarEvents(), fetch: net(now) });
   assert.equal(r.result.family, 'large');
-  assert.ok(DEFAULT_ROTATION.includes(r.result.style), r.result.style);
+  assert.ok(NAMES[r.result.style] && r.result.style !== 'classic', r.result.style);
   assert.equal(r.record.completed, true);
   assert.ok(widgetTexts(r.record.widget).join('|').includes('13:10'));
   assert.ok(r.record.widget.refreshAfterDate);

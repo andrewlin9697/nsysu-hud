@@ -13,7 +13,10 @@ function examWeekOf(key, sem) {
   return null;
 }
 
+const breakNameOf = (sem) => (sem && sem.breakName) || '寒假';
+
 function dayInfo(key, sem) {
+  if (sem && sem.next && key >= sem.next.classesStart) return dayInfo(key, sem.next);
   const weekday = T.weekdayOf(key);
   const weekend = weekday === 0 || weekday === 6;
   const holiday = ((sem && sem.noClassDays) || []).find((h) => h.date === key) || null;
@@ -22,19 +25,20 @@ function dayInfo(key, sem) {
   const beforeStart = !!(sem && sem.classesStart) && key < sem.classesStart;
   // courses.json only covers this term: once the next one starts, showing (or reminding about) the
   // old timetable would be wrong, so there are no classes until the config is updated.
-  const afterTerm = !!(sem && sem.nextSemesterStart) && key >= sem.nextSemesterStart;
+  const afterTerm = !winterBreak && !beforeStart && !!sem && (!!sem.noTimetable || (!!sem.nextSemesterStart && key >= sem.nextSemesterStart));
   const exam = sem ? examWeekOf(key, sem) : null;
   const classDay = !weekend && !holiday && !winterBreak && !beforeStart && !afterTerm;
   let offLabel = null;
   if (afterTerm && !weekend) offLabel = '新學期課表還沒設定';
   else if (holiday) offLabel = holiday.name;
-  else if (winterBreak) offLabel = sem.nextSemesterStart ? `寒假（${T.md(sem.nextSemesterStart)} 開學）` : '寒假';
+  else if (winterBreak) offLabel = sem.nextSemesterStart ? `${breakNameOf(sem)}（${T.md(sem.nextSemesterStart)} 開學）` : breakNameOf(sem);
   else if (beforeStart) offLabel = `開學前（${T.md(sem.classesStart)} 開學）`;
   else if (weekend) offLabel = '週末';
   return {
     dateKey: key,
     weekday,
     weekend,
+    breakName: breakNameOf(sem),
     holiday: holiday ? holiday.name : null,
     winterBreak,
     beforeStart,
@@ -86,9 +90,9 @@ function keyDates(key, sem) {
     const m = d && d.name && /^(\d{4}-\d{2}-\d{2})(?:[ T](\d{1,2}:\d{2}))?$/.exec(String(d.result || ''));
     if (m && key > String(d.end || d.start)) list.push({ id: `date:${d.start}:${d.name}:result`, name: `${String(d.name).replace(/^選課\s*/, '')}結果公布`, startKey: m[1], endKey: m[1], time: m[2] || null, endTime: null, tentative: !!d.tentative, note: null, url: d.url || null });
   }
-  if (sem.winterBreakStart) list.push({ id: 'date:break', name: '寒假開始', startKey: sem.winterBreakStart, endKey: sem.winterBreakStart, time: null, tentative: false, note: null, url: null });
+  if (sem.winterBreakStart) list.push({ id: 'date:break', name: `${breakNameOf(sem)}開始`, startKey: sem.winterBreakStart, endKey: sem.winterBreakStart, time: null, tentative: false, note: null, url: null });
   if (sem.nextSemesterStart) list.push({ id: 'date:term', name: '開學', startKey: sem.nextSemesterStart, endKey: sem.nextSemesterStart, time: null, tentative: false, note: null, url: null });
   return list.filter((d) => d.endKey >= key).sort((a, b) => a.startKey.localeCompare(b.startKey) || String(a.time || '').localeCompare(String(b.time || '')));
 }
 
-module.exports = { dayInfo, examWeekOf, inRange, termProgress, keyDates };
+module.exports = { dayInfo, breakNameOf, examWeekOf, inRange, termProgress, keyDates };

@@ -163,7 +163,7 @@ function render(ui, env, L, w) {
   const { ctx } = env;
   const f = ctx.focus;
   const m = agendaModel(ctx);
-  const tag = ctx.todayInfo.exam ? ctx.todayInfo.exam.label : ctx.todayInfo.winterBreak ? '寒假' : ctx.todayInfo.holiday ? '放假' : '';
+  const tag = ctx.todayInfo.exam ? ctx.todayInfo.exam.label : ctx.todayInfo.winterBreak ? ctx.breakName : ctx.todayInfo.holiday ? '放假' : '';
   const last = m.groups[m.groups.length - 1];
   const tall = !!last && last.rows.length + (last.classes.length ? 1 : 0) > 2;
   const hint = !tag && [m.top, ...m.groups.flatMap((g) => g.rows)].some((i) => i && i.canDone) ? '按圓圈就算完成' : '';

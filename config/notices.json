@@ -25,9 +25,8 @@
     "hosts": ["web.ee.nsysu.edu.tw", "oaa.nsysu.edu.tw", "siwan.nsysu.edu.tw", "housing-osa.nsysu.edu.tw"]
   },
   "courseWatch": {
-    "_note": "每天比對使用者 8 門課在 NSYSUCourseAPI 最新版的教室、時間、change 欄位，有變動就推播。",
-    "versionUrl": "https://nsysu-opendev.github.io/NSYSUCourseAPI/1151/version.json",
-    "dataUrlTemplate": "https://nsysu-opendev.github.io/NSYSUCourseAPI/1151/{latest}/all.json",
-    "courseIds": ["EE1700B", "CHEM115", "GENL0001J", "GESP408", "EE1300B", "EE1301B", "EE1003B", "PHY102E"]
+    "_note": "每天比對課表上的課在 NSYSUCourseAPI 最新版的教室、時間、change 欄位，有變動就推播。課號和學期從 courses.json 讀；放假後、下學期課表（courses-next.json）設定好了，就改看下學期的。",
+    "versionUrl": "https://nsysu-opendev.github.io/NSYSUCourseAPI/{semester}/version.json",
+    "dataUrlTemplate": "https://nsysu-opendev.github.io/NSYSUCourseAPI/{semester}/{latest}/all.json"
   }
 }

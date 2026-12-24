@@ -16,7 +16,7 @@ function nextHoliday(ctx) {
   for (let i = 1; i <= 120; i++) {
     const key = T.addDays(ctx.today, i);
     const d = dayInfo(key, sem);
-    if (d.winterBreak && !ctx.todayInfo.winterBreak) return { key, name: '寒假', days: i };
+    if (d.winterBreak && !ctx.todayInfo.winterBreak) return { key, name: d.breakName, days: i, long: true };
     if (d.holiday && !ctx.todayInfo.winterBreak) return { key, name: d.holiday.replace(/(?:紀念日)?(?:補假|放假)$/, ''), days: i };
   }
   return null;
@@ -36,9 +36,9 @@ function circleContent(ctx, param) {
   const f = ctx.focus;
   const h = f.hero;
   const p = String(param || '').trim();
-  if (/放假|寒假|假/.test(p)) {
+  if (/假/.test(p)) {
     const n = nextHoliday(ctx);
-    if (n) return { value: Math.max(0.02, 1 - n.days / 60), big: String(n.days), small: n.name === '寒假' ? '天寒假' : '天放假', name: n.name };
+    if (n) return { value: Math.max(0.02, 1 - n.days / 60), big: String(n.days), small: n.long ? `天${n.name}` : '天放假', name: n.name };
   }
   if (/開學/.test(p) && ctx.cfg.semester && ctx.cfg.semester.nextSemesterStart > ctx.today) {
     const days = T.diffDays(ctx.today, ctx.cfg.semester.nextSemesterStart);

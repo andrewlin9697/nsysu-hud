@@ -108,7 +108,7 @@ function agendaModel(ctx) {
   const open = (key) => {
     if (groups[key]) return;
     const day = { today: ctx.today, tomorrow: ctx.tomorrow }[key];
-    groups[key] = { key, label: LABELS[key], date: day ? T.md(day) : null, classes: [], rows: [] };
+    groups[key] = { key, label: key === 'dates' ? ctx.breakName : LABELS[key], date: day ? T.md(day) : null, classes: [], rows: [] };
     used += 2 * DIM.pad + SIZE.gap;
   };
   const cost = (key) => DIM.row + (groups[key] ? 0 : 2 * DIM.pad + SIZE.gap);

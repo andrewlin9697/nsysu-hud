@@ -72,9 +72,13 @@ function umbrellaAdvice(ctx) {
 // The line under sunrise / sunset: { live } a countdown, or { text }.
 function sunLine(ctx) {
   const s = ctx.sun;
-  if (s.minutes > 0 && s.minutes <= LIVE_MIN) return { live: s.nextAt, text: s.next === 'sunset' ? '後日落' : '後日出' };
+  // 夕陽預報: tonight's score, from the evening on tomorrow's.
+  const q = ctx.sunset && T.diffDays(ctx.today, ctx.sunset.key) <= 1 ? ctx.sunset : null;
+  const tonight = q && q.key === ctx.today;
+  if (s.minutes > 0 && s.minutes <= LIVE_MIN) return { live: s.nextAt, text: s.next === 'sunset' ? `後日落${tonight ? `・${q.score} 分` : ''}` : '後日出' };
   const uv = ctx.weather.sun;
   if (uv && s.next === 'sunset') return { text: `UV ${uv.uv} ${uv.kind === 'strong' ? '很強' : '曬太陽'} ${T.minutesToHm(uv.start)}–${T.minutesToHm(uv.end)}` };
+  if (q && (tonight ? s.next === 'sunset' : ctx.now > s.sunset)) return { text: `${tonight ? '今天' : '明天'}夕陽 ${q.score} 分，${q.label}` };
   if (s.next === 'sunset') return { text: s.cloud == null ? `日出 ${T.hm(s.sunrise)}` : `日落時雲量 ${s.cloud}%` };
   return { text: `${ctx.now < s.sunrise ? '日落' : '今天日落'} ${T.hm(s.sunset)}` };
 }

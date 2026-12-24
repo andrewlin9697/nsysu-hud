@@ -13,6 +13,8 @@ const NTFY_URL = 'https://ntfy.sh/';
 
 function buildRequest(payload, topic) {
   const body = { topic, ...payload };
+  // Buttons that talk to the topic itself carry a placeholder until this moment.
+  if (Array.isArray(body.actions)) body.actions = body.actions.map((a) => ({ ...a, ...(a.url ? { url: a.url.replace('{topic}', encodeURIComponent(topic)) } : {}) }));
   for (const k of Object.keys(body)) if (body[k] == null || body[k] === '') delete body[k];
   return {
     url: NTFY_URL,
@@ -33,6 +35,7 @@ function describe(payload) {
   const when = deliveryText(payload);
   if (when) out.deliverAt = `${when}（台北時間）`;
   if (payload.sequence_id) out.sequence_id = payload.sequence_id;
+  if (Array.isArray(payload.actions)) out.buttons = payload.actions.map((a) => a.label);
   return JSON.stringify(out, null, 2);
 }
 
@@ -91,6 +94,29 @@ async function cancelNtfy(sequenceId, opts = {}) {
   }
 }
 
+/**
+ * Scheduled reminders the user deleted with a button (ntfy keeps a "message_delete" event for 12 hours).
+ * → Map(sequence id → time in ms); an empty one without a topic; null when it couldn't be read.
+ */
+async function readDeleted(opts = {}) {
+  const log = opts.log || console.log;
+  if (!opts.topic) return new Map();
+  try {
+    const res = await fetchWithRetry(`${NTFY_URL}${encodeURIComponent(opts.topic)}/json?poll=1&since=12h`, {}, { fetch: opts.fetch, sleep: opts.sleep, retries: 2 });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const out = new Map();
+    for (const line of (await res.text()).split('\n')) {
+      let e = null;
+      try { e = line.trim() ? JSON.parse(line) : null; } catch (x) { e = null; }
+      if (e && e.event === 'message_delete' && e.sequence_id) out.set(String(e.sequence_id), Math.max(out.get(String(e.sequence_id)) || 0, Number(e.time) * 1000 || 0));
+    }
+    return out;
+  } catch (e) {
+    log(`  讀不到「這次不去」的紀錄：${String(errorText(e)).split(opts.topic).join('…')}（這輪不重送舊提醒）`);
+    return null;
+  }
+}
+
 // Sends every pending push (or cancellation) and counts the ones that did not go out, so the
 // caller can fail the job: a push that silently vanishes is worse than a red run.
 // A dry run never counts as a failure; neither does a malformed cancel ID (nothing to cancel).
@@ -103,4 +129,4 @@ async function sendAll(pushes, opts = {}) {
   return { total: (pushes || []).length, failed };
 }
 
-module.exports = { NTFY_URL, buildRequest, sendNtfy, cancelNtfy, sendAll, describe };
+module.exports = { NTFY_URL, buildRequest, sendNtfy, cancelNtfy, readDeleted, sendAll, describe };

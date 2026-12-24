@@ -29,7 +29,7 @@ test('every moment, material and Scriptable version: number, name, live timer, w
     assert.ok(!BAD.test(all), `${where}: ${all}`);
     assert.equal(nodes(widget).filter((n) => n._kind === 'date').length, h.target ? 1 : 0, `${where}: timer`);
     const taps = tapTargets(widget);
-    assert.equal(taps.length, 2 + 4 + 7, where); // headline, ring, four tiles, seven buttons
+    assert.equal(taps.length, 2 + 4 + (require('../src/widget/hidden').has('tools') ? 6 : 7), where); // headline, ring, four tiles, the buttons
     assert.ok(taps.every((t) => t.visible), where);
     assert.ok(drawStats.ops - ops < 700, `${where}: ${drawStats.ops - ops} draw operations`);
   }

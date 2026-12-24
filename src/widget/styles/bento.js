@@ -128,7 +128,7 @@ function ringText(h, now) {
     if (min < 600) return { timer: min < 60 ? 17 : 12.5, below: h.verb };
     return { n: String(Math.round(min / 60)), unit: '小時', below: null };
   }
-  if (h.kind === 'term') return { n: String(Math.round(h.progress * 100)), unit: '%', below: '寒假過了' };
+  if (h.kind === 'term') return { n: String(Math.round(h.progress * 100)), unit: '%', below: h.progressLabel.replace(/\s*\d+%$/, '') };
   if (h.days > 0) return { n: String(h.days), unit: '天', below: h.kind === 'class' ? h.day : h.unit || !h.when ? '倒數' : h.when };
   return { icon: h.icon, below: h.kind === 'exam' ? '全天' : h.progressLabel || h.day || '今天' };
 }

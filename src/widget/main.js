@@ -15,6 +15,7 @@ const { renderLock } = require('./lock');
 const { cleanState, applyAction } = require('./state');
 const { PREFIX, reminderPlan, planSignature } = require('./reminders');
 const DEFAULTS = require('./config-defaults');
+const HIDDEN = require('./hidden');
 const { nextBoundary } = require('./mode');
 const { SHOW_BEFORE_MIN } = require('./leave');
 const { NAMES: STYLE_NAMES } = require('./rotation');
@@ -200,7 +201,9 @@ async function load(adapter, opts = {}) {
   const how = { cacheOnly: !!opts.cacheOnly, quick: !!opts.quick };
   const cfg = await loadConfig(adapter, { ...how, forceRefresh: !!opts.forceConfig });
   const data = await loadWidgetData(adapter, cfg, { ...how, forceRefresh: !!opts.forceRefresh, state });
-  return { cfg, data, state, ctx: buildContext(adapter.now(), cfg, data) };
+  // Something may have been ticked off while the network was busy: draw with the state of now.
+  const latest = readState(adapter);
+  return { cfg, data, state: latest, ctx: buildContext(adapter.now(), cfg, { ...data, state: latest }) };
 }
 
 // 打王記分: exams that are over turn into treasure. The first time, this term's earlier ones count too.
@@ -507,7 +510,7 @@ async function run(opts = {}) {
     // The page in a web view; the native list stays for the switch in the settings, and in case the page
     // can't be shown.
     let closed = null;
-    if (!state.state.classicApp && sc.WebView) {
+    if (!state.state.classicApp && sc.WebView && !HIDDEN.has('webapp')) {
       try {
         app = createWebApp({ ...deps, toggleFlag: deps.setFlag, updateScript: deps.update });
         const done = app.present();

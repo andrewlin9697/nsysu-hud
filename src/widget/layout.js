@@ -382,7 +382,7 @@ function tomorrowSection(ctx) {
   const winter = info.winterBreak || (ctx.nextInfo && ctx.nextInfo.winterBreak);
   if (!info.classDay && info.offLabel && !(info.weekend && !n)) {
     const next = ctx.cfg.semester && ctx.cfg.semester.nextSemesterStart;
-    const text = info.winterBreak && !ctx.todayInfo.winterBreak ? `明天開始放寒假${next ? `（${T.md(next)} 開學）` : ''}`
+    const text = info.winterBreak && !ctx.todayInfo.winterBreak ? `明天開始放${ctx.breakName}${next ? `（${T.md(next)} 開學）` : ''}`
       : info.winterBreak ? null : info.weekend ? '明天是週末' : `明天放假：${info.offLabel}`;
     if (text) rows.push(row({ icon: 'calendar', iconColor: 'secondary', left: [seg(text, 'secondary')] }));
   }

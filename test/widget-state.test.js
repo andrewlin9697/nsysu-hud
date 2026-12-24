@@ -1,6 +1,7 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
+require('../src/widget/hidden').clear(); // the rules are tested with everything visible
 const T = require('../src/lib/time');
 const { DEFAULT_ROTATION, styleFor, rotationOf } = require('../src/widget/rotation');
 const { cleanState, applyAction } = require('../src/widget/state');

@@ -27,6 +27,8 @@ function loadConfigs() {
     styles: readJson('config/styles.json'),
     campus: readJson('config/campus.json'),
     foods: readJson('config/foods.json'),
+    'courses-next': readJson('config/courses-next.json'),
+    'semester-next': readJson('config/semester-next.json'),
   };
 }
 

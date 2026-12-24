@@ -27,6 +27,7 @@ function upcomingSessions(feed, now, days = 14) {
         location: e.location || null,
         avail: Number.isFinite(e.avail) ? e.avail : null,
         conflict: e.conflict || null,
+        declined: e.declined === true,
         startAt,
         openAt,
       };
@@ -35,9 +36,9 @@ function upcomingSessions(feed, now, days = 14) {
     .sort((a, b) => a.startAt - b.startAt);
 }
 
-// Can the user actually go: no class clash and not known to be full.
+// Can (and will) the user go: no class clash, not known to be full, not refused.
 function attendable(s) {
-  return !s.conflict && s.avail !== 0;
+  return !s.conflict && !s.declined && s.avail !== 0;
 }
 
 // Next attendable session on a given day.
@@ -49,7 +50,7 @@ function sessionOn(feed, now, dateKey) {
 function nextOpening(feed, now, hours = 24) {
   const until = now.getTime() + hours * 3600000;
   return upcomingSessions(feed, now, 14)
-    .filter((s) => s.openAt && s.openAt > now && s.openAt.getTime() <= until && !s.conflict)
+    .filter((s) => s.openAt && s.openAt > now && s.openAt.getTime() <= until && !s.conflict && !s.declined)
     .sort((a, b) => a.openAt - b.openAt)[0] || null;
 }
 

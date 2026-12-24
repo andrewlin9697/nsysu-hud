@@ -11,4 +11,6 @@ module.exports = {
   styles: require('../../config/styles.json'),
   campus: require('../../config/campus.json'),
   foods: require('../../config/foods.json'),
+  'courses-next': require('../../config/courses-next.json'),
+  'semester-next': require('../../config/semester-next.json'),
 };

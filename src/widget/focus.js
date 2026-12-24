@@ -280,8 +280,8 @@ function termHero(ctx) {
   const day1 = sem.winterBreakStart ? T.diffDays(sem.winterBreakStart, ctx.today) + 1 : 1;
   const total = sem.winterBreakStart ? T.diffDays(sem.winterBreakStart, sem.nextSemesterStart) : 56;
   return hero({
-    kind: 'term', id: 'date:term', label: `寒假第 ${day1} 天`, name: days === 1 ? '明天開學' : '開學', big: String(days), unit: '天', day: dayWord(days), when: T.mdw(sem.nextSemesterStart), color: 'blue', icon: 'flag.fill', days, tab: 'agenda',
-    progress: Math.min(1, Math.max(0, (day1 - 1) / total)), progressLabel: `寒假過了 ${Math.round(Math.min(1, Math.max(0, (day1 - 1) / total)) * 100)}%`,
+    kind: 'term', id: 'date:term', label: `${ctx.breakName}第 ${day1} 天`, name: days === 1 ? '明天開學' : '開學', big: String(days), unit: '天', day: dayWord(days), when: T.mdw(sem.nextSemesterStart), color: 'blue', icon: 'flag.fill', days, tab: 'agenda',
+    progress: Math.min(1, Math.max(0, (day1 - 1) / total)), progressLabel: `${ctx.breakName}過了 ${Math.round(Math.min(1, Math.max(0, (day1 - 1) / total)) * 100)}%`,
   }, ctx);
 }
 

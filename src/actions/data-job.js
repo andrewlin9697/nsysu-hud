@@ -5,6 +5,7 @@
 const fs = require('fs');
 const path = require('path');
 const T = require('../lib/time');
+const { terms } = require('../lib/term');
 const { getText, getJson, errorText } = require('./http');
 const { fetchPrevious, DEFAULT_PAGES_BASE } = require('./pages');
 const R = require('./rpage');
@@ -12,6 +13,7 @@ const N = require('./notices');
 const P = require('./notice-page');
 const CW = require('./course-watch');
 const A = require('./activities');
+const { readDeleted } = require('./ntfy');
 const { pickStations } = require('../widget/feeds');
 
 const ROOT = path.join(__dirname, '..', '..');
@@ -69,8 +71,17 @@ async function runYoubike(cfg, prev, ctx) {
   }
 }
 
-async function runCourseWatch(cfg, coursesCfg, prev, ctx) {
-  const watch = cfg.courseWatch;
+// Whose rooms matter: the running term's, and from the break on the next one's as soon as it is known.
+function watchedTerm(courses, semester, next, now) {
+  return next && (next.courses || []).length && semester.winterBreakStart && T.dateKey(now) >= semester.winterBreakStart ? next : courses;
+}
+
+async function runCourseWatch(cfg, coursesCfg, prevState, ctx) {
+  const { semester } = coursesCfg;
+  const fill = (url) => url.replace('{semester}', semester);
+  const watch = { versionUrl: fill(cfg.courseWatch.versionUrl), dataUrlTemplate: fill(cfg.courseWatch.dataUrlTemplate), courseIds: [...new Set((coursesCfg.courses || []).map((c) => c.id))] };
+  // Another term, another set of courses: start with a new baseline instead of reporting "changes".
+  const prev = prevState && (prevState.semester || '1151') === semester ? prevState : null;
   const labels = {};
   for (const c of coursesCfg.courses || []) labels[c.id] = c.short || c.name;
   const errors = [];
@@ -89,7 +100,7 @@ async function runCourseWatch(cfg, coursesCfg, prev, ctx) {
     }
     const { messages, snapshots } = CW.diffCourses(prev && prev.courses, all, watch.courseIds, labels, { complete });
     if (!complete) errors.push({ source: 'info.json', message: '這一版課程資料不完整，找不到的課先不通知', at: ctx.now.toISOString() });
-    const state = CW.buildState(prev, { now: ctx.now, dataVersion: latest, snapshots, messages, errors });
+    const state = { ...CW.buildState(prev, { now: ctx.now, dataVersion: latest, snapshots, messages, errors }), semester };
     ctx.log(`  ✓ 課程資料版本 ${latest}${prev ? '' : '（第一次：只建立基準）'}，異動 ${messages.length} 則`);
     for (const m of messages) ctx.log(`    ${m.message}`);
     const urls = {};
@@ -97,7 +108,7 @@ async function runCourseWatch(cfg, coursesCfg, prev, ctx) {
     return { state, push: CW.coursePayload(messages, urls) };
   } catch (e) {
     ctx.log(`  ✗ 課程資料：${errorText(e)}`);
-    const state = prev ? { ...prev, errors: [{ source: 'NSYSUCourseAPI', message: errorText(e), at: ctx.now.toISOString() }] } : null;
+    const state = prevState ? { ...prevState, errors: [{ source: 'NSYSUCourseAPI', message: errorText(e), at: ctx.now.toISOString() }] } : null;
     return { state, push: null };
   }
 }
@@ -109,7 +120,7 @@ async function runActivities(cfg, coursesCfg, semCfg, prev, ctx) {
       ctx.getJson(`${base}/event-types`, ctx.http),
       ctx.getJson(`${base}/events`, { ...ctx.http, timeoutMs: 60000 }),
     ]);
-    const r = A.planActivities(prev, types, events, { now: ctx.now, cfg, courses: coursesCfg, semester: semCfg });
+    const r = A.planActivities(prev, types, events, { now: ctx.now, cfg, courses: coursesCfg, semester: semCfg, declined: ctx.declined });
     for (const line of r.summary) ctx.log(line);
     for (const e of r.state.errors) ctx.log(`  ! ${e.message}`);
     return r;
@@ -135,7 +146,7 @@ function indexHtml(now) {
 
 /**
  * opts: { tasks: Set('notices'|'youbike'|'course'|'activities'), force: Set, now, pagesBase, outDir, pendingFile,
- *         fetch, sleep, log, root }
+ *         fetch, sleep, log, root, topic: the ntfy topic, only to see what the user refused }
  * → { ok, deploy, pushes, summary }
  */
 async function runDataJob(opts) {
@@ -194,7 +205,7 @@ async function runDataJob(opts) {
   if (tasks.has('course')) {
     if (force.has('course') || CW.courseDue(files['course-state.json'], now)) {
       log('課程異動：');
-      const r = await runCourseWatch(readConfig('notices', root), readConfig('courses', root), files['course-state.json'], ctx);
+      const r = await runCourseWatch(readConfig('notices', root), watchedTerm(readConfig('courses', root), readConfig('semester', root), readConfig('courses-next', root), now), files['course-state.json'], ctx);
       if (r.state) files['course-state.json'] = r.state;
       if (r.push) pushes.push({ kind: 'course', payload: r.push });
     } else {
@@ -204,7 +215,9 @@ async function runDataJob(opts) {
 
   if (tasks.has('activities')) {
     log('EEARS 活動預約：');
-    const r = await runActivities(readConfig('activities', root), readConfig('courses', root), readConfig('semester', root), files['activities.json'], ctx);
+    ctx.declined = await readDeleted({ topic: opts.topic, fetch: opts.fetch, sleep: opts.sleep, log });
+    const t = terms({ courses: readConfig('courses', root), semester: readConfig('semester', root), nextCourses: readConfig('courses-next', root), nextSemester: readConfig('semester-next', root) }, T.dateKey(now));
+    const r = await runActivities(readConfig('activities', root), t.courses, t.semester, files['activities.json'], ctx);
     if (r.state) files['activities.json'] = r.state;
     pushes.push(...r.pushes);
   }
