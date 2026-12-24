@@ -18,11 +18,11 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 DATA = json.load(open(os.path.join(HERE, 'data', 'campus.json')))
 
 # Floors: the map only knows a few of them, the others are estimates. look: colour of the walls.
-# id: the building codes of config/campus.json.
+# id: the building codes of config/campus.json, and four places people meet at.
 FLOORS = {
-    '圖資大樓': (11, 'white', 'IL'), '電資大樓': (9, 'brick', 'EC'), '社會科學與管理學院': (4, 'brick', 'CM'), '理工學院': (4, 'brick', 'SC'), '行政大樓': (7, 'brick', None),
-    '逸仙館': (4, 'brick', None), '中山大學體育館': (4, 'white', 'GM'), '學生活動中心': (6, 'brick', None), '理工大樓': (6, 'tan', 'EN'), '材料大樓': (6, 'gray', None), '化學館': (5, 'tan', None),
-    '物理館': (5, 'brick', None), '生科館': (5, 'tan', None), '國際研究大樓': (8, 'white', 'IR'), '西子灣沙灘會館': (2, 'white', None), '海工館 & 通識中心': (5, 'white', 'GE'), '海洋資源館': (4, 'brick', None),
+    '圖資大樓': (11, 'white', 'IL'), '電資大樓': (9, 'brick', 'EC'), '社會科學與管理學院': (4, 'brick', 'CM'), '理工學院': (4, 'brick', 'SC'), '行政大樓': (7, 'brick', 'ADM'),
+    '逸仙館': (4, 'brick', 'YAT'), '中山大學體育館': (4, 'white', 'GM'), '學生活動中心': (6, 'brick', 'ACT'), '理工大樓': (6, 'tan', 'EN'), '材料大樓': (6, 'gray', None), '化學館': (5, 'tan', None),
+    '物理館': (5, 'brick', None), '生科館': (5, 'tan', None), '國際研究大樓': (8, 'white', 'IR'), '西子灣沙灘會館': (2, 'white', 'BCH'), '海工館 & 通識中心': (5, 'white', 'GE'), '海洋資源館': (4, 'brick', None),
     '海洋科學學院': (4, 'brick', 'MA'), '造波池': (2, 'gray', None), '文學院': (5, 'brick', 'LA'), '藝術大樓': (4, 'brick', 'FA'), '武嶺一村': (5, 'tan', 'wuling'), '武嶺二村': (5, 'tan', 'wuling'),
     '武嶺三村': (5, 'tan', 'wuling'), '武嶺四村': (6, 'tan', 'wuling'), '翠亨山莊': (5, 'white', 'cuiheng'), '翠亨山莊H棟': (5, 'white', 'cuiheng'), '翠亨山莊L棟': (5, 'white', 'cuiheng'), '男生宿舍': (5, 'white', 'cuiheng'),
     '職員宿舍': (4, 'tan', None), '看臺': (2, 'gray', None), '蔣介石行館（蔣公行館）西灣藝廊': (2, 'white', None), '國立中山大學附設高雄市私立幼兒園': (2, 'tan', None), '中山貨櫃創業基地': (2, 'gray', None),
