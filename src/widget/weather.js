@@ -244,7 +244,10 @@ function daySummary(wx, key) {
 function currentConditions(wx, now) {
   if (!wx) return null;
   const hour = hoursBetween(wx, now, now)[0] || null;
-  const c = wx.current && wx.current.temp != null ? wx.current : hour;
+  // A cached reading can be hours old (no network): then this hour's forecast is closer to the truth.
+  const read = wx.current && wx.current.temp != null ? wx.current : null;
+  const old = read && read.time && Math.abs(now - read.time) > 90 * 60000 && hour && hour.temp != null;
+  const c = read && !old ? read : hour;
   if (!c) return null;
   return {
     temp: c.temp,

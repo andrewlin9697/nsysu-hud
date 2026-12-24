@@ -1,9 +1,9 @@
-// NSYSU-HUD 主程式 v1.0.0（build 95ad8f58ef）
+// NSYSU-HUD 主程式 v1.0.0（build b1235391d0）
 // 這個檔案是 `npm run build` 自動產生的，請不要直接修改；原始碼在 src/。
 // 安裝：只要把 install/HUD-Loader.js 貼到 Scriptable，它會自動下載並每天更新這個檔案。
 // https://github.com/andrewlin9697/nsysu-hud
 'use strict';
-const __HUD_BUILD__ = {"version":"1.0.0","hash":"95ad8f58ef"};
+const __HUD_BUILD__ = {"version":"1.0.0","hash":"b1235391d0"};
 const __HUD_MODULES__ = {
 "config/courses.json": [function (module, exports, require) {
 module.exports = {"_source":"NSYSU-OpenDev NSYSUCourseAPI 1151/20261021_160131/all.json（2026-10-22 取得），課號與教室已核對","semester":"1151","timezone":"Asia/Taipei","periods":{"1":["08:10","09:00"],"2":["09:10","10:00"],"3":["10:10","11:00"],"4":["11:10","12:00"],"5":["13:10","14:00"],"6":["14:10","15:00"],"7":["15:10","16:00"],"8":["16:10","17:00"],"9":["17:10","18:00"],"C":["12:10","13:00"]},"courses":[{"id":"EE1700B","name":"數位系統設計","short":"數位設計","nameEn":"Design of Digital Systems","teacher":"王朝欽","weekday":1,"periods":"234","room":"工EC 3009","building":"EC"},{"id":"CHEM115","name":"學術英語：化學實驗寫作與表達","short":"英語化學","nameEn":"Academic Writing for Experimental Reports in Chemistry","teacher":"傅安德","weekday":1,"periods":"567","room":"西SW 1007","building":"SW"},{"id":"GENL0001J","name":"中文思辨與表達（一）","short":"中文思辨","nameEn":"Critical Thinking and Expression in Chinese (I)","teacher":"陳明聖","weekday":2,"periods":"234","room":"醫IL 3017","building":"IL"},{"id":"GESP408","name":"國際商務領導英語（高級）","short":"商務英文","nameEn":"English for International Business Leadership (Advanced)","teacher":"傅安德","weekday":2,"periods":"567","room":"管CM 1019","building":"CM"},{"id":"EE1300B","name":"計算機概論","short":"計概","nameEn":"Introduction to Computers","teacher":"翁愷貽","weekday":3,"periods":"234","room":"工EC 2002","building":"EC"},{"id":"EE1301B","name":"計算機程式","short":"C++","nameEn":"Computer Programming","teacher":"魏家博","weekday":4,"periods":"234","room":"工EC 3014","building":"EC"},{"id":"EE1003B","name":"微積分（一）","short":"微積分","nameEn":"Calculus (I)","teacher":"陳美如","weekday":5,"periods":"234","room":"工EC 2011","building":"EC"},{"id":"PHY102E","name":"普通物理（一）","short":"普物","nameEn":"General Physics (I)","teacher":"岩本祥","weekday":5,"periods":"567","room":"工EC 3013","building":"EC"}],"buildingToYouBike":{"EC":"501209051","CM":"501209039","SW":"501209070","IL":"501209052","_note":"EC=工學院、CM=管理學院（社科院與管院之間的站）。SW、IL 沒有確認過最近的站，先用西灣藝廊、圖資大樓，之後可改。"}};
@@ -3882,6 +3882,8 @@ const { SIZE } = require('./pages/parts');
 const PAGES = {
   agenda: require('./pages/agenda'),
   class: require('./pages/timetable'),
+  stocks: require('./pages/stocks'),
+  weather: require('./pages/weather'),
 };
 
 /** skin: { bg | gradient, card, text, sec, ter, accent, bar } and optionally { r, border, bw } for cards */
@@ -3896,7 +3898,7 @@ function render(ui, env, skin) {
 }
 
 module.exports = { render };
-}, {"./pages/look":"src/widget/pages/look.js","./pages/parts":"src/widget/pages/parts.js","./pages/agenda":"src/widget/pages/agenda.js","./pages/timetable":"src/widget/pages/timetable.js"}],
+}, {"./pages/look":"src/widget/pages/look.js","./pages/parts":"src/widget/pages/parts.js","./pages/agenda":"src/widget/pages/agenda.js","./pages/timetable":"src/widget/pages/timetable.js","./pages/stocks":"src/widget/pages/stocks.js","./pages/weather":"src/widget/pages/weather.js"}],
 
 "src/widget/pages/agenda-model.js": [function (module, exports, require) {
 'use strict';
@@ -4277,6 +4279,103 @@ function render(ui, env, L, w) {
 module.exports = { render, drawRow };
 }, {"../draw":"src/widget/draw.js","./agenda-model":"src/widget/pages/agenda-model.js","./parts":"src/widget/pages/parts.js"}],
 
+"src/widget/pages/charts.js": [function (module, exports, require) {
+'use strict';
+// What the 台股 and 天氣 pages share: the card their numbers stand on, and small line charts.
+// DrawContext has no gradients and no round joins, so curves are sampled finely and fades are built
+// up from thin layers.
+
+const { createCanvas } = require('../draw');
+const { createLook, hexOf, rgba } = require('./look');
+
+const INK = { rgb: [24, 24, 27] }; // coloured tiles mixed into it keep their hue on any page
+
+const hex = (color) => hexOf(rgba(color));
+
+// The card for numbers: the skin's own. Where red or green would drown in it: a darker glass, and on
+// loud pages (orange, bright blue) plain ink.
+function numberPanel(L) {
+  const fine = (p) => !p.loud && ['red', 'green'].every((t) => p.keeps(t));
+  if (fine(L.card)) return L.card;
+  for (const a of L.page.loud ? [] : [0.25, 0.4, 0.55]) {
+    const p = createLook(L.ui, { ...L.skin, card: L.ui.c('#000000', a) }).card;
+    if (fine(p)) return p;
+  }
+  return L.tile('#FFFFFF', 0.05, INK);
+}
+
+function image(ui, parent, img, w, h) {
+  const i = parent.addImage(img);
+  i.imageSize = new ui.sc.Size(w, h);
+  return i;
+}
+
+// A smooth curve through the points that never swings past them (monotone cubic). → [[x, y], …]
+function curve(xy, step = 2.5) {
+  const n = xy.length;
+  if (n < 3) return xy.map((p) => [...p]);
+  const h = [];
+  const m = [];
+  for (let i = 0; i < n - 1; i++) {
+    h.push(xy[i + 1][0] - xy[i][0]);
+    m.push((xy[i + 1][1] - xy[i][1]) / h[i]);
+  }
+  const t = xy.map((_, i) => {
+    if (i === 0) return m[0];
+    if (i === n - 1) return m[n - 2];
+    if (m[i - 1] * m[i] <= 0) return 0;
+    const a = 2 * h[i] + h[i - 1];
+    const b = h[i] + 2 * h[i - 1];
+    return (a + b) / (a / m[i - 1] + b / m[i]);
+  });
+  const out = [[...xy[0]]];
+  for (let i = 0; i < n - 1; i++) {
+    const k = Math.max(1, Math.round(h[i] / step));
+    for (let j = 1; j <= k; j++) {
+      const s = j / k;
+      const y = xy[i][1] * (1 + 2 * s) * (1 - s) ** 2 + h[i] * t[i] * s * (1 - s) ** 2 + xy[i + 1][1] * s * s * (3 - 2 * s) + h[i] * t[i + 1] * s * s * (s - 1);
+      out.push([xy[i][0] + h[i] * s, y]);
+    }
+  }
+  return out;
+}
+
+const path = (pts) => pts.map(([x, y], i) => [i ? 'L' : 'M', x, y]);
+
+// Colour under a curve that fades out towards the floor: every layer reaches a little deeper.
+// o: { top, floor, alpha, layers }
+function shade(cv, ui, pts, color, o) {
+  const layers = o.layers || 10;
+  for (let i = 1; i <= layers; i++) {
+    const y1 = o.top + ((o.floor - o.top) * i) / layers;
+    const low = pts.map(([x, y]) => ['L', x, Math.max(y, y1)]).reverse();
+    cv.fill([...path(pts), ...low, ['Z']], ui.c(hex(color), o.alpha / layers));
+  }
+}
+
+// values → [[x, y], …] between left/right and top/bottom; a flat line runs through the middle.
+function scale(values, box) {
+  const lo = Math.min(...values);
+  const hi = Math.max(...values);
+  const x = (i) => box.left + (values.length < 2 ? 0 : (i / (values.length - 1)) * (box.right - box.left));
+  return values.map((v, i) => [x(i), hi === lo ? (box.top + box.bottom) / 2 : box.bottom - ((v - lo) / (hi - lo)) * (box.bottom - box.top)]);
+}
+
+// Closing prices as a line with a soft fill and a dot on the latest one, `end` points from the right.
+function priceLine(ui, values, w, h, color, end = 11) {
+  const cv = createCanvas(ui, w, h, { scale: 3 });
+  const pts = curve(scale(values, { left: 1, right: w - end - 2, top: 4, bottom: h - 8 }));
+  shade(cv, ui, pts, color, { top: 0, floor: h, alpha: 0.42 });
+  cv.line(path(pts), color, 1.8);
+  const [x, y] = pts[pts.length - 1];
+  cv.circle(x, y, 4, ui.c(hex(color), 0.3));
+  cv.circle(x, y, 2.3, color);
+  return cv.done();
+}
+
+module.exports = { INK, numberPanel, image, curve, path, shade, scale, priceLine, hex };
+}, {"../draw":"src/widget/draw.js","./look":"src/widget/pages/look.js"}],
+
 "src/widget/pages/look.js": [function (module, exports, require) {
 'use strict';
 // Colours for the pages. A page wears the skin of the day's style, which can be near-black glass, a
@@ -4486,7 +4585,7 @@ function header(ui, env, L, w, o) {
   }
   ui.fill(row);
   // Right after a circle was tapped, the corner offers to take it back.
-  if (env.state && env.state.lastDone) {
+  if (env.state && env.state.lastDone && (env.tab === 'agenda' || env.tab === 'class')) {
     const undo = ui.row(row, { h: SIZE.header, r: SIZE.header / 2, gap: 3, bg: L.card.bg, pad: [0, 8, 0, 8] });
     ui.icon(undo, 'arrow.uturn.backward', 11, L.card.tone(L.accent, 3));
     ui.text(undo, '復原', 12, L.card.text, { weight: 'semibold' });
@@ -4523,6 +4622,297 @@ function message(ui, L, parent, o) {
 
 module.exports = { SIZE, BODY, WIDTH, header, message, countdown };
 }, {}],
+
+"src/widget/pages/stocks-model.js": [function (module, exports, require) {
+'use strict';
+// What the 台股 page shows, worked out from the context. Information only: prices, changes and dates,
+// never advice, signals or scores. Pure; drawing is in stocks.js.
+
+const T = require('../../lib/time');
+const K = require('../stocks');
+
+const OPEN = 9 * 60;
+const CLOSE = 13 * 60 + 30;
+const LINE_DAYS = 14;
+const LINE_MIN = 3; // fewer closes than this don't make a line
+
+const isKey = (k) => /^\d{4}-\d{2}-\d{2}$/.test(k);
+const direction = (pct) => ({ up: 'up', down: 'down' }[K.trendColor(pct)] || 'flat');
+
+// Closes of the last trading days from the phone's own history, oldest first, ending with the price
+// on the tile; [] when that is too little for a line. history: see updateHistory() in stocks.js.
+function sparkPoints(history, quote, days = LINE_DAYS) {
+  if (!quote || !Number.isFinite(quote.price)) return [];
+  const last = quote.dateKey || '9999';
+  const by = {};
+  for (const [key, day] of Object.entries(history || {})) {
+    const q = day && day[quote.code];
+    if (isKey(key) && key <= last && q && Number.isFinite(q.close) && q.close > 0) by[key] = q.close;
+  }
+  if (quote.dateKey) by[quote.dateKey] = quote.price;
+  const keys = Object.keys(by).sort().slice(-days);
+  return keys.length < LINE_MIN ? [] : keys.map((k) => by[k]);
+}
+
+// Where the price stands between the day's low and high (0–1), or null.
+function dayRange(q) {
+  if (!q || ![q.low, q.high, q.price].every((n) => Number.isFinite(n) && n > 0) || q.high < q.low) return null;
+  return { low: q.low, high: q.high, at: q.high === q.low ? 0.5 : Math.min(1, Math.max(0, (q.price - q.low) / (q.high - q.low))) };
+}
+
+// The n biggest gains and losses of the watchlist; the index and unchanged stocks don't count.
+function movers(quotes, indexCode, n = 3) {
+  const rows = Object.values(quotes || {})
+    .filter((q) => q && q.code !== indexCode && direction(q.changePct) !== 'flat')
+    .map((q) => ({ code: q.code, name: q.name, pct: q.changePct, limit: q.limit || null }));
+  const side = (dir, sign) => rows.filter((r) => direction(r.pct) === dir).sort((a, b) => sign * (b.pct - a.pct)).slice(0, n);
+  return { up: side('up', 1), down: side('down', -1) };
+}
+
+// One tile per theme: average change, how deep to colour it (3 % and more = deepest), and the stock
+// that went furthest in the theme's direction.
+function themeTiles(themes) {
+  return (themes || []).slice(0, 5).map((t) => {
+    const lead = t.avg != null && t.avg < 0 && t.bottom ? t.bottom : t.top;
+    return {
+      name: String(t.name || '').replace('高壓', ''), pct: t.avg, dir: direction(t.avg),
+      depth: t.avg == null ? 0 : Math.min(1, Math.abs(t.avg) / 3),
+      lead: lead ? { name: lead.name, limit: K.limitText(lead.limit) } : null,
+    };
+  });
+}
+
+// Before 09:00 the exchange already answers with today's date but without a single trade. Yesterday's
+// closes from the history say more than a page of 0.00 %. → { key, quotes }, or null when not needed.
+function lastCloses(stocks, today, minutes) {
+  if (minutes >= OPEN || stocks.status.dateKey !== today) return null;
+  const key = Object.keys(stocks.history || {}).filter((k) => isKey(k) && k < today && Object.keys(stocks.history[k] || {}).length).sort().pop();
+  if (!key) return null;
+  const quotes = {};
+  for (const q of Object.values(stocks.quotes)) {
+    const h = stocks.history[key][q.code];
+    if (!h || !Number.isFinite(h.close)) continue;
+    const change = h.prev ? h.close - h.prev : null;
+    quotes[q.code] = { ...q, price: h.close, prev: h.prev, change, changePct: change == null ? null : (change / h.prev) * 100, limit: null, high: null, low: null, dateKey: key };
+  }
+  return Object.keys(quotes).length ? { key, quotes } : null;
+}
+
+// "盤中 10:35", "今日收盤", "收盤 12/22（二）" — and what is odd about the numbers, if anything.
+function statusText(ctx, before) {
+  const { status, fetchedAt, stale, error } = ctx.stocks;
+  const key = status.dateKey;
+  if (!key) return '';
+  if (before) return `收盤 ${T.mdw(before.key)}・09:00 開盤`;
+  const min = ctx.p.minutes;
+  if (key === ctx.today && min < OPEN) return '還沒開盤';
+  // Fetched during trading and never again: that isn't a closing price.
+  const got = fetchedAt ? T.parts(fetchedAt) : null;
+  if (got && got.dateKey === key && got.minutes < CLOSE && (stale || !status.open)) return `${key === ctx.today ? '' : `${T.md(key)} `}${T.hm(fetchedAt)} 的報價，${error ? '抓不到新的' : '還沒更新'}`;
+  if (key === ctx.today) return status.label;
+  if (holidayOn(ctx, ctx.today)) return `今天休市・${status.label}`;
+  const weekday = T.weekdayOf(ctx.today);
+  return error && weekday > 0 && weekday < 6 && min >= OPEN ? `${status.label}・抓不到今天的` : status.label;
+}
+
+const eventsOf = (ctx) => (ctx.market && ctx.market.events) || [];
+const holidayOn = (ctx, key) => eventsOf(ctx).find((e) => e.kind === 'holiday' && e.key <= key && key <= (e.endKey || e.key));
+
+const dayText = (key, today) => ['今天', '明天', '後天'][T.diffDays(today, key)] || T.md(key);
+
+// The next two dates: ex-dividend days, closures and revenue deadlines, then US macro events.
+function marketDates(ctx, n = 2) {
+  const list = eventsOf(ctx).slice(0, n).map((e) => ({ key: e.key, title: e.title, short: e.short || e.title, note: e.note || null, kind: e.kind }));
+  const m = ctx.macro && ctx.macro.next;
+  if (m && list.length < n) list.push({ key: T.dateKey(m.time), title: m.title, short: m.title, note: T.hm(m.time), kind: 'macro' });
+  return list.sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0))
+    .map((e) => ({ ...e, day: dayText(e.key, ctx.today), days: Math.max(0, T.diffDays(ctx.today, e.key)) }));
+}
+
+/** → { ok, waiting, status, day: '今天' or '12/22 ', tiles, themes, movers, dates } */
+function stocksModel(ctx) {
+  const s = ctx.stocks;
+  const list = ctx.cfg.watchlist || {};
+  const index = (list.index && list.index.code) || null;
+  const before = s.ok ? lastCloses(s, ctx.today, ctx.p.minutes) : null;
+  const quotes = before ? before.quotes : s.quotes;
+  const key = before ? before.key : s.status.dateKey;
+  // Today's date but no trade yet, and no history to fall back on: there are no changes to show.
+  const waiting = s.ok && !before && key === ctx.today && ctx.p.minutes < OPEN;
+  const tiles = [(list.pinned || [])[0], list.index].filter((x) => x && x.code).map((x) => {
+    const q = quotes[x.code] || null;
+    return { code: x.code, name: x.name, index: x.code === index, quote: q, dir: direction(q && q.changePct), points: q ? sparkPoints(s.history, q) : [], range: dayRange(q) };
+  });
+  return {
+    ok: s.ok,
+    waiting,
+    status: s.ok ? statusText(ctx, before) : '',
+    day: !key || key === ctx.today ? '今天' : `${T.md(key)} `,
+    tiles,
+    themes: themeTiles(before ? (list.themes || []).map((t) => K.themeSummary(t, quotes)) : s.themes),
+    movers: movers(quotes, index),
+    dates: marketDates(ctx),
+  };
+}
+
+module.exports = { sparkPoints, dayRange, movers, themeTiles, lastCloses, statusText, marketDates, stocksModel, LINE_MIN };
+}, {"../../lib/time":"src/lib/time.js","../stocks":"src/widget/stocks.js"}],
+
+"src/widget/pages/stocks.js": [function (module, exports, require) {
+'use strict';
+// 台股: 台積電 and the index with a line of the last closes, the themes coloured by how far they moved,
+// the biggest gains and losses of the watchlist, and the next dates. Taiwan's colours: red is up,
+// green is down, and ▲▼ say the same without colour. What to show: stocks-model.js.
+
+const K = require('../stocks');
+const { fitSize } = require('../draw');
+const { stocksModel } = require('./stocks-model');
+const { INK, numberPanel, image, priceLine } = require('./charts');
+const { SIZE, header, message } = require('./parts');
+
+// Heights in points. Fixed cards are filled to the last point, the movers take what is left.
+const TILE_H = 78;
+const THEME_H = 49;
+const DATE_H = 28;
+const ROW_H = 17;
+const SIDE = 11;
+const LINE = { w: 146, h: 28 }; // as wide as a tile on the narrowest iPhone; the dot lines up with the text
+const HUE = { up: 'red', down: 'green', flat: 'gray' };
+
+const tone = (p, dir, min) => (dir === 'flat' ? p.sec : p.tone(dir === 'up' ? 'red' : p.light ? '#248A3D' : 'green', min));
+
+// Low, high and where the price is: stands in for the line until there are enough days for one.
+function drawRange(ui, parent, r, color, p, show) {
+  const bar = ui.row(parent, { h: 9 });
+  const end = (width, bg) => (width == null ? ui.fill(ui.row(bar, { h: 3, r: 1.5, bg })) : width >= 1 && ui.block(bar, width, 3, bg, 1.5));
+  const room = LINE.w - 2 * SIDE - 9;
+  end(r.at > 0.5 ? null : r.at * room, p.well);
+  ui.block(bar, 9, 9, color, 4.5);
+  end(r.at > 0.5 ? (1 - r.at) * room : null, p.well);
+  ui.space(parent, 1);
+  const l = ui.row(parent, { h: 13 });
+  ui.text(l, `低 ${show(r.low)}`, 10.5, p.sec, { design: 'Rounded', scale: 0.8 });
+  ui.fill(l);
+  ui.text(l, `高 ${show(r.high)}`, 10.5, p.sec, { design: 'Rounded', scale: 0.8 });
+}
+
+function drawTile(ui, env, L, parent, t, p, waiting) {
+  const c = L.box(parent, p, { pad: [9, 0, 0, 0], h: TILE_H, edge: true });
+  ui.tap(c, { url: env.link('stocks') }, t.name);
+  const inner = (h) => ui.row(c, { h, pad: [0, SIDE, 0, SIDE] });
+  const q = t.quote;
+  const color = tone(p, t.dir);
+  const show = (n) => K.formatPrice(t.index && n != null ? Math.round(n) : n);
+  const a = inner(14);
+  ui.text(a, t.name, 12, p.sec, { weight: 'medium', scale: 0.8 });
+  ui.space(a, 4);
+  ui.fill(a);
+  ui.text(a, !q ? '抓不到' : waiting ? '昨收' : K.formatPct(q.changePct), 12, q && !waiting ? color : p.sec, { weight: 'semibold', design: 'Rounded' });
+  const b = inner(27);
+  ui.text(b, q ? show(q.price) : '—', 22, p.text, { weight: 'semibold', design: 'Rounded', scale: 0.8 });
+  ui.space(b, 6);
+  if (q && t.dir !== 'flat') ui.text(b, `${t.dir === 'up' ? '▲' : '▼'}${show(Math.abs(q.change))}`, 11.5, color, { weight: 'medium', design: 'Rounded', scale: 0.8 });
+  ui.fill(b);
+  if (t.points.length) { // 28 pt are left
+    const r = ui.row(c, { h: LINE.h });
+    ui.fill(r);
+    image(ui, r, priceLine(ui, t.points, LINE.w, LINE.h, tone(p, t.dir, 3), SIDE), LINE.w, LINE.h);
+  } else if (t.range) {
+    drawRange(ui, ui.col(c, { h: 23, pad: [0, SIDE, 0, SIDE] }), t.range, tone(p, t.dir, 3), p, show);
+    ui.space(c, 5);
+  } else {
+    const r = inner(20);
+    if (q) ui.text(r, waiting ? '09:00 開盤後更新' : q.prev ? `昨收 ${show(q.prev)}` : '', 11, p.sec, { design: 'Rounded' });
+    ui.fill(r);
+    ui.fill(c);
+  }
+}
+
+function drawTheme(ui, env, L, parent, t) {
+  const p = L.tile(HUE[t.dir], t.dir === 'flat' ? 0.16 : 0.16 + 0.46 * t.depth, L.page.light ? L.page : INK);
+  const c = ui.col(parent, { h: THEME_H, r: Math.min(L.r, 11), bg: p.bg });
+  ui.tap(c, { url: env.link('stocks') }, t.name);
+  const lead = t.lead ? `${t.lead.name}${t.lead.limit ? ` ${t.lead.limit}` : ''}` : '沒有報價';
+  ui.space(c, 4.5);
+  ui.centered(c, (r) => ui.text(r, t.name, fitSize(t.name, 54, 10.5, 8, 'medium'), p.text, { weight: 'medium' }));
+  ui.centered(c, (r) => ui.text(r, t.pct == null ? '—' : K.formatPct(t.pct, 1), 13, p.text, { weight: 'bold', design: 'Rounded' }));
+  ui.centered(c, (r) => ui.text(r, lead, fitSize(lead, 54, 9.5, 8), p.sec, {}));
+  ui.fill(c);
+}
+
+function drawMovers(ui, env, L, parent, title, rows, dir, p, none) {
+  const c = L.box(parent, p, { pad: [0, SIDE, 0, SIDE], edge: true });
+  ui.tap(c, { url: env.link('stocks') }, title);
+  ui.fill(c);
+  const a = ui.row(c, { h: 14 });
+  ui.text(a, title, 11.5, p.sec, { weight: 'medium' });
+  ui.fill(a);
+  ui.space(c, 3);
+  for (let i = 0; i < 3; i++) {
+    const r = ui.row(c, { h: ROW_H });
+    const x = rows[i];
+    if (!x) {
+      if (!i) ui.text(r, none, 12, p.sec);
+      ui.fill(r);
+      continue;
+    }
+    ui.text(r, x.name, 13, p.text, { scale: 0.8 });
+    ui.space(r, 4);
+    ui.fill(r);
+    if (x.limit) {
+      const q = L.tile(HUE[dir], 0.6, INK);
+      const chip = ui.row(r, { pad: [1, 4, 1, 4], r: 4, bg: q.bg });
+      ui.text(chip, K.limitText(x.limit), 9.5, q.text, { weight: 'semibold' });
+      ui.space(r, 4);
+    }
+    ui.text(r, K.formatPct(x.pct, 1), 13, tone(p, dir), { weight: 'semibold', design: 'Rounded' });
+  }
+  ui.fill(c);
+}
+
+function drawDates(ui, env, L, w, list, p) {
+  const line = ui.row(w, { gap: SIZE.gap });
+  const alone = list.length === 1;
+  for (const e of list.length ? list : [null]) {
+    const c = L.box(line, p, { v: false, pad: [0, SIDE, 0, SIDE], h: DATE_H, edge: true });
+    ui.tap(c, { url: env.link('stocks') }, e ? e.title : '台股日程');
+    if (!e) ui.text(c, '這兩週沒有休市或除權息', 12, p.sec);
+    else {
+      ui.text(c, e.day, 12.5, e.days <= 1 ? p.tone('orange') : p.sec, { weight: 'semibold', design: 'Rounded' });
+      ui.space(c, 6);
+      ui.text(c, alone ? e.title : e.short, 12.5, p.text, { scale: 0.7 });
+      if (alone && e.note && (e.kind === 'ex' || e.kind === 'macro')) { ui.space(c, 6); ui.text(c, e.note, 12, p.sec, { scale: 0.8 }); }
+    }
+    ui.fill(c);
+    if (e && alone && e.days > 2) ui.text(c, `${e.days} 天後`, 12, p.sec);
+  }
+}
+
+function render(ui, env, L, w) {
+  const m = stocksModel(env.ctx);
+  const p = numberPanel(L);
+  header(ui, env, L, w, { icon: 'chart.bar.fill', title: '台股', sub: m.status });
+  ui.space(w, SIZE.gap);
+  if (m.ok) {
+    const top = ui.row(w, { gap: SIZE.gap });
+    for (const t of m.tiles) drawTile(ui, env, L, top, t, p, m.waiting);
+    ui.space(w, SIZE.gap);
+    if (m.themes.length) {
+      const heat = ui.row(w, { gap: 5 });
+      for (const t of m.themes) drawTheme(ui, env, L, heat, t);
+      ui.space(w, SIZE.gap);
+    }
+    const r = ui.row(w, { gap: SIZE.gap });
+    drawMovers(ui, env, L, r, `${m.day}漲最多`, m.movers.up, 'up', p, m.waiting ? '開盤後才有漲跌' : '沒有上漲的股票');
+    drawMovers(ui, env, L, r, `${m.day}跌最多`, m.movers.down, 'down', p, m.waiting ? '開盤後才有漲跌' : '沒有下跌的股票');
+  } else message(ui, L, w, { icon: 'chart.bar.fill', title: '抓不到股價', text: '連上網路後，按下面的重新整理', url: env.link('stocks') });
+  ui.space(w, SIZE.gap);
+  drawDates(ui, env, L, w, m.dates, p);
+  ui.space(w, SIZE.gap);
+}
+
+module.exports = { render };
+}, {"../stocks":"src/widget/stocks.js","../draw":"src/widget/draw.js","./stocks-model":"src/widget/pages/stocks-model.js","./charts":"src/widget/pages/charts.js","./parts":"src/widget/pages/parts.js"}],
 
 "src/widget/pages/timetable-model.js": [function (module, exports, require) {
 'use strict';
@@ -5048,6 +5438,366 @@ function noClasses(ctx, env) {
 
 module.exports = { render };
 }, {"../../lib/time":"src/lib/time.js","../draw":"src/widget/draw.js","./look":"src/widget/pages/look.js","./timetable-model":"src/widget/pages/timetable-model.js","./agenda-model":"src/widget/pages/agenda-model.js","./agenda":"src/widget/pages/agenda.js","./parts":"src/widget/pages/parts.js"}],
+
+"src/widget/pages/weather-model.js": [function (module, exports, require) {
+'use strict';
+// What the 天氣 page shows, worked out from the context: the next useful twelve hours, whether and when
+// to take an umbrella, air quality and the sun. Pure; drawing is in weather.js.
+
+const T = require('../../lib/time');
+const W = require('../weather');
+
+const EVENING = 18; // from here on tomorrow matters more than tonight, as in focus.js
+const MORNING = 6;
+const HOURS = 12;
+const DAY_FROM = 8; // a day out of the house: 08:00–20:00
+const POP_SHOWN = 30; // % from which the number is written out
+const LIVE_MIN = 180; // a countdown runs in the last three hours before sunrise or sunset
+
+const popOf = (h) => (h.pop == null ? 0 : Math.min(100, Math.max(0, h.pop)));
+
+// Twelve hours of forecast: the next full hours by day, tomorrow 08–20 from the evening on, today
+// 08–20 in the small hours. → { kind: 'next' | 'tomorrow' | 'today', hours }, or null without data.
+function pickHours(wx, now) {
+  if (!wx) return null;
+  const p = T.parts(now);
+  const from = (date) => wx.hours.filter((h) => h.time >= date && h.temp != null).slice(0, HOURS);
+  const next = from(new Date(Math.floor(now.getTime() / 3600000 + 1) * 3600000));
+  const kind = p.hh >= EVENING ? 'tomorrow' : p.hh < MORNING ? 'today' : 'next';
+  if (kind !== 'next') {
+    const hours = from(T.at(kind === 'today' ? p.dateKey : T.addDays(p.dateKey, 1), DAY_FROM * 60));
+    if (hours.length === HOURS) return { kind, hours };
+  }
+  return next.length >= 4 ? { kind: 'next', hours: next } : null;
+}
+
+// The hours in pairs, one column each: temperature and icon at the first hour, the higher rain chance
+// of the two. An hour that is likely wet decides the icon. → [{ hour, temp, icon, pop, wet }]
+function hourColumns(hours) {
+  const out = [];
+  for (let i = 0; i < hours.length; i += 2) {
+    const pair = hours.slice(i, i + 2);
+    const rain = pair.reduce((a, b) => (popOf(b) > popOf(a) ? b : a));
+    const look = W.isWet(rain) ? rain : pair[0];
+    const pop = popOf(rain);
+    out.push({ hour: pair[0].hour, temp: Math.round(pair[0].temp), icon: W.describeCode(look.code, look.isDay).symbol, pop: pop >= POP_SHOWN ? Math.round(pop) : null, wet: W.isWet(rain) });
+  }
+  return out;
+}
+
+// { need, title, sub }: whether to take an umbrella and when it is expected to rain; null without data.
+function umbrellaAdvice(ctx) {
+  const w = ctx.weather;
+  if (!w.ok) return null;
+  const { now, today } = ctx;
+  const hour = T.parts(now).hh;
+  const chance = (u) => (u.peak && u.peak.pop != null ? ` ${Math.round(u.peak.pop)}%` : '');
+  const when = (u) => `${u.range.start <= now ? `現在到 ${T.hm(u.range.end)}` : W.rangeText(u.range)}${chance(u)}`;
+  const dry = (u) => `降雨機率最高 ${Math.round(u.maxPop)}%`;
+  const day = hour < MORNING ? W.umbrellaForDay(w.wx, today) : w.umbrellaToday;
+  const night = w.eveningRain;
+  const next = w.umbrellaTomorrow;
+  if (hour < EVENING) {
+    if (day && day.need) return { need: true, title: '要帶傘', sub: when(day) };
+    if (night && night.need) return { need: true, title: '晚上要帶傘', sub: when(night) };
+    const u = day || night;
+    return u ? { need: false, title: '不用帶傘', sub: dry(u) } : null;
+  }
+  const wet = [night && night.need, next && next.need];
+  if (wet[0] && wet[1]) return { need: true, title: '今晚、明天要帶傘', sub: when(night) };
+  if (wet[0]) return { need: true, title: '今晚要帶傘', sub: when(night) };
+  if (wet[1]) return { need: true, title: '明天要帶傘', sub: when(next) };
+  const u = next || night;
+  return u ? { need: false, title: next ? '明天不用帶傘' : '今晚不用帶傘', sub: dry(u) } : null;
+}
+
+// The line under sunrise / sunset: { live } a countdown, or { text }.
+function sunLine(ctx) {
+  const s = ctx.sun;
+  if (s.minutes > 0 && s.minutes <= LIVE_MIN) return { live: s.nextAt, text: s.next === 'sunset' ? '後日落' : '後日出' };
+  const uv = ctx.weather.sun;
+  if (uv && s.next === 'sunset') return { text: `UV ${uv.uv} ${uv.kind === 'strong' ? '很強' : '曬太陽'} ${T.minutesToHm(uv.start)}–${T.minutesToHm(uv.end)}` };
+  if (s.next === 'sunset') return { text: s.cloud == null ? `日出 ${T.hm(s.sunrise)}` : `日落時雲量 ${s.cloud}%` };
+  return { text: `${ctx.now < s.sunrise ? '日落' : '今天日落'} ${T.hm(s.sunset)}` };
+}
+
+// Where the sun is on its circle: day 0–1 from sunrise to sunset, night 0–1 from sunset to sunrise.
+function sunPosition(s, now) {
+  if (s.isUp) return { up: true, at: s.dayProgress };
+  const night = now < s.sunrise ? [new Date(s.sunset.getTime() - T.DAY_MS), s.sunrise] : [s.sunset, s.nextAt];
+  return { up: false, at: Math.min(1, Math.max(0, (now - night[0]) / (night[1] - night[0]))) };
+}
+
+// The measured "now", or the forecast for this hour when the last reading is hours old.
+function nowOf(wx, now) {
+  if (!wx) return null;
+  const c = wx.current;
+  const fresh = c && c.temp != null && c.time && now - c.time < 2 * 3600000;
+  const x = fresh ? c : W.hoursBetween(wx, now, now)[0];
+  if (!x || x.temp == null) return null;
+  const d = W.describeCode(x.code, x.isDay);
+  return { temp: `${Math.round(x.temp)}°`, icon: d.symbol, text: d.text === '—' ? '' : d.text, feels: x.apparent == null ? null : `體感 ${Math.round(x.apparent)}°` };
+}
+
+/** → { place, status, now, umbrella, strip, air, sun }; every part is null when its data is missing. */
+function weatherModel(ctx) {
+  const w = ctx.weather;
+  const picked = pickHours(w.wx, ctx.now);
+  const d = w.today;
+  const tomorrow = w.tomorrow;
+  const range = (x) => (x && x.min != null && x.max != null ? `${Math.round(x.min)}–${Math.round(x.max)}°` : '');
+  const place = ctx.place ? ctx.place.name || '目前位置' : '西子灣';
+  const old = w.ok && w.stale && w.fetchedAt;
+  const title = picked && { next: `接下來 ${picked.hours.length} 小時`, today: `今天 ${T.mdw(ctx.today)}`, tomorrow: `明天 ${T.mdw(ctx.tomorrow)}` }[picked.kind];
+  return {
+    place,
+    status: old ? `${place}・${T.dateKey(w.fetchedAt) === ctx.today ? '' : `${T.md(T.dateKey(w.fetchedAt))} `}${T.hm(w.fetchedAt)} 的預報` : place,
+    now: nowOf(w.wx, ctx.now),
+    hiLo: d && d.min != null && d.max != null ? { hi: Math.round(d.max), lo: Math.round(d.min) } : null,
+    umbrella: umbrellaAdvice(ctx),
+    strip: picked && { kind: picked.kind, title, range: picked.kind === 'tomorrow' ? range(tomorrow) : '', hours: picked.hours, columns: hourColumns(picked.hours), maxPop: Math.max(...picked.hours.map(popOf)) },
+    air: ctx.airNow || null,
+    sun: ctx.sun ? { ...ctx.sun, line: sunLine(ctx), position: sunPosition(ctx.sun, ctx.now) } : null,
+  };
+}
+
+module.exports = { pickHours, hourColumns, nowOf, umbrellaAdvice, sunLine, sunPosition, weatherModel, popOf, POP_SHOWN };
+}, {"../../lib/time":"src/lib/time.js","../weather":"src/widget/weather.js"}],
+
+"src/widget/pages/weather.js": [function (module, exports, require) {
+'use strict';
+// 天氣: now and whether to take an umbrella, the next twelve hours (icons, temperature curve, rain
+// chance), air quality, and the sun over 西子灣. What to show: weather-model.js.
+
+const T = require('../../lib/time');
+const { levelOf } = require('../air');
+const { createCanvas, estimate } = require('../draw');
+const { weatherModel, popOf } = require('./weather-model');
+const { numberPanel, image, curve, path, shade, scale, hex } = require('./charts');
+const { hexOf, rgba, contrast } = require('./look');
+const { SIZE, header, message, countdown } = require('./parts');
+
+// Heights in points; the two tiles at the bottom take what is left.
+// The top row stands on the page itself, or on a card where the page is too loud for small text. A line
+// of text is 1.2 × its size high, so on the page it brings its own air.
+const NOW = { page: { size: 43, icon: 33, h: 52, gap: 4 }, card: { size: 36, icon: 28, h: 44, gap: SIZE.gap } };
+const STRIP_H = 126;
+const ICON_H = 30;
+const COL = 50; // one of the six columns; together they fit the narrowest iPhone
+const SIDE = 11;
+const CHART = { h: 38, curve: 20, bars: 16 };
+const ARC = { w: 58, h: 32 };
+const TILE_IN = 124; // inside of a small tile on the narrowest iPhone
+const STEPS = [25, 75, 125, 175, 250].map((aqi) => levelOf(aqi).color); // the scale under the number
+const YELLOW = levelOf(75).color;
+
+// Colours by meaning, dark enough on light skins.
+const warm = (p, min = 3) => p.tone(p.light ? 'orange' : 'yellow', min);
+const water = (p, min = 3) => p.tone(p.light ? 'blue' : 'teal', min);
+const levelColor = (p, color, min) => p.tone(p.light && color === YELLOW ? '#A87B00' : color, min);
+const iconColor = (p, name) => (/rain|drizzle|snow/.test(name) ? water(p) : /sun/.test(name) ? warm(p) : p.sec);
+
+const quietPage = (L) => (L.skin.gradient ? L.skin.gradient.colors : [L.skin.bg]).every((c) => contrast(rgba(L.page.text), rgba(c)) >= 4.5);
+
+function drawNow(ui, env, L, w, m, card) {
+  const p = card || L.page;
+  const d = card ? NOW.card : NOW.page;
+  const r = card ? L.box(w, card, { v: false, pad: [0, SIDE, 0, SIDE], h: d.h, edge: true }) : ui.row(w, { h: d.h });
+  ui.tap(r, { url: env.link('weather') }, '天氣');
+  if (m.now) {
+    ui.icon(r, m.now.icon, d.icon, iconColor(p, m.now.icon));
+    ui.space(r, 7);
+    ui.text(r, m.now.temp, d.size, p.text, { weight: 'semibold', design: 'Rounded' });
+    ui.space(r, 6);
+    const a = ui.col(r, { gap: 2 });
+    if (m.now.text) ui.text(a, m.now.text, 15, p.text, { weight: 'semibold', scale: 0.7 });
+    if (m.now.feels) ui.text(a, m.now.feels, 12.5, p.sec, { weight: 'medium' });
+  }
+  ui.space(r, 6);
+  ui.fill(r);
+  if (!m.umbrella) return;
+  const u = m.umbrella;
+  ui.icon(r, u.need ? 'umbrella.fill' : 'umbrella', 21, u.need ? water(p) : p.sec);
+  ui.space(r, 6);
+  const b = ui.col(r, { gap: 2 });
+  ui.text(b, u.title, 15, u.need ? water(p, 4.5) : p.text, { weight: 'semibold', scale: 0.7 });
+  ui.text(b, u.sub, 12, p.sec, { weight: 'medium', scale: 0.7 });
+}
+
+// The temperature as a curve with a dot per column, and a bar for the rain chance of every hour.
+function stripChart(ui, p, hours, w) {
+  const cv = createCanvas(ui, w, CHART.h, { scale: 3 });
+  const hot = warm(p);
+  const step = COL / 2;
+  const at = scale(hours.map((h) => h.temp), { left: step, right: step * hours.length, top: 4, bottom: CHART.curve - 2 });
+  // Run on to both edges instead of stopping in the middle of a column.
+  const pts = curve([[0, at[0][1]], ...at.filter(([x]) => x < w - 1), [w, at[at.length - 1][1]]]);
+  shade(cv, ui, pts, hot, { top: 0, floor: CHART.curve + 8, alpha: 0.32 });
+  cv.line(path(pts), hot, 2);
+  for (let i = 0; i < hours.length; i += 2) {
+    cv.circle(...at[i], 3.8, ui.c(hexOf(p.rgb)));
+    cv.circle(...at[i], 2.4, hot);
+  }
+  hours.forEach((h, i) => {
+    const pop = popOf(h);
+    const height = 2.5 + ((CHART.bars - 2.5) * pop) / 100;
+    cv.round(step * i + (step - 16) / 2, CHART.h - height, 16, height, 3, ui.c(hex(water(p)), 0.4 + (0.6 * pop) / 100));
+  });
+  return cv.done();
+}
+
+function drawStrip(ui, env, L, w, s, p) {
+  const c = L.box(w, p, { pad: [6, 0, 0, 0], h: STRIP_H, edge: true });
+  ui.tap(c, { url: env.link('weather') }, '逐時天氣');
+  const a = ui.row(c, { h: 15, pad: [0, SIDE, 0, SIDE] });
+  ui.text(a, s.title, 12, p.sec, { weight: 'semibold' });
+  if (s.range) {
+    ui.space(a, 6);
+    ui.text(a, s.range, 12.5, p.text, { weight: 'semibold', design: 'Rounded' });
+  }
+  ui.fill(a);
+  ui.block(a, 7, 7, water(p), 2);
+  ui.space(a, 4);
+  ui.text(a, '降雨機率', 11, p.sec);
+  ui.space(c, 2);
+  const width = s.columns.length * COL;
+  const line = (h, draw) => {
+    const r = ui.row(c, { h });
+    ui.fill(r);
+    const b = ui.row(r, { w: width, h });
+    for (const x of s.columns) draw(ui.col(b, { w: COL, h }), x);
+    ui.fill(r);
+  };
+  const mid = (cell, str, size, color, weight) => ui.centered(cell, (r) => ui.text(r, str, size, color, { weight, design: 'Rounded' }));
+  line(13, (q, x) => mid(q, `${T.pad2(x.hour)} 時`, 10.5, p.sec, 'medium'));
+  line(ICON_H, (q, x) => {
+    const air = x.pop == null ? (ICON_H - 18) / 2 : 0;
+    ui.space(q, air);
+    ui.centered(q, (r) => ui.icon(r, x.icon, 18, iconColor(p, x.icon)));
+    if (x.pop != null) mid(q, `${x.pop}%`, 10, water(p, 4.5), 'semibold');
+    ui.space(q, air);
+  });
+  line(17, (q, x) => mid(q, `${x.temp}°`, 13.5, p.text, 'semibold'));
+  const r = ui.row(c, { h: CHART.h });
+  ui.fill(r);
+  image(ui, r, stripChart(ui, p, s.hours, width), width, CHART.h);
+  ui.fill(r);
+  ui.space(c, STRIP_H - 6 - 15 - 2 - 13 - ICON_H - 17 - CHART.h);
+}
+
+// ---------------------------------------------------------------- air and sun
+
+function tile(ui, env, L, parent, p, o) {
+  const c = L.box(parent, p, { pad: [0, SIDE, 0, SIDE], edge: true });
+  ui.tap(c, { url: env.link('weather') }, o.label);
+  ui.fill(c);
+  const a = ui.row(c, { h: 15 });
+  ui.icon(a, o.icon, 14, o.color);
+  ui.space(a, 5);
+  ui.text(a, o.label, 11.5, p.sec, { weight: 'medium', scale: 0.8 });
+  ui.space(a, 4);
+  ui.fill(a);
+  if (o.note) ui.text(a, o.note, 10, p.ter, { scale: 0.8 });
+  const b = ui.row(c, { h: 33 });
+  ui.text(b, o.big, 27, p.text, { weight: 'semibold', design: 'Rounded', scale: 0.8 });
+  o.draw(b, ui.row(c, { h: 15 }));
+  ui.fill(c);
+}
+
+const missing = (ui, p, text) => (b, z) => { ui.fill(b); ui.text(z, text, 11, p.sec); ui.fill(z); };
+
+function drawAir(ui, env, L, parent, a, p) {
+  if (!a) return tile(ui, env, L, parent, p, { icon: 'aqi.medium', color: p.sec, label: '空氣品質', big: '—', draw: missing(ui, p, '現在抓不到') });
+  const color = levelColor(p, a.level.color);
+  // Beside the level: the worst hour still to come if it is clearly worse, else PM2.5 — if it fits.
+  const worse = a.peak && a.peak.aqi >= a.aqi + 10;
+  const room = TILE_IN - estimate(a.aqi, 27, 'semibold') - estimate(a.level.short, 13.5, 'semibold') - 13;
+  const extra = (worse ? [`${a.peak.hour} 時最高 ${a.peak.aqi}`, `最高 ${a.peak.aqi}`] : a.pm25 == null ? [] : [`PM2.5 ${Math.round(a.pm25)}`]).find((t) => estimate(t, 10.5) * 0.85 <= room);
+  return tile(ui, env, L, parent, p, {
+    icon: 'aqi.medium', color, label: '空氣品質', note: '模型估計', big: String(a.aqi),
+    draw(b, z) {
+      ui.space(b, 5);
+      ui.text(b, a.level.short, 13.5, color, { weight: 'semibold', scale: 0.7 });
+      ui.space(b, 4);
+      ui.fill(b);
+      if (extra) ui.text(b, extra, 10.5, p.sec, { design: 'Rounded', scale: 0.7 });
+      const on = Math.min(STEPS.length - 1, a.index);
+      STEPS.forEach((step, i) => {
+        if (i) ui.space(z, 3);
+        ui.fill(ui.row(z, { h: 5, r: 2.5, bg: i === on ? levelColor(p, a.level.color, 3) : ui.c(hex(levelColor(p, step, 3)), 0.27) }));
+      });
+    },
+  });
+}
+
+// The sun's way over the horizon; at night it travels back underneath.
+function sunArc(ui, p, s) {
+  const cv = createCanvas(ui, ARC.w, ARC.h, { scale: 3 });
+  const mid = ARC.w / 2;
+  const line = ARC.h - 9;
+  const rx = mid - 6;
+  const at = (t, up) => { const a = Math.PI * t; return up ? [mid - rx * Math.cos(a), line - 17 * Math.sin(a)] : [mid + rx * Math.cos(a), line + 5.5 * Math.sin(a)]; };
+  const arc = (from, to, up) => Array.from({ length: 25 }, (_, i) => at(from + ((to - from) * i) / 24, up));
+  const hot = p.tone('orange', 3);
+  const dim = ui.c(hex(p.sec), 0.45);
+  cv.line(path(arc(0, 1, true)), dim, 1.6);
+  cv.line([['M', 0, line], ['L', ARC.w, line]], ui.c(hex(p.sec), 0.4), 1);
+  const [x, y] = at(s.at, s.up);
+  if (s.up) {
+    const done = arc(0, s.at, true);
+    cv.fill([...path(done), ['L', x, line], ['Z']], ui.c(hex(hot), 0.16));
+    cv.line(path(done), hot, 2.2);
+    for (const [r, a] of [[8, 0.14], [6, 0.25]]) cv.circle(x, y, r, ui.c(hex(hot), a));
+    cv.circle(x, y, 3.8, hot);
+  } else {
+    cv.line(path(arc(0, 1, false)), ui.c(hex(p.sec), 0.25), 1.2);
+    cv.circle(x, y, 3, p.sec);
+  }
+  return cv.done();
+}
+
+function drawSun(ui, env, L, parent, s, p) {
+  const where = env.ctx.place ? '' : '西子灣';
+  if (!s) return tile(ui, env, L, parent, p, { icon: 'sunset.fill', color: p.sec, label: `${where}日落`, big: '—', draw: missing(ui, p, '現在抓不到') });
+  const down = s.next === 'sunset';
+  return tile(ui, env, L, parent, p, {
+    icon: down ? 'sunset.fill' : 'sunrise.fill', color: p.tone('orange', 3), label: down ? `${where}日落` : '日出', note: T.dateKey(s.nextAt) === env.ctx.today ? '' : '明天', big: T.hm(s.nextAt),
+    draw(b, z) {
+      ui.space(b, 4);
+      ui.fill(b);
+      image(ui, b, sunArc(ui, p, s.position), ARC.w, ARC.h);
+      if (s.line.live) countdown(ui, env, z, s.line.live, 12, p.tone('orange'), { weight: 'semibold' });
+      ui.text(z, s.line.text, 11, p.sec, { scale: 0.7 });
+      ui.fill(z);
+    },
+  });
+}
+
+function render(ui, env, L, w) {
+  const { ctx } = env;
+  const m = weatherModel(ctx);
+  const p = numberPanel(L);
+  header(ui, env, L, w, { icon: 'cloud.sun.fill', title: '天氣', sub: m.status, right: m.hiLo && { text: `高 ${m.hiLo.hi}° 低 ${m.hiLo.lo}°` } });
+  const card = quietPage(L) ? null : p;
+  const lead = ctx.weather.ok && (m.now || m.umbrella) ? (card ? NOW.card : NOW.page) : null;
+  ui.space(w, lead ? lead.gap : SIZE.gap);
+  if (lead) {
+    drawNow(ui, env, L, w, m, card);
+    ui.space(w, lead.gap);
+  }
+  if (m.strip) drawStrip(ui, env, L, w, m.strip, p);
+  else message(ui, L, w, { icon: 'cloud.fill', title: ctx.weather.ok ? '沒有接下來幾小時的預報' : '抓不到天氣', text: '連上網路後，按下面的重新整理', url: env.link('weather') });
+  ui.space(w, SIZE.gap);
+  if (ctx.weather.ok || m.air) {
+    const r = ui.row(w, { gap: SIZE.gap });
+    drawAir(ui, env, L, r, m.air, p);
+    if (ctx.weather.ok) drawSun(ui, env, L, r, m.sun, p);
+    ui.space(w, SIZE.gap);
+  }
+}
+
+module.exports = { render };
+}, {"../../lib/time":"src/lib/time.js","../air":"src/widget/air.js","../draw":"src/widget/draw.js","./weather-model":"src/widget/pages/weather-model.js","./charts":"src/widget/pages/charts.js","./look":"src/widget/pages/look.js","./parts":"src/widget/pages/parts.js"}],
 
 "src/widget/reminders.js": [function (module, exports, require) {
 'use strict';
@@ -5888,9 +6638,12 @@ function marketStatus(now, quotes) {
   const dateKey = latestDate(quotes || {});
   const weekday = p.weekday >= 1 && p.weekday <= 5;
   const open = weekday && dateKey === p.dateKey && p.minutes >= 9 * 60 && p.minutes <= 13 * 60 + 30;
-  const todayTraded = dateKey === p.dateKey;
+  // Before the opening bell the exchange may already send today's date with yesterday's prices.
+  const early = dateKey === p.dateKey && p.minutes < 9 * 60;
+  const todayTraded = dateKey === p.dateKey && !early;
   let label = '';
-  if (open) label = `盤中 ${T.hm(now)}`;
+  if (early) label = '還沒開盤';
+  else if (open) label = `盤中 ${T.hm(now)}`;
   else if (dateKey) label = todayTraded ? '今日收盤' : `收盤 ${T.mdw(dateKey)}`;
   return { open, todayTraded, dateKey, label };
 }
@@ -8819,7 +9572,10 @@ function daySummary(wx, key) {
 function currentConditions(wx, now) {
   if (!wx) return null;
   const hour = hoursBetween(wx, now, now)[0] || null;
-  const c = wx.current && wx.current.temp != null ? wx.current : hour;
+  // A cached reading can be hours old (no network): then this hour's forecast is closer to the truth.
+  const read = wx.current && wx.current.temp != null ? wx.current : null;
+  const old = read && read.time && Math.abs(now - read.time) > 90 * 60000 && hour && hour.temp != null;
+  const c = read && !old ? read : hour;
   if (!c) return null;
   return {
     temp: c.temp,

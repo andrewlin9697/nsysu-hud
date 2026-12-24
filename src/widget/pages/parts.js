@@ -33,7 +33,7 @@ function header(ui, env, L, w, o) {
   }
   ui.fill(row);
   // Right after a circle was tapped, the corner offers to take it back.
-  if (env.state && env.state.lastDone) {
+  if (env.state && env.state.lastDone && (env.tab === 'agenda' || env.tab === 'class')) {
     const undo = ui.row(row, { h: SIZE.header, r: SIZE.header / 2, gap: 3, bg: L.card.bg, pad: [0, 8, 0, 8] });
     ui.icon(undo, 'arrow.uturn.backward', 11, L.card.tone(L.accent, 3));
     ui.text(undo, '復原', 12, L.card.text, { weight: 'semibold' });

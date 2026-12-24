@@ -60,6 +60,7 @@ test('market status: in session vs. last close with date', () => {
   const q = K.parseMis(fixture);
   assert.deepEqual(K.marketStatus(tp('2026-10-21 10:30'), q).label, '盤中 10:30');
   assert.equal(K.marketStatus(tp('2026-10-21 14:00'), q).label, '今日收盤');
+  assert.equal(K.marketStatus(tp('2026-10-21 08:40'), q).label, '還沒開盤'); // today's date before the bell
   const sat = K.marketStatus(tp('2026-10-24 10:00'), q);
   assert.equal(sat.open, false);
   assert.equal(sat.label, '收盤 10/21（三）');

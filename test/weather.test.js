@@ -155,3 +155,12 @@ test('sunTimes: null when a needed time is missing', () => {
   assert.equal(daily({ sunset: ['2026-10-22T05:58', '2026-10-23T17:24'] }), null); // no daylight at all: broken data
   assert.equal(daily({ time: 'x' }), null);
 });
+
+test('an old cached reading gives way to the forecast for this hour', () => {
+  const { makeForecast } = require('../src/dev/weather-gen');
+  const wx = W.parseForecast(makeForecast('2026-10-23', { currentHour: 8 }));
+  const at = (t) => W.currentConditions(wx, tp(`2026-10-23 ${t}`)).temp;
+  const hour = (h) => wx.hours.find((x) => x.key === '2026-10-23' && x.hour === h).temp;
+  assert.equal(at('08:20'), wx.current.temp);
+  assert.equal(at('14:10'), hour(14));
+});
