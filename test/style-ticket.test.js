@@ -57,7 +57,7 @@ test('missing pieces are left out, known ones are printed', async () => {
 test('the ticket keeps its colour over midnight', async () => {
   const stub = async (at, day) => (await look(at, rides, { day })).widget.backgroundColor.hex;
   assert.equal(await stub('2026-12-27T20:00', 4), await stub('2026-12-28T10:00', 5));
-  assert.equal(new Set(LOOKS.map((k) => k.stub)).size, 3);
+  assert.equal(LOOKS[0].stub, '#F2690F'); // the orange of the approved picture
 });
 
 test('without a ride the hero is on the ticket, at every moment and size', async () => {

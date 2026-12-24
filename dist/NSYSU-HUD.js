@@ -1,9 +1,9 @@
-// NSYSU-HUD 主程式 v1.0.0（build 20acd6c562）
+// NSYSU-HUD 主程式 v1.0.0（build 266979f694）
 // 這個檔案是 `npm run build` 自動產生的，請不要直接修改；原始碼在 src/。
 // 安裝：只要把 install/HUD-Loader.js 貼到 Scriptable，它會自動下載並每天更新這個檔案。
 // https://github.com/andrewlin9697/nsysu-hud
 'use strict';
-const __HUD_BUILD__ = {"version":"1.0.0","hash":"20acd6c562"};
+const __HUD_BUILD__ = {"version":"1.0.0","hash":"266979f694"};
 const __HUD_MODULES__ = {
 "config/campus.json": [function (module, exports, require) {
 module.exports = {"_source":"大樓代號：教務處「各學院教室平面圖」https://oaa.nsysu.edu.tw/p/412-1003-27076.php（2026-12-25 查證：西SW 在圖資 10 樓、醫IL 在圖資 3 樓和 9 樓）。走路距離：Overture Maps 2026-12-16 的校園人行道與階梯（內含 OpenStreetMap，ODbL），以每分鐘 75 公尺、階梯加倍計算，再加進出大樓的時間。例如武嶺到電資大樓約 620 公尺，其中階梯 106 公尺。","_note":"walk 是走路分鐘數的預設值，在 App 的「設定」可以選宿舍、逐棟調整。spareMinutes 是提早多久叫你出門。翠亨各棟離電資大樓從 200 到 780 公尺都有，先取中間值。","dorms":{"wuling":"武嶺山莊","cuiheng":"翠亨山莊"},"defaultDorm":"wuling","spareMinutes":3,"buildings":{"EC":{"name":"電資大樓","codes":["工EC"],"walk":{"wuling":9,"cuiheng":6}},"CM":{"name":"管理學院","codes":["管CM"],"walk":{"wuling":8,"cuiheng":9}},"SS":{"name":"社科院","codes":["社SS"],"walk":{"wuling":8,"cuiheng":9}},"IL":{"name":"圖資大樓","codes":["醫IL","圖IL","圖資"],"walk":{"wuling":7,"cuiheng":8}},"SW":{"name":"圖資 10 樓","codes":["西SW"],"walk":{"wuling":10,"cuiheng":11}},"SC":{"name":"理學院","codes":["理SC","理PH","理CH","理BI","工MS"],"walk":{"wuling":9,"cuiheng":7}},"EN":{"name":"機電大樓","codes":["工EN","工EV"],"walk":{"wuling":8,"cuiheng":8}},"GE":{"name":"通識中心","codes":["通GE"],"walk":{"wuling":5,"cuiheng":11}},"MA":{"name":"海科院","codes":["海MA","海MB","海ME"],"walk":{"wuling":7,"cuiheng":14}},"IR":{"name":"國研大樓","codes":["國IR"],"walk":{"wuling":12,"cuiheng":10}},"LA":{"name":"文學院","codes":["文LA"],"walk":{"wuling":13,"cuiheng":19}},"FA":{"name":"藝術大樓","codes":["文FA"],"walk":{"wuling":10,"cuiheng":18}},"GM":{"name":"體育館","codes":["體GM","體育館"],"walk":{"wuling":11,"cuiheng":10}}}};
@@ -2667,7 +2667,7 @@ module.exports = { ITEMS, EXAM_XP, emptyGame, cleanGame, gain, xpFor, levelOf, s
 'use strict';
 // Parts of the second round that aren't finished yet. They are in the code and tested, but the widget
 // doesn't show them; whoever finishes one takes it off this list.
-module.exports = new Set(['campus', 'metro', 'neon', 'leave', 'ticket', 'webapp']);
+module.exports = new Set(['campus', 'neon', 'leave', 'webapp']);
 }, {}],
 
 "src/widget/large.js": [function (module, exports, require) {
@@ -9315,13 +9315,694 @@ const scene = (name) => ({
 module.exports = { scene, SCENES, newYear, animalOf, isStrong, fileOf, whenText };
 }, {"../../lib/time":"src/lib/time.js","../draw":"src/widget/draw.js","./shorten":"src/widget/styles/shorten.js"}],
 
+"src/widget/styles/metro-lines.js": [function (module, exports, require) {
+'use strict';
+// 捷運路線圖, the pure part: four maps, which things become stations, where the red line runs and where
+// the names go. Every line runs at a multiple of 45°, so a shape is its extent along four axes (x, y,
+// x+y, x−y), and two shapes are clear of each other when one of the four keeps them apart.
+
+const { estimate, clip } = require('../draw');
+const { itemName, whenShort, em, CJK_RE } = require('./shorten');
+
+const W = 352;
+const H = 351;
+const MAIN = 24; // the orange line
+const THIN = 11; // the other lines
+const EDGE = 2.5; // the dark edge where lines cross
+const AREA = { x0: 15, x1: 337, y0: 109, y1: 306 }; // names stay between the sign and the buttons
+const WX = { y0: 283, y1: 303 };
+const NAME = [12.5, 11.5]; // a long name may be a little smaller
+const WHEN = 11;
+const SPOT = 9.5; // radius of a station with its edge
+const CROSS = 12.5; // … of one on the red line
+const HERO = 25;
+const TRAIN = 23; // half its length
+const R2 = Math.SQRT2;
+const CJK_ALL = /[\u2E80-\u9FFF\uF900-\uFAFF\uFF00-\uFFEF…]/g;
+// Chinese is one em wide in every weight; only the rest has to be estimated.
+function widthOf(str, size) {
+  const rest = String(str).replace(CJK_ALL, '');
+  return (String(str).length - rest.length) * size + estimate(rest, size, 'bold');
+}
+
+// ---------------------------------------------------------------- shapes
+
+const box = (x0, y0, x1, y1) => [x0, x1, y0, y1, x0 + y0, x1 + y1, x0 - y1, x1 - y0];
+const disc = (x, y, r) => [x - r, x + r, y - r, y + r, x + y - r * R2, x + y + r * R2, x - y - r * R2, x - y + r * R2];
+const CAP = 5; // lines reach a little beyond their corners
+function strip([ax, ay], [bx, by], width) {
+  const h = width / 2 + EDGE;
+  const [flat, tall] = [ay === by, ax === bx];
+  const [gx, gy] = [flat ? CAP : tall ? h : h / R2 + CAP, tall ? CAP : flat ? h : h / R2 + CAP];
+  const [gu, gv] = flat || tall ? [h + CAP, h + CAP] : (bx - ax) * (by - ay) > 0 ? [CAP * R2, h * R2] : [h * R2, CAP * R2];
+  const span = (p, q, g) => [Math.min(p, q) - g, Math.max(p, q) + g];
+  return [...span(ax, bx, gx), ...span(ay, by, gy), ...span(ax + ay, bx + by, gu), ...span(ax - ay, bx - by, gv)];
+}
+const strips = (pts, width) => pts.slice(1).map((p, i) => strip(pts[i], p, width));
+const hit = (a, b, gap = 0) => a[0] < b[1] + gap && b[0] < a[1] + gap && a[2] < b[3] + gap && b[2] < a[3] + gap
+  && a[4] < b[5] + gap * R2 && b[4] < a[5] + gap * R2 && a[6] < b[7] + gap * R2 && b[6] < a[7] + gap * R2;
+
+// A line with round corners: { cmds for the canvas, pts and at[] = distance of each point from the start }
+function course(points, radius) {
+  const cmds = [['M', ...points[0]]];
+  const pts = [points[0]];
+  for (let i = 1; i < points.length - 1; i++) {
+    const [p, q, r] = [points[i - 1], points[i], points[i + 1]];
+    const unit = (a, b) => { const l = Math.hypot(b[0] - a[0], b[1] - a[1]); return [(b[0] - a[0]) / l, (b[1] - a[1]) / l]; };
+    const [u, v] = [unit(q, p), unit(q, r)];
+    const d = radius * Math.tan((Math.PI - Math.acos(Math.max(-1, Math.min(1, u[0] * v[0] + u[1] * v[1])))) / 2);
+    const [a, b] = [[q[0] + u[0] * d, q[1] + u[1] * d], [q[0] + v[0] * d, q[1] + v[1] * d]];
+    cmds.push(['L', ...a], ['Q', ...q, ...b]);
+    for (let k = 0; k <= 8; k++) { const t = k / 8; pts.push([0, 1].map((n) => (1 - t) * (1 - t) * a[n] + 2 * t * (1 - t) * q[n] + t * t * b[n])); }
+  }
+  pts.push(points[points.length - 1]);
+  cmds.push(['L', ...points[points.length - 1]]);
+  const at = [0];
+  for (let i = 1; i < pts.length; i++) at.push(at[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
+  return { cmds, pts, at };
+}
+
+// [x, y, direction x, direction y] at a distance along a course
+function along(road, s) {
+  let i = 1;
+  while (i < road.pts.length - 1 && road.at[i] < s) i += 1;
+  const [a, b] = [road.pts[i - 1], road.pts[i]];
+  const l = road.at[i] - road.at[i - 1] || 1;
+  const t = (s - road.at[i - 1]) / l;
+  return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, (b[0] - a[0]) / l, (b[1] - a[1]) / l];
+}
+// How far along a course a point on it lies.
+function distanceTo(road, [x, y]) {
+  let best = [1e9, 0];
+  for (let i = 1; i < road.pts.length; i++) {
+    const [a, b] = [road.pts[i - 1], road.pts[i]];
+    const l = road.at[i] - road.at[i - 1] || 1;
+    const t = Math.max(0, Math.min(1, ((x - a[0]) * (b[0] - a[0]) + (y - a[1]) * (b[1] - a[1])) / (l * l)));
+    const d = Math.hypot(a[0] + (b[0] - a[0]) * t - x, a[1] + (b[1] - a[1]) * t - y);
+    if (d < best[0]) best = [d, road.at[i - 1] + t * l];
+  }
+  return best[1];
+}
+// '-', '/' or '\': which way the line runs there
+const wayOf = ([, , dx, dy]) => (Math.abs(dy) < 0.38 ? '-' : dx * dy > 0 ? '\\' : '/');
+
+// ---------------------------------------------------------------- the four maps
+
+// Drawn with the hero early on the line. When several things come before it the map is mirrored, so the
+// hero stands near the end. exit: the corner of the yellow sign that stays put; time: left edge and top
+// of its line; near: a station before the hero; spots: 1–4 after it. Mirrored: far: 1–3 before, tail: 1–2 after;
+// turned: what isn't simply mirrored then, because the corner with the weather stays at the left.
+const MAPS = [
+  { // up to the hero, then down to the right
+    main: [[-24, 214], [62, 214], [100, 176], [174, 176], [253, 255], [376, 255]], hero: [138, 176], exit: [120, 151, 'r', 'b'], time: [168, 108],
+    near: [[[81, 195]]], spots: [[[277, 255]], [[215, 217], [302, 255]], [[212, 214], [275, 255], [327, 255]], [[201, 203], [231, 233], [277, 255], [328, 255]]],
+    far: [[[220, 222]], [[266, 255], [207, 209]], [[272, 255], [234, 236], [202, 204]]], tail: [[[81, 195]], [[84, 192], [30, 214]]],
+    lines: [[0, [[-24, 132], [94, 132], [138, 176]]], [1, [[-24, 266], [168, 266], [200, 298], [200, 375]]]], sea: [[-2, 250], [80, 250], [181, 351], [-2, 351]],
+  },
+  { // a long climb, then straight along the top
+    main: [[-24, 262], [66, 262], [172, 156], [376, 156]], hero: [130, 198], exit: [109, 175, 'r', 'b'], time: [170, 198],
+    near: [[[85, 243]]], spots: [[[256, 156]], [[214, 156], [298, 156]], [[204, 156], [262, 156], [320, 156]], [[196, 156], [242, 156], [287, 156], [332, 156]]],
+    far: [[[236, 156]], [[264, 156], [204, 156]], [[270, 156], [230, 156], [190, 156]]], tail: [[[32, 262]], [[86, 242], [28, 262]]],
+    lines: [[0, [[-24, 198], [130, 198]]], [1, [[376, 279], [222, 279], [190, 311], [190, 375]]], [2, [[376, 293], [229, 293], [204, 318], [204, 375]]]], sea: [[-2, 262], [95, 262], [184, 351], [-2, 351]],
+    turned: { lines: [[0, [[376, 198], [222, 198]]], [1, [[222, 198], [206, 198], [206, 375]]]], sea: [[-2, 268], [100, 268], [183, 351], [-2, 351]] },
+  },
+  { // low at first, then up to the right
+    main: [[-24, 256], [214, 256], [304, 166], [376, 166]], hero: [142, 256], exit: [142, 229, 'c', 'b'], time: [18, 108],
+    near: [[[84, 256]]], spots: [[[256, 214]], [[236, 234], [326, 166]], [[192, 256], [256, 214], [326, 166]], [[190, 256], [238, 232], [274, 196], [331, 166]]],
+    far: [[[250, 220]], [[276, 194], [236, 234]], [[287, 183], [259, 211], [231, 239]]], tail: [[[80, 256]], [[92, 256], [40, 256]]],
+    lines: [[0, [[-24, 190], [142, 190], [142, 256]]], [1, [[376, 284], [260, 284], [233, 311], [233, 375]]]], sea: [[-2, 256], [100, 256], [195, 351], [-2, 351]],
+    turned: { lines: [[0, [[376, 190], [210, 190], [210, 256]]], [1, [[376, 290], [252, 290], [231, 311], [231, 375]]]], sea: [[-2, 264], [96, 264], [183, 351], [-2, 351]] },
+  },
+  { // along the top, then down
+    main: [[-24, 150], [214, 150], [304, 240], [376, 240]], hero: [142, 150], exit: [142, 177, 'c', 't'], time: [18, 209],
+    near: [[[84, 150]]], spots: [[[256, 192]], [[236, 172], [326, 240]], [[192, 150], [256, 192], [326, 240]], [[190, 150], [238, 174], [274, 210], [328, 240]]],
+    far: [[[250, 186]], [[276, 212], [236, 172]], [[287, 223], [259, 195], [231, 167]]], tail: [[[80, 150]], [[92, 150], [40, 150]]],
+    lines: [[0, [[-24, 206], [142, 206], [142, 150]]], [1, [[376, 297], [295, 297], [281, 311], [281, 375]]]], sea: [[-2, 272], [100, 272], [179, 351], [-2, 351]],
+  },
+];
+
+// ---------------------------------------------------------------- what stops where
+
+const isMarket = (i) => i.kind === 'macro' || i.kind === 'market';
+const isRunning = (h) => h.kind === 'now' || h.verb === '後結束';
+
+/** The things on the line, in order of time. → { before, after, far } */
+function stops(f) {
+  const h = f.hero;
+  const running = isRunning(h);
+  const early = (i) => i.overdue || (h.target ? i.at < h.target : i.days < h.days);
+  const late = f.items.find((i) => i.overdue);
+  const plain = f.items.filter((i) => !isMarket(i) && (!i.overdue || (i === late && !running)));
+  // One thing from the stock market: big news first, if it is not too far away.
+  const news = f.items.find((i) => i.kind === 'macro' && i.days <= 30) || f.items.find(isMarket) || null;
+  const first = plain.filter((i) => !running && early(i));
+  const rest = plain.filter((i) => !first.includes(i));
+  const newsFirst = !!news && !running && early(news);
+  const far = newsFirst || first.length >= 2; // only the long side has room for the red line
+  const [a, b] = far ? [3, 2] : [1, 4];
+  const line = (list, room, mine) => [...list.slice(0, room - (mine ? 1 : 0)), ...(mine ? [news] : [])].sort((x, y) => x.at - y.at || x.rank - y.rank);
+  return { before: line(first, a, newsFirst), after: line(rest, b, !!news && !newsFirst), far };
+}
+
+// Shorter still, when there is no room for more.
+const LESS = [[/^高鐵.*開賣$/, '高鐵開賣'], [/^選課\s*(?=初選|加退選)/, ''], [/圖書館的/, ''], [/^(\d+ 月營收).*$/, '$1']];
+function cutTo(s, max) {
+  const t = clip(s, max, 1, 'bold').slice(0, -1);
+  const gap = t.lastIndexOf(' ');
+  return `${(gap > 3 && /[A-Za-z]$/.test(t) && /^[A-Za-z]/.test(s.slice(t.length)) ? t.slice(0, gap) : t).trim()}…`; // whole English words
+}
+
+// From the longest name to the shortest that still says something: [{ text, cost }]. Cutting comes last.
+function namesOf(i, courses) {
+  const out = [];
+  const fits = (s, max) => em(s, 'bold') <= max * 1.05 + 0.2;
+  const named = i.kind === 'market' ? { ...i, short: i.title.replace(/(營收公布)期限$/, '$1') } : i;
+  [8.2, 7.2, 6.2, 5.2, 4.3].forEach((max, n) => {
+    let text = itemName(named, max, courses);
+    if (!fits(text, max)) text = LESS.reduce((x, [re, to]) => (fits(x, max) ? x : x.replace(re, to)), text);
+    const cut = !fits(text, max);
+    if (cut) text = cutTo(text, max);
+    if (!out.some((x) => x.text === text)) out.push({ text, cost: n * 2.2 + (cut ? 9 : 0) });
+  });
+  return out;
+}
+
+/** The words on the yellow sign: the room, or the date when there is none. → one or two lines, or [] */
+function exitWords(h, target) {
+  const width = (s) => estimate(s, 1, 'bold');
+  const fold = (s) => {
+    const cuts = [...s].map((ch, i) => i).filter((i) => i && (/\s/.test(s[i]) || s[i - 1] === '）'));
+    const pair = cuts.map((i) => [s.slice(0, i).trim(), s.slice(i).trim()]).filter((p) => p[1]).sort((p, q) => Math.max(...p.map(width)) - Math.max(...q.map(width)))[0];
+    return (width(s) <= 4.1 ? [s] : pair || [s]).map((x) => clip(x, 6, 1, 'bold'));
+  };
+  if (h.place) {
+    const s = String(h.place).replace(/\s+/g, ' ').trim();
+    if (h.placeNote === '教室有改') return [clip(s, 6, 1, 'bold'), '教室有改'];
+    return fold(/^\d+\/\d+（/.test(s) ? s : s.replace(/\s*[（(][^（）()]*[）)]\s*/g, ' ').trim() || s);
+  }
+  const m = /(\d{1,2}\/\d{1,2})(?:（(.)）|\s+(到期))/.exec(target || h.when || '');
+  return m && m[1] !== h.big ? [m[1], m[3] || `週${m[2]}`] : [];
+}
+
+// ---------------------------------------------------------------- names next to stations
+
+// Every place a name could go: under or over a flat line, on either side of a climbing one.
+function options(s) {
+  const out = [];
+  const off = MAIN / 2 + EDGE + 3;
+  for (const { text: name, cost: loss } of s.names) for (const size of NAME) {
+    for (const lines of s.when ? [2, 1] : [1]) {
+      const [a, b] = [widthOf(name, size), s.when ? widthOf(s.when, lines === 2 ? WHEN : size) : 0];
+      const w = Math.ceil(lines === 2 ? Math.max(a, b) : a + (b ? b + 4 : 0)) + 1;
+      const h = lines === 2 ? 26 : 14;
+      const base = loss + (size < NAME[0] ? 1.2 : 0) + (lines === 1 && s.when ? 4 : 0);
+      const push = (side, x0, y0, align, cost) => {
+        if (x0 >= AREA.x0 && x0 + w <= AREA.x1 && y0 >= AREA.y0 && y0 + h <= AREA.y1) out.push({ kind: `${name}|${lines}|${side}`, name, size, lines, align, x0, y0, w, h, cost: base + cost, shape: box(x0, y0, x0 + w, y0 + h) });
+      };
+      for (const way of s.ways) if (way === '-') {
+        for (const [y0, c] of [[s.y + off, 0], [s.y - off - h, 0.4]]) {
+          for (const part of [0, 0.2, -0.2, 0.4, -0.4]) { // centred, or moved to one side
+            const x0 = Math.min(AREA.x1 - w, Math.max(AREA.x0, s.x - w / 2 + part * w));
+            const moved = x0 - (s.x - w / 2);
+            if (Math.abs(moved) < w / 2 - 3) push(c, x0, y0, moved > 1 ? 'left' : moved < -1 ? 'right' : 'center', c + Math.abs(moved) * 0.06);
+          }
+          push(c, s.x + CROSS, y0, 'left', c + 2.6); // beside a line that crosses here
+          push(c, s.x - CROSS - w, y0, 'right', c + 2.6);
+        }
+      } else {
+        const q = off * R2;
+        for (const dy of [0, -5, 5, -10, 10, -15, 15, -20, 20, -26, 26, -32, 32]) {
+          const y0 = s.y + dy - h / 2;
+          const [right, left] = way === '\\' ? [s.x - s.y + q + y0 + h, s.x - s.y - q + y0] : [s.x + s.y + q - y0, s.x + s.y - q - y0 - h];
+          const [x0, x1] = [Math.max(right, s.x + s.r + 4), Math.min(left, s.x - s.r - 4)];
+          push('r', x0, y0, 'left', Math.abs(dy) * 0.13 + (x0 - s.x - 14) * 0.12);
+          push('l', x1 - w, y0, 'right', Math.abs(dy) * 0.13 + (s.x - x1 - 14) * 0.12 + 0.3);
+        }
+      }
+    }
+  }
+  return out;
+}
+
+const cheap = (a, b) => a.cost - b.cost;
+
+// The cheapest set of places that keeps the names clear of `lines` and of each other; null if there is none.
+// The list runs along the line, so names that could meet are tried one after the other.
+function settle(choices, lines) {
+  // A few of every kind (name, one or two lines, side), so that short names are tried as well.
+  const lists = choices.map((c) => { const n = {}; return c.filter((o) => (n[o.kind] || 0) < 4 && !lines.some((b) => hit(o.shape, b, 2)) && (n[o.kind] = (n[o.kind] || 0) + 1)).slice(0, 60); });
+  if (lists.some((l) => !l.length)) return null;
+  const least = lists.map((l, i) => lists.slice(i).reduce((sum, q) => sum + q[0].cost, 0)); // the rest costs at least this
+  const picked = [];
+  let best = null;
+  let steps = 0;
+  const go = (k, cost) => {
+    if (k === lists.length) { best = { cost, picked: picked.slice() }; return; }
+    for (const o of lists[k]) {
+      steps += 1;
+      if ((best && cost + o.cost + (least[k + 1] || 0) >= best.cost) || steps > 2500) return;
+      let free = true;
+      for (let i = k - 1; free && i >= 0; i--) free = !hit(picked[i].shape, o.shape, 4);
+      if (!free) continue;
+      picked[k] = o;
+      go(k + 1, cost + o.cost);
+    }
+  };
+  go(0, 0);
+  return best;
+}
+
+// ---------------------------------------------------------------- the red line
+
+// The lower corners of the LED sign: a line may pass behind the sign, but not peep out beside it.
+const CORNERS = [box(19, 90, 28, 103), box(324, 90, 333, 103)];
+
+// Ways for the red line through a station: out of the picture on one or two sides, never through
+// `solid` and never touching the orange line again. The longest come first.
+function redWays(s, solid, orange) {
+  const [x, y] = [s.x, s.y];
+  const arms = [];
+  const add = (dir, pts) => {
+    const [p1, p2] = pts;
+    const skip = 15 / Math.max(15, Math.hypot(p2[0] - x, p2[1] - y)); // its first bit is under the station
+    const parts = strips([[x + (p2[0] - x) * skip, y + (p2[1] - y) * skip], ...pts.slice(1)], THIN);
+    const own = disc(...p1, 1);
+    if (parts.some((p, i) => solid.some((b) => hit(p, b, 3)) || orange.some((b) => !(i === 0 && hit(b, own)) && hit(p, b, 3)))) return;
+    const seen = pts.slice(1).reduce((sum, p, i) => {
+      const q = pts[i];
+      const n = 12;
+      const l = Math.hypot(p[0] - q[0], p[1] - q[1]) / n;
+      for (let k = 0; k < n; k++) { const [a, b] = [q[0] + ((p[0] - q[0]) * k) / n, q[1] + ((p[1] - q[1]) * k) / n]; if (a > 0 && a < W && b > 106 && b < 308) sum += l; }
+      return sum;
+    }, 0);
+    arms.push({ dir, pts, seen, bends: pts.length - 2 });
+  };
+  add('N', [[x, y], [x, 94]]);
+  add('S', [[x, y], [x, 375]]);
+  if (s.ways[0] !== '-') { add('E', [[x, y], [376, y]]); add('W', [[x, y], [-24, y]]); }
+  for (const d of [26, 31, 40, 54, 68, 82, 96, 111]) {
+    for (const side of [1, -1]) {
+      const wide = side > 0 ? 376 - x : x + 24;
+      const up = Math.min(wide, y - d - 94);
+      const down = Math.min(wide, 375 - y - d);
+      if (up > 20) add('N', [[x, y], [x, y - d], [x + side * up, y - d - up]]);
+      if (down > 24) add('S', [[x, y], [x, y + d], [x + side * down, y + d + down]]);
+    }
+  }
+  const ways = arms.map((a) => ({ dir: a.dir, arms: [a.pts], seen: a.seen, bends: a.bends }));
+  for (const a of arms) for (const b of arms) if ((a.dir === 'N' && b.dir === 'S') || (a.dir === 'W' && b.dir === 'E')) ways.push({ dir: a.dir + b.dir, arms: [a.pts, b.pts], seen: a.seen + b.seen, bends: a.bends + b.bends });
+  const kept = {}; // a few of every kind, as each leaves other places free for the names
+  return ways.map((r) => ({ ...r, cost: 7 - Math.min(7, r.seen / 30) + r.bends * 0.5 })).sort((a, b) => a.cost - b.cost).filter((r) => { kept[r.dir] = (kept[r.dir] || 0) + 1; return kept[r.dir] <= 3; });
+}
+
+const heading = (a, b) => `${Math.sign(b[0] - a[0]) * Math.sign(b[1] - a[1])}${a[0] === b[0] ? 'v' : a[1] === b[1] ? 'h' : ''}`;
+// Two lines on top of each other for a while, instead of crossing.
+const together = (p, q) => p.some((a, i) => i && q.some((b, j) => j && heading(p[i - 1], a) === heading(q[j - 1], b) && hit(strip(p[i - 1], a, THIN), strip(q[j - 1], b, THIN), 1)));
+
+// ---------------------------------------------------------------- the whole picture
+
+/**
+ * o: { courses, wx: width of the weather, target: "12/24（四）" of the hero }
+ * → { far, road, hero, exit, time, train, now, stations, red, lines, sea, right: the weather is there, fixed } in points
+ */
+function plan(f, day, o = {}) {
+  const spec = MAPS[day % MAPS.length];
+  const h = f.hero;
+  const s = stops(f);
+  const turn = s.far ? ([x, y]) => [W - x, y] : (p) => p;
+  const main = s.far ? spec.main.map(turn).reverse() : spec.main;
+  const road = course(main, 16);
+  const [hx, hy] = turn(spec.hero);
+  const orange = strips(main, MAIN);
+
+  const words = exitWords(h, o.target);
+  const [ew, eh] = [Math.max(36, Math.ceil(Math.max(0, ...words.map((t) => widthOf(t, 12))) + 13)), words.length * 15 + 8];
+  const [ex, ey] = turn(spec.exit);
+  const exit = words.length ? { words, w: ew, h: eh, x: spec.exit[2] === 'c' ? ex - ew / 2 : s.far ? ex : ex - ew, y: spec.exit[3] === 'b' ? ey - eh : ey } : null;
+  const size = CJK_RE.test(h.big) ? 46 : 54;
+  const tw = Math.min(168, estimate(h.big, size, 'heavy') + (h.unit ? 28 : 0));
+  const time = { x: s.far ? W - spec.time[0] - tw : spec.time[0], y: spec.time[1], w: tw, size, right: s.far };
+
+  const place = (item, [x, y], side) => ({ item, side, x, y, market: isMarket(item), r: isMarket(item) ? CROSS : SPOT, names: namesOf(item, o.courses), when: item.overdue ? '已過期' : whenShort(item), ways: [wayOf(along(road, distanceTo(road, [x, y])))] });
+  const put = (list, spots, side) => list.map((item, i) => place(item, turn(spots[list.length - 1][i]), side));
+  const stations = [...put(s.before, s.far ? spec.far : spec.near, 'before'), ...put(s.after, s.far ? spec.tail : spec.spots, 'after')];
+
+  // The train rolls towards the hero as time runs out, but not past a station before it.
+  const from = main[1][0] < 60 ? 49 : 57;
+  const stop = !s.far && s.before.length ? distanceTo(road, [stations[0].x, stations[0].y]) - SPOT - 3 : distanceTo(road, [hx, hy]) - HERO - 1;
+  const gone = s.far ? 0 : isRunning(h) ? 1 : Math.max(0, Math.min(1, h.progress || 0));
+  const train = from + Math.max(0, stop - TRAIN - 2.5 - from) * gone;
+  const body = along(road, train);
+  const [sea, others, right] = s.far && spec.turned ? [spec.turned.sea, spec.turned.lines, false] : [spec.sea.map(turn), spec.lines.map(([tone, pts]) => [tone, pts.map(turn)]), s.far];
+
+  const solid = [
+    box(time.x - 2, time.y + 11, time.x + time.w + 2, time.y + 55), disc(hx, hy, HERO), ...[-14, 0, 14].map((d) => disc(...along(road, train + d).slice(0, 2), 13)),
+    ...(exit ? [box(exit.x - 1, exit.y - 1, exit.x + exit.w + 1, exit.y + exit.h + 1)] : []),
+    ...(o.wx ? [right ? box(W - 18 - o.wx, WX.y0, W - 16, WX.y1) : box(16, WX.y0, 18 + o.wx, WX.y1)] : []),
+  ];
+  const dots = stations.map((q) => disc(q.x, q.y, q.r));
+  const here = wayOf(body);
+  const bent = here !== '-' && [-16, 16].some((d) => wayOf(along(road, train + d)) !== here);
+  const now = { names: [{ text: '現在', cost: 0 }], when: '', x: body[0], y: body[1], r: 0, ways: here === '-' ? ['-'] : bent ? [here, '-'] : [here] };
+  const extra = others.map(([tone, pts]) => ({ tone, pts }));
+  const cross = stations.find((q) => q.market);
+  const around = [...solid, ...dots.filter((d, i) => stations[i] !== cross)];
+  const free = cross ? redWays(cross, [...around, ...CORNERS], orange) : [{ arms: [], cost: 0 }];
+  const ways = free.length ? free : redWays(cross, around, orange);
+
+  // Everything if it fits; then without the other lines, without 「現在」, at last with one thing less.
+  const still = [...solid, ...dots, ...orange];
+  const [where, ...choices] = [now, ...stations].map((q) => options(q).filter((x) => !still.some((d) => hit(x.shape, d, 2))).sort(cheap));
+  const all = [where, ...choices];
+  let best = null;
+  for (const [lines, list] of [[extra, all], [extra.slice(0, 1), all], [extra.slice(1), all], [extra, choices], [[], all], [[], choices]]) {
+    const loss = (extra.length - lines.length) * 6 + (list === all ? 0 : 9); // rather one line less than a name cut short
+    if (list.some((l) => !l.length) || (best && loss >= best.cost)) continue;
+    const beside = lines.flatMap((l) => strips(l.pts, THIN));
+    for (const way of ways) {
+      if (best && way.cost + loss >= best.cost) break; // they come cheapest first
+      if (lines.some((l) => way.arms.some((a) => together(l.pts, a)))) continue;
+      const red = way.arms.flatMap((a) => strips(a, THIN));
+      const got = settle(list, [...beside, ...red]);
+      const cost = got && got.cost + way.cost + loss;
+      if (got && (!best || cost < best.cost)) best = { cost, picked: list === all ? [...got.picked.slice(1), got.picked[0]] : got.picked, red: way.arms, lines, fixed: [...still, ...beside, ...red] };
+    }
+  }
+  if (!best) {
+    const least = ways.length ? stations.map((q) => q.item).sort((x, y) => y.rank - x.rank)[0] : cross.item;
+    return plan({ ...f, items: f.items.filter((i) => i !== least) }, day, o);
+  }
+  return {
+    far: s.far, road, hero: [hx, hy], exit, time, train, now: best.picked[stations.length] || null, stations: stations.map((q, i) => ({ ...q, label: best.picked[i] })),
+    red: best.red, lines: best.lines, sea, right, fixed: best.fixed,
+  };
+}
+
+module.exports = { plan, stops, widthOf, exitWords, redWays, course, along, distanceTo, box, disc, strip, strips, hit, isMarket, isRunning, MAPS, W, H, MAIN, THIN, EDGE, NAME, WHEN, AREA, HERO, TRAIN };
+}, {"../draw":"src/widget/draw.js","./shorten":"src/widget/styles/shorten.js"}],
+
 "src/widget/styles/metro.js": [function (module, exports, require) {
 'use strict';
-// Placeholder until this style is finished.
-const bento = require('./bento');
+// 捷運路線圖: everything ahead is a station on the orange line, in order of time; the next one is on the LED
+// sign, and where the red line crosses it is news from the stock market. metro-lines.js works out where
+// everything goes. The map is one drawing, the sign another; the time, the countdown and the taps are native.
 
-module.exports = { art: bento.art, skin: bento.skin, render: bento.render };
-}, {"./bento":"src/widget/styles/bento.js"}],
+const T = require('../../lib/time');
+const { createCanvas, estimate, fitSize, clip } = require('../draw');
+const { variantOf, CJK_RE } = require('./shorten');
+const { plan, along, course, isRunning, widthOf, W, H, MAIN, THIN, EDGE, WHEN, HERO } = require('./metro-lines');
+
+const DOTS = 'metro-led-1.png'; // the dark mask between the lamps of the sign
+const SIGN = { w: 320, h: 92, pad: 16, row: 17 };
+const AMBER = { hot: '#FFCB66', glow: '#FF9A17' };
+const GREEN = { hot: '#A6FFC0', glow: '#2FE070' };
+const RED = { hot: '#FFA79C', glow: '#FF3B2E' };
+
+// rim: the edge of stations and trains; edge: between crossing lines
+const LOOKS = [
+  { // 夜
+    bg: '#101A2E', edge: '#0C1424', rim: '#0C1424', sea: ['#16335F', '#0F2140'], shore: '#2C5590', text: '#FFFFFF', sub: '#C2D1E8', soon: '#FFC66E', late: '#FF9FAA', market: '#FFB3BC',
+    main: '#FF9E1B', shine: '#FFC66E', red: '#F2364B', lines: ['#12B981', '#2E7CF6', '#8B6CF0'], metal: ['#7A8492', '#1D232B'], bar: { bg: '#FFFFFF', fg: '#101A2E', onBg: '#FF9E1B', onFg: '#101A2E', r: 7 },
+  },
+  { // 日
+    bg: '#F5F2EA', edge: '#F5F2EA', rim: '#20252D', sea: ['#CBE3EF', '#DDEDF3'], shore: '#8DBBD2', text: '#16191F', sub: '#4E5663', soon: '#A84300', late: '#C4122F', market: '#C4122F',
+    main: '#FA8A16', shine: '#FFC98A', red: '#E3172F', lines: ['#008C5F', '#0070BD', '#8246AF'], metal: ['#8C95A1', '#2A3038'], bar: { bg: '#20252D', fg: '#FFFFFF', onBg: '#FA8A16', onFg: '#16191F', r: 7 },
+  },
+  { // 湖水綠
+    bg: '#0A2B2C', edge: '#061D1E', rim: '#061D1E', sea: ['#14494B', '#0D3537'], shore: '#2F807D', text: '#FFFFFF', sub: '#BFDAD5', soon: '#FFCE7A', late: '#FFA3A3', market: '#FFB7B0',
+    main: '#FF9E1B', shine: '#FFD08A', red: '#FF4A4A', lines: ['#F3D250', '#4BB9F2', '#A8E05F'], metal: ['#7B918F', '#172524'], bar: { bg: '#F6F1E3', fg: '#0A2B2C', onBg: '#FF9E1B', onFg: '#0A2B2C', r: 7 },
+  },
+  { // 夜紫
+    bg: '#211733', edge: '#160E25', rim: '#160E25', sea: ['#3A2760', '#2B1C49'], shore: '#6E52A6', text: '#FFFFFF', sub: '#D0C6E8', soon: '#FFC66E', late: '#FFA0B4', market: '#FFB0C4',
+    main: '#FF9630', shine: '#FFC98F', red: '#FF3D64', lines: ['#2BD0BE', '#6D8BFF', '#D77BF0'], metal: ['#857C99', '#211B2C'], bar: { bg: '#FFFFFF', fg: '#211733', onBg: '#FF9630', onFg: '#211733', r: 7 },
+  },
+];
+const lookOf = (env) => LOOKS[variantOf(env, LOOKS.length)];
+const mix = (a, b, t) => `#${[1, 3, 5].map((i) => Math.round(parseInt(a.slice(i, i + 2), 16) * (1 - t) + parseInt(b.slice(i, i + 2), 16) * t).toString(16).padStart(2, '0')).join('')}`;
+
+// Text by its middle: Chinese sits lower in its line than digits do.
+const mid = (cv, str, x, y, o) => cv.text(str, x, y - o.size * (CJK_RE.test(str) ? 0.68 : 0.6), o);
+
+// ---------------------------------------------------------------- the sign
+
+// { label, tone, day, right, lines: [1 or 2], size }
+function signWords(h, p) {
+  const label = h.big === '過期' ? '過站了' : isRunning(h) ? '本站' : h.big === '現在' ? '到站了' : h.kind === 'term' ? '終點站' : h.kind === 'free' ? h.label
+    : p.stations.some((s) => s.side === 'before') ? '下一大站' : '下一站';
+  const day = h.target && h.day && h.day !== '今天' ? h.day : '';
+  const wide = SIGN.w - 2 * SIGN.pad;
+  const title = h.title;
+  const size = fitSize(title, wide, 33, 23, 'bold');
+  // Without a countdown: the date, unless the yellow sign has it already.
+  const dated = !h.place && p.exit;
+  const right = h.target ? h.verb : dated ? (h.kind === 'term' || h.big === '過期' ? h.label : h.day) : h.when && h.when !== h.big ? h.when : '';
+  const out = { label, tone: h.big === '過期' ? RED : GREEN, day, right, lines: [title], size };
+  if (estimate(title, size, 'bold') <= wide) return out;
+  // Two smaller lines; the first ends at a gap if there is one near its end.
+  out.size = 18.5;
+  let n = 1;
+  while (n < title.length && estimate(title.slice(0, n + 1), out.size, 'bold') <= wide) n += 1;
+  const gap = Math.max(...[' ', '/', '）', '、', '，'].map((ch) => title.lastIndexOf(ch, n - 1)));
+  const cut = gap > n * 0.4 ? gap + 1 : n;
+  out.lines = [title.slice(0, cut).trim(), clip(title.slice(cut).trim(), wide, out.size, 'bold')].filter(Boolean);
+  return out;
+}
+
+const RING = [1.3, 2.8].flatMap((r) => Array.from({ length: 8 }, (_, i) => [r * Math.cos((i * Math.PI) / 4), r * Math.sin((i * Math.PI) / 4)]));
+
+function signPicture(ui, k, s, dots) {
+  const { c } = ui;
+  const { w, h, pad } = SIGN;
+  const cv = createCanvas(ui, w, h, { scale: 3 });
+  // A metal frame with the light from above.
+  cv.round(0, 0, w, h, 13, c(k.metal[1]));
+  cv.round(0, 0, w, h - 16, 13, c(k.metal[0]));
+  for (let i = 0; i < 20; i++) cv.rect(0, 13 + i * 3.3, w, 3.4, c(mix(k.metal[0], k.metal[1], (i + 1) / 20)));
+  cv.round(9, 0.6, w - 18, 1, 0.5, c('#FFFFFF', 0.4));
+  cv.round(4, 4, w - 8, h - 8, 9.8, c('#030303'));
+  cv.round(5, 5, w - 10, h - 10, 9, c('#0A0705'));
+  cv.round(7, 7, w - 14, h - 14, 6, c('#33240F')); // lamps that are off
+
+  const words = [{ t: s.label, x: pad, y: 24.5, size: SIGN.row, tone: s.tone, align: 'left', w: 100 }];
+  const after = pad + widthOf(s.label, SIGN.row) + 9;
+  if (s.day) words.push({ t: s.day, x: after, y: 24.5, size: SIGN.row, tone: AMBER, align: 'left', w: 80 });
+  if (s.right) words.push({ t: s.right, x: w - pad, y: 24.5, size: SIGN.row, tone: AMBER, align: 'right', w: w - pad - after - 4, min: 11 });
+  const [one] = s.lines;
+  if (s.lines.length === 1 && one.length > 1 && one.length <= 5 && [...one].every((ch) => CJK_RE.test(ch))) {
+    // Short names are spaced out, as on real signs.
+    const step = Math.min(56, (w - 2 * pad - s.size) / (one.length - 1));
+    [...one].forEach((ch, i) => words.push({ t: ch, x: pad + i * step, y: 61, size: s.size, tone: AMBER, align: 'left', w: 50 }));
+  } else s.lines.forEach((t, i) => words.push({ t, x: pad, y: s.lines.length === 1 ? 61 : 50 + i * 22.5, size: s.size, tone: AMBER, align: 'left', w: w - 2 * pad + 4 }));
+  const say = (q, color, dx = 0, dy = 0) => mid(cv, q.t, q.x + dx, q.y + dy, { size: q.size, color, weight: 'bold', align: q.align, w: q.w, min: q.min });
+  for (const q of words) for (const [dx, dy] of RING) say(q, c(q.tone.glow, 0.075), dx, dy);
+  for (const q of words) say(q, c(q.tone.hot));
+  if (dots) cv.image(dots, 5, 5, w - 10, h - 10);
+  else {
+    // The same grid from straight lines while the picture isn't on the phone yet.
+    const grid = new ui.sc.Path();
+    for (let x = 7; x < w - 7; x += 2) grid.addRect(new ui.sc.Rect(Math.round(x * 3), 21, 2, (h - 14) * 3));
+    for (let y = 7; y < h - 7; y += 2) grid.addRect(new ui.sc.Rect(21, Math.round(y * 3), (w - 14) * 3, 2));
+    cv.g.addPath(grid);
+    cv.g.setFillColor(c('#0A0705', 0.86));
+    cv.g.fillPath();
+  }
+  // The glow between and around the lamps.
+  for (const q of words) for (const [dx, dy] of RING.slice(0, 8)) say(q, c(q.tone.glow, 0.05), dx, dy);
+  for (const q of words) say(q, c(q.tone.hot, 0.42));
+  return cv.done();
+}
+
+// ---------------------------------------------------------------- the map
+
+function drawLine(cv, c, k, pts, color) {
+  const { cmds } = course(pts, 11);
+  cv.line(cmds, c(k.edge), THIN + 2 * EDGE);
+  cv.line(cmds, c(color), THIN);
+}
+
+// A rounded box in the train's own measures (along the line, across it), so that it bends with the line.
+function onLine(road, s, [a0, o0, a1, o1], rear, front) {
+  const list = [];
+  const arc = (a, o, r, from) => { for (let i = 0; i <= 5; i++) { const q = ((from + i * 18) * Math.PI) / 180; list.push([a + r * Math.cos(q), o + r * Math.sin(q)]); } };
+  const side = (o, from, to) => { const n = Math.max(1, Math.round(Math.abs(to - from) / 5)); for (let i = 1; i < n; i++) list.push([from + ((to - from) * i) / n, o]); };
+  arc(a0 + rear, o0 + rear, rear, 180);
+  side(o0, a0 + rear, a1 - front);
+  arc(a1 - front, o0 + front, front, 270);
+  arc(a1 - front, o1 - front, front, 0);
+  side(o1, a1 - front, a0 + rear);
+  arc(a0 + rear, o1 - rear, rear, 90);
+  return [...list.map(([a, o], i) => { const [x, y, dx, dy] = along(road, s + a); return [i ? 'L' : 'M', x - dy * o, y + dx * o]; }), ['Z']];
+}
+
+function drawTrain(cv, c, k, road, s) {
+  const part = (b, color, rear = 1.5, front = 1.5) => cv.fill(onLine(road, s, b, rear, front), c(color));
+  part([-25.2, -13, 25.2, 13], k.rim, 9, 12);
+  part([-23, -10.8, 23, 10.8], '#FFFFFF', 7, 10);
+  part([13.5, -10.8, 23, 10.8], '#1A2230', 0.5, 9.4);
+  for (const a of [-18.5, -8, 2.5]) part([a, -6.6, a + 8, 0.6], '#1A2230');
+  part([-21, 4, 12.5, 6.6], k.main, 0.5, 0.5);
+}
+
+function drawMap(cv, ui, k, p) {
+  const { c } = ui;
+  cv.rect(0, 0, W, H, c(k.bg));
+  // Water: 西子灣 lies at the end of the orange line.
+  const [a, b, d, e] = p.sea;
+  const way = Math.sign(b[0] - a[0]);
+  for (let i = 0; i < 10; i++) cv.fill([['M', a[0], a[1] + i * 9], ['L', b[0] - way * i * 2, b[1] + i * 9], ['L', d[0] - way * i * 11, d[1]], ['L', ...e], ['Z']], c(mix(k.sea[0], k.sea[1], i / 9)));
+  cv.line([['M', ...a], ['L', ...b], ['L', ...d]], c(k.shore), 1.5);
+
+  for (const l of p.lines) drawLine(cv, c, k, l.pts, k.lines[l.tone]);
+  // Both halves first in the dark, so the line has no seam at the station.
+  for (const arm of p.red) cv.line(course(arm, 11).cmds, c(k.edge), THIN + 2 * EDGE);
+  for (const arm of p.red) cv.line(course(arm, 11).cmds, c(k.red), THIN);
+  cv.line(p.road.cmds, c(k.edge), MAIN + 2 * EDGE);
+  cv.line(p.road.cmds, c(k.main), MAIN);
+  cv.line(p.road.cmds, c(k.shine, 0.6), 2);
+
+  for (const s of p.stations) {
+    const { x, y, market } = s;
+    cv.circle(x, y, s.r, c(k.rim));
+    cv.circle(x, y, market ? 10 : 6.8, c('#FFFFFF'));
+    if (market) cv.circleLine(x, y, 6.2, c(k.red), 3.6);
+    else if (s.item.overdue) cv.circle(x, y, 3.4, c(k.red));
+  }
+  const [hx, hy] = p.hero;
+  cv.circle(hx, hy, HERO, c(k.rim));
+  cv.circle(hx, hy, 21.3, c('#FFFFFF'));
+  cv.circleLine(hx, hy, 14.5, c(k.main), 7);
+  cv.circle(hx, hy, 4.2, c(k.rim));
+  drawTrain(cv, c, k, p.road, p.train);
+
+  if (p.exit) {
+    const { x, y, w, h, words } = p.exit;
+    cv.round(x - 2.5, y - 2.5, w + 5, h + 5, 7, c(k.edge));
+    cv.round(x, y, w, h, 5, c('#FFD21F'));
+    words.forEach((t, i) => mid(cv, t, x + w / 2, y + 4 + 7.5 + i * 15, { size: 12, color: c('#111111'), weight: 'bold', align: 'center', w: w - 4 }));
+  }
+  const tone = (s) => (s.item.overdue ? k.late : s.market ? k.market : s.item.days <= 1 && !s.item.tentative ? k.soon : k.sub);
+  const write = (l, str, dy, o) => mid(cv, str, l.align === 'center' ? l.x0 + l.w / 2 : l.align === 'right' ? l.x0 + l.w : l.x0, l.y0 + dy, { align: l.align, w: l.w + 12, ...o });
+  for (const s of p.stations) {
+    const l = s.label;
+    if (l.lines === 1) { write(l, `${l.name} ${s.when}`, 7, { size: l.size, color: c(s.market || s.item.overdue ? tone(s) : k.text), weight: 'bold' }); continue; }
+    write(l, l.name, 6.8, { size: l.size, color: c(k.text), weight: 'bold' });
+    write(l, s.when, 20, { size: WHEN, color: c(tone(s)), weight: 'semibold' });
+  }
+  if (p.now) write(p.now, '現在', 7, { size: 11.5, color: c(k.sub), weight: 'semibold' });
+  cv.round(12.5, 307.5, W - 25, 35, 10.5, c(k.bg)); // the lines pass behind the buttons
+}
+
+// ---------------------------------------------------------------- widget
+
+const art = () => [DOTS];
+
+function skin(ui, env) {
+  const k = lookOf(env);
+  const { c } = ui;
+  const light = k === LOOKS[1];
+  return { bg: c(k.bg), card: light ? c('#FFFFFF') : c('#FFFFFF', 0.09), text: c(k.text), sec: c(k.sub), ter: c(k.sub, 0.8), accent: c(light ? '#AD4700' : k.main), r: 10, bar: k.bar };
+}
+
+// Which thing each strip of the map belongs to, from left to right: [{ x0, x1, to }]
+function cells(targets, y, keep) {
+  const out = [];
+  for (let x = 4; x < W; x += 8) {
+    let to = null;
+    let best = 1e9;
+    for (const t of targets) for (const [x0, y0, x1, y1] of t.boxes) { const d = Math.hypot(Math.max(x0 - x, 0, x - x1), Math.max(y0 - y, 0, y - y1)); if (d < best) [best, to] = [d, t]; }
+    if (keep && x > keep.x0 && x < keep.x1) to = keep.to;
+    const last = out[out.length - 1];
+    if (last && last.to === to) last.x1 = x + 4;
+    else out.push({ x0: x - 4, x1: x + 4, to });
+  }
+  return out;
+}
+
+function render(ui, f, env) {
+  const { c } = ui;
+  const k = lookOf(env);
+  const h = f.hero;
+  const wx = f.weather;
+  const sky = wx ? [`${wx.day === '明天' ? '明天 ' : ''}${wx.range}`, wx.need ? '要帶傘' : ''].filter(Boolean) : [];
+  const p = plan(f, variantOf(env, LOOKS.length), {
+    courses: (env.ctx.courses && env.ctx.courses.courses) || [], target: h.target ? T.mdw(T.dateKey(h.target)) : '', wx: sky.length ? 20 + sky.reduce((a, s) => a + estimate(s, 12.5, 'semibold') + 5, 0) : 0,
+  });
+  const cv = createCanvas(ui, W, H, { opaque: true });
+  drawMap(cv, ui, k, p);
+  const words = signWords(h, p);
+
+  const w = new ui.sc.ListWidget();
+  w.backgroundColor = c(k.bg);
+  w.backgroundImage = cv.done();
+  w.setPadding(14, 0, 12, 0);
+  const open = { url: h.url || env.link(h.tab), title: h.title };
+
+  const top = ui.row(w);
+  ui.fill(top);
+  const sign = ui.col(top, { w: SIGN.w, h: SIGN.h, pad: [11, SIGN.pad, 0, SIGN.pad], image: signPicture(ui, k, words, env.art[DOTS]) });
+  ui.tap(sign, open, h.title);
+  const row = ui.row(sign, { h: 27 });
+  ui.fill(row);
+  if (h.target) {
+    ui.timer(row, h.target, env.now, SIGN.row, c(AMBER.hot), { weight: 'semibold', design: 'Monospaced', shadow: { color: c(AMBER.glow, 0.9), radius: 5 } });
+    ui.space(row, Math.ceil(widthOf(words.right, SIGN.row)) + 6); // the word after it is part of the sign
+  }
+  ui.fill(sign);
+  ui.fill(top);
+
+  // Over the map: the time, and invisible cells that open what is drawn below them.
+  const hero = { ...open, boxes: [[p.hero[0] - HERO, p.hero[1] - HERO, p.hero[0] + HERO, p.hero[1] + HERO], ...(p.exit ? [[p.exit.x, p.exit.y, p.exit.x + p.exit.w, p.exit.y + p.exit.h]] : [])] };
+  const targets = [hero, ...p.stations.map((s) => ({ url: s.item.url || env.link(s.item.tab), title: s.item.title, boxes: [[s.x - s.r, s.y - s.r, s.x + s.r, s.y + s.r], [s.label.x0, s.label.y0, s.label.x0 + s.label.w, s.label.y0 + s.label.h]] }))];
+  const strip = (parent, y, o, keep, draw) => {
+    const line = ui.row(parent, o);
+    const list = cells(targets, y, keep);
+    list.forEach((q, i) => {
+      const cell = ui.row(line, { w: i < list.length - 1 ? q.x1 - q.x0 : 0, h: o.h || 0, align: 'center' });
+      ui.tap(cell, { url: q.to.url }, q.to.title);
+      if (keep && q.to === keep.to && q.x1 > keep.x0 && q.x0 < keep.x1) draw(cell, q);
+      else ui.fill(cell);
+    });
+    return line;
+  };
+  // The time keeps its distance to the sign or, low on the map, to the buttons; whatever another
+  // iPhone is higher or lower goes to the other side.
+  const t = p.time;
+  const [head, foot] = [t.y - 106, 283 - t.y - 66];
+  const bands = (y, h) => {
+    const n = Math.max(1, Math.round(h / 34));
+    for (let i = 0; i < n; i++) {
+      const band = ui.col(w);
+      ui.fill(band);
+      strip(band, y + (h * (i + 0.5)) / n, { h: 12 });
+      ui.fill(band);
+    }
+  };
+  if (head > foot) bands(106, head); else ui.space(w, head);
+  strip(w, t.y + 33, { h: 66 }, { x0: t.x - 8, x1: t.x + t.w + 8, to: { ...open } }, (cell, q) => {
+    const last = q.x1 >= W;
+    if (t.right) ui.fill(cell); else ui.space(cell, Math.max(0, t.x - q.x0));
+    const inner = ui.row(cell, { align: 'bottom', gap: 4 });
+    ui.text(inner, h.big, t.size, c(k.text), { weight: 'heavy', design: 'Rounded', scale: 0.5, shadow: { color: c(k.bg), radius: 6 } });
+    if (h.unit) ui.text(ui.col(inner, { pad: [0, 0, 9, 0] }), h.unit, 21, c(k.text), { weight: 'bold' });
+    if (t.right) ui.space(cell, Math.max(0, (last ? W : q.x1) - t.x - t.w)); else ui.fill(cell);
+  });
+  if (head > foot) ui.space(w, foot); else bands(t.y + 66, foot);
+  const last = ui.row(w, { h: 20, pad: [0, 18, 0, 18] });
+  if (p.right || !sky.length) ui.fill(last);
+  if (sky.length) {
+    const s = ui.row(last, { gap: 5, h: 20 });
+    ui.tap(s, { url: env.link('weather') }, '天氣');
+    ui.icon(s, wx.icon, 15, c(/^(sun|moon)|cloud\.sun|cloud\.moon/.test(wx.icon) ? (k === LOOKS[1] ? '#D98200' : '#FFD84A') : k.sub));
+    sky.forEach((x, i) => ui.text(s, x, 12.5, c(i ? k.soon : k.text), { weight: 'semibold' }));
+    if (!p.right) ui.fill(last);
+  }
+  ui.space(w, 8);
+  env.bar(ui.row(w, { pad: [0, 16, 0, 16] }), k.bar);
+  return w;
+}
+
+module.exports = { art, skin, render, signWords, LOOKS };
+}, {"../../lib/time":"src/lib/time.js","../draw":"src/widget/draw.js","./shorten":"src/widget/styles/shorten.js","./metro-lines":"src/widget/styles/metro-lines.js"}],
 
 "src/widget/styles/neon.js": [function (module, exports, require) {
 'use strict';
@@ -12365,11 +13046,325 @@ module.exports = { brief, itemName, whenShort, variantOf, em, CJK_RE };
 
 "src/widget/styles/ticket.js": [function (module, exports, require) {
 'use strict';
-// Placeholder until this style is finished.
-const bento = require('./bento');
+// 高鐵車票: the ride from the calendar as a paper ticket whose stub counts down, the line 南港–左營 with the
+// user's stops lit up below it, then what comes next. Without a ride (preview) the hero is printed on
+// the ticket. The ticket and the line are drawn; every word that matters is native text on top.
 
-module.exports = { art: bento.art, skin: bento.skin, render: bento.render };
-}, {"./bento":"src/widget/styles/bento.js"}],
+const T = require('../../lib/time');
+const { createCanvas, estimate, clip } = require('../draw');
+const { brief, itemName, whenShort, CJK_RE } = require('./shorten');
+
+const STATIONS = ['南港', '台北', '板橋', '桃園', '新竹', '苗栗', '台中', '彰化', '雲林', '嘉義', '台南', '左營'];
+
+const LOOKS = [
+  { bg: ['#1A2F50', '#0B1424'], paper: '#FBF6EC', weave: '#F2E7D1', ink: '#1D1B18', soft: '#6A6055', head: '#C9480A', chip: '#EADFCB', stub: '#F2690F', lamp: '#FF8A3A', hot: '#FFB27A' }, // 橘
+];
+
+// Always the orange one the user picked.
+const lookOf = () => LOOKS[0];
+
+// ---------------------------------------------------------------- what is printed
+
+/**
+ * { head, date, big, unit, route: [from, to], arrive, line, chips, seed, stub }
+ * stub: { top, target | word, foot, icon }. Anything unknown is simply not on the ticket.
+ */
+function printed(f, ctx) {
+  const tk = ctx.ticket;
+  if (tk) {
+    return {
+      head: tk.train || '高鐵', date: T.mdw(tk.key), big: tk.time, unit: '', route: [tk.from, tk.to].filter(Boolean), arrive: tk.arriveAt ? `${T.hm(tk.arriveAt)} 到` : '', line: '',
+      chips: [tk.car && `${tk.car} 車`, tk.seat].filter(Boolean), seed: `${tk.train || ''}${tk.key}${tk.time}`,
+      stub: tk.gone ? { top: '', word: '已開車', foot: '', icon: 'tram.fill' } : { top: '還有', target: tk.departAt, foot: '後開車' },
+    };
+  }
+  const h = f.hero;
+  // "還有 9 天", "寒假過了 13%" → the number large, like the hours on a stub.
+  const m = /^(\D+?)\s*(\d+%?)\s*(\D*)$/.exec(h.progressLabel || '');
+  return {
+    head: h.label, date: h.target ? T.mdw(T.dateKey(h.target)) : h.when && h.when !== h.big && /\//.test(h.when) ? h.when : f.date, big: h.big, unit: h.unit, route: [], arrive: '', line: h.title,
+    chips: h.place ? [h.place] : [], seed: `${h.id || h.title}`,
+    stub: h.target ? { top: '還有', target: h.target, foot: h.verb } : m ? { top: m[1].trim(), word: m[2], foot: m[3].trim() } : { top: '', word: h.day || f.weekday, foot: '', icon: h.icon },
+  };
+}
+
+// The hero as one of the things below the ticket, when it isn't the ride itself.
+function heroThing(h, courses) {
+  const clock = /^\d{1,2}:\d{2}$/.test(h.big);
+  const when = h.kind === 'now' || h.verb === '後結束' ? `到 ${h.big}` : clock ? `${h.day && h.day !== '今天' ? `${h.day} ` : ''}${h.big}` : h.unit ? `${h.big} ${h.unit}` : h.big;
+  return { name: brief(h.title, 7, courses), when, url: h.url, tab: h.tab, title: h.title, hot: h.color === 'red', target: h.target, verb: h.verb };
+}
+
+/** Up to three things after the ride: [{ name, when, url, tab, title, hot, target? }] */
+function nextThings(f, ctx) {
+  const courses = (ctx.courses && ctx.courses.courses) || [];
+  const tk = ctx.ticket;
+  const h = f.hero;
+  const mine = h.kind === 'ride' && (!tk || h.id === tk.id);
+  const things = f.items.filter((i) => !tk || i.id !== tk.id).map((i) => ({
+    name: itemName(i, 7, courses), when: i.overdue ? '已過期' : whenShort(i), url: i.url, tab: i.tab, title: i.title, hot: i.overdue || i.color === 'red',
+  }));
+  if (tk && !mine && h.kind !== 'free') things.splice(h.kind === 'term' ? 3 : 0, 0, heroThing(h, courses)); // the first day of term can wait
+  return things.slice(0, 3);
+}
+
+// ---------------------------------------------------------------- drawing
+
+const PIC = { w: 328, h: 194 }; // the ticket and a little room for its shadow
+const TICKET = { x: 4, y: 1, w: 320, h: 186, perf: 210, r: 14, notch: 9.5 };
+const PAD = 18;
+const CHIP = { h: 26, size: 14, bottom: 17 };
+const LINE = { w: 320, h: 42, x0: 15, step: 290 / 11, y: 21 };
+const K = 0.5523;
+
+// One part of the ticket. Corners clockwise from the top left: positive = rounded, negative = punched out.
+function piece(x, y, w, h, [tl, tr, br, bl]) {
+  const out = [];
+  const corner = (cx, cy, r, ax, ay, bx, by) => {
+    const q = Math.abs(r);
+    const [x1, y1, x2, y2] = [cx + ax * q, cy + ay * q, cx + bx * q, cy + by * q];
+    const k = q * (1 - K);
+    out.push([out.length ? 'L' : 'M', x1, y1]);
+    if (r > 0) out.push(['C', cx + ax * k, cy + ay * k, cx + bx * k, cy + by * k, x2, y2]);
+    else out.push(['C', x1 + bx * q * K, y1 + by * q * K, x2 + ax * q * K, y2 + ay * q * K, x2, y2]);
+  };
+  corner(x, y, tl, 0, 1, 1, 0);
+  corner(x + w, y, tr, -1, 0, 0, 1);
+  corner(x + w, y + h, br, 0, -1, -1, 0);
+  corner(x, y + h, bl, 1, 0, 0, -1);
+  return [...out, ['Z']];
+}
+
+const chipWidth = (s) => Math.min(150, Math.ceil(estimate(s, CHIP.size, 'bold')) + 18);
+
+// Only decoration: the bars mean nothing.
+function barcode(cv, ui, x, y, w, h, seed) {
+  const p = new ui.sc.Path();
+  const end = Math.round((x + w) * cv.S);
+  let at = Math.round(x * cv.S);
+  let n = [...seed].reduce((a, ch) => (a * 31 + ch.codePointAt(0)) % 9973, 7);
+  while (at < end) {
+    n = (n * 137 + 41) % 9973;
+    const bar = Math.min([3, 3, 6, 9][n % 4], end - at);
+    p.addRect(new ui.sc.Rect(at, Math.round(y * cv.S), bar, Math.round(h * cv.S)));
+    at += bar + [3, 4, 7][Math.floor(n / 7) % 3];
+  }
+  cv.g.addPath(p);
+  cv.g.setFillColor(ui.c('#1D1B18'));
+  cv.g.fillPath();
+}
+
+function ticketPicture(ui, k, t) {
+  const { c } = ui;
+  const { x, y, w, h, perf, r, notch } = TICKET;
+  const cv = createCanvas(ui, PIC.w, PIC.h, { scale: 3 });
+  for (let i = 0; i < 9; i++) { const g = 3.6 - i * 0.9; cv.round(x - g, y + 7 - g, w + 2 * g, h + 2 * g, r + g, c('#000000', 0.05)); }
+  cv.fill(piece(x, y, perf, h, [r, -notch, -notch, r]), c(k.paper));
+  cv.fill(piece(x + perf, y, w - perf, h, [-notch, r, r, -notch]), c(k.stub));
+  // The fine waves of security paper, all in one path per part.
+  const waves = (x0, x1) => {
+    const out = [];
+    for (let j = 0; j < 17; j++) {
+      const at = (px) => y + 13 + j * 10 + 4.2 * Math.sin(px / 13 + j * 0.62) + 2.2 * Math.sin(px / 5.6 - j * 0.9);
+      for (let px = x0; px <= x1 + 0.1; px += (x1 - x0) / Math.round((x1 - x0) / 4)) out.push([px === x0 ? 'M' : 'L', px, at(px)]);
+    }
+    return out;
+  };
+  cv.line(waves(x + 5, x + perf - 11), c(k.weave), 0.8);
+  cv.line(waves(x + perf + 11, x + w - 5), c('#FFFFFF', 0.13), 0.8);
+  // Where it tears.
+  const holes = new ui.sc.Path();
+  const n = 23;
+  for (let i = 0; i <= n; i++) { const q = 1.15; const cy = y + 16 + (i * (h - 32)) / n; holes.addEllipse(new ui.sc.Rect((x + perf - q) * cv.S, (cy - q) * cv.S, 2 * q * cv.S, 2 * q * cv.S)); }
+  cv.g.addPath(holes);
+  cv.g.setFillColor(c(k.bg[1], 0.62));
+  cv.g.fillPath();
+  const chips = t.chips.reduce((a, s) => a + chipWidth(s) + 8, 0);
+  const left = x + PAD + chips + (chips ? 5 : 0);
+  if (x + perf - PAD - left > 24) barcode(cv, ui, left, y + h - CHIP.bottom - CHIP.h, x + perf - PAD - left, CHIP.h, t.seed);
+  return cv.done();
+}
+
+const stationX = (i) => LINE.x0 + i * LINE.step;
+
+// A small white train, its nose at the left; `dir` 1 turns it round.
+function train(cv, c, mid, y, dir, stripe) {
+  const L = 31;
+  const at = (x) => (dir < 0 ? mid - L / 2 + x : mid + L / 2 - x);
+  const shape = (cmds, color) => cv.fill(cmds.map(([k, ...v]) => [k, ...v.map((n, i) => (i % 2 ? y + n : at(n)))]), color);
+  const bar = (a, b, t, h, color) => shape([['M', a, t], ['L', b, t], ['L', b, t + h], ['L', a, t + h], ['Z']], color);
+  shape([['M', 0.3, 8.1], ['C', 1, 5.6, 5.4, 0.7, 12, 0.5], ['L', L, 0.5], ['L', L, 9], ['L', 2.2, 9], ['C', 0.8, 9, 0.1, 8.8, 0.3, 8.1], ['Z']], c('#FFFFFF'));
+  shape([['M', 6.4, 4.4], ['C', 7.9, 3, 9.2, 2.3, 10.9, 2.1], ['L', 10.9, 4.4], ['Z']], c('#1B2430'));
+  for (let i = 0; i < 4; i++) bar(13.4 + i * 4.3, 16.2 + i * 4.3, 2.3, 2.1, c('#1B2430'));
+  bar(3.4, L, 6.3, 1.2, c(stripe));
+}
+
+/** The whole line with the user's stops. tk may be null: then nothing is lit. */
+function linePicture(ui, k, tk) {
+  const { c } = ui;
+  const cv = createCanvas(ui, LINE.w, LINE.h, { scale: 3 });
+  const [a, b] = tk ? [STATIONS.indexOf(tk.from), STATIONS.indexOf(tk.to)] : [-1, -1];
+  const y = LINE.y;
+  cv.round(stationX(0), y - 1.5, stationX(11) - stationX(0), 3, 1.5, c('#FFFFFF', 0.22));
+  if (a >= 0 && b >= 0) {
+    const [p, q] = [stationX(Math.min(a, b)), stationX(Math.max(a, b))];
+    cv.round(p, y - 5, q - p, 10, 1, c(k.lamp, 0.2));
+    cv.round(p, y - 2.5, q - p, 5, 1, c(k.lamp));
+  }
+  STATIONS.forEach((name, i) => {
+    const x = stationX(i);
+    const on = i === a || i === b;
+    const between = a >= 0 && b >= 0 && i > Math.min(a, b) && i < Math.max(a, b);
+    if (on) {
+      cv.circle(x, y, 10, c(k.lamp, 0.22));
+      cv.circle(x, y, 6.4, c(k.lamp));
+      cv.circle(x, y, 3.5, c('#FFFFFF'));
+    } else {
+      cv.circle(x, y, 3.3, c(between ? '#FFFFFF' : '#A9B4C2'));
+      cv.circle(x, y, 1.9, c(between ? k.lamp : k.bg[1]));
+    }
+    const size = on ? 12 : 10.5;
+    cv.text(name, x, 37 - size * 0.68, { size, color: c('#FFFFFF', on ? 1 : 0.62), weight: on ? 'bold' : 'medium', align: 'center', w: 34 });
+  });
+  // The train waits above the platform. Which way it goes is only known with two stops, or at the end of the line.
+  const dir = a >= 0 && b >= 0 ? Math.sign(b - a) : a === 11 ? -1 : a === 0 ? 1 : 0;
+  if (dir) train(cv, c, Math.max(16, Math.min(LINE.w - 16, stationX(a) + (tk.gone ? dir * LINE.step * 1.4 : 0))), tk.gone ? y - 13.5 : y - 17.5, dir, k.lamp);
+  return cv.done();
+}
+
+// ---------------------------------------------------------------- widget
+
+const barLook = (k) => ({ bg: ['#FFFFFF', 0.13], fg: '#FFFFFF', onBg: k.stub, onFg: '#FFFFFF', r: 9 });
+
+function skin(ui, env) {
+  const k = lookOf(env);
+  const { c } = ui;
+  return { gradient: ui.gradient([[0, c(k.bg[0])], [1, c(k.bg[1])]]), card: c('#FFFFFF', 0.1), text: c('#FFFFFF'), sec: c('#FFFFFF', 0.76), ter: c('#FFFFFF', 0.56), accent: c(k.hot), r: 14, bar: barLook(k) };
+}
+
+function drawMain(ui, parent, k, t) {
+  const { c } = ui;
+  const ink = c(k.ink);
+  const main = ui.col(parent, { w: TICKET.perf, h: TICKET.h, pad: [8, PAD, CHIP.bottom, 8] });
+  const top = ui.row(main, { h: 27, gap: 9 });
+  ui.text(top, t.head, 19, c(k.head), { weight: 'bold', design: 'Rounded', scale: 0.6 });
+  ui.text(top, t.date, 14, c(k.soft), { weight: 'semibold', scale: 0.7 });
+  ui.fill(top);
+  const twoLines = estimate(t.line, 20, 'heavy') > 176;
+  const plain = !t.route.length && !t.line; // no station known: the time gets the room
+  if (plain) ui.fill(main);
+  const size = plain ? 62 : (twoLines ? 44 : 57) - (CJK_RE.test(t.big) ? 8 : 0);
+  const big = ui.row(main, { h: Math.ceil(size * 1.2), align: 'bottom', gap: 4 });
+  ui.text(big, t.big, size, ink, { weight: 'heavy', design: 'Rounded', scale: 0.5 });
+  if (t.unit) ui.text(ui.col(big, { pad: [0, 0, 9, 0] }), t.unit, 22, ink, { weight: 'heavy' });
+  ui.fill(big);
+  if (t.route.length) {
+    const stops = ui.row(main, { h: 31, gap: 6 });
+    t.route.forEach((name, i) => {
+      if (i) ui.text(stops, '→', 21, c(k.head), { weight: 'heavy' });
+      ui.text(stops, name, 23, ink, { weight: 'heavy' });
+    });
+    if (t.arrive) ui.text(stops, t.arrive, 13, c(k.soft), { weight: 'semibold', scale: 0.7 });
+    ui.fill(stops);
+  } else if (t.line) {
+    const name = ui.row(main);
+    ui.text(name, t.line, twoLines ? 16 : 20, ink, { weight: 'heavy', lines: twoLines ? 2 : 1, scale: 0.6 });
+    ui.fill(name);
+  }
+  ui.fill(main);
+  const foot = ui.row(main, { h: CHIP.h, gap: 8 });
+  for (const s of t.chips) {
+    const chip = ui.row(foot, { w: chipWidth(s), h: CHIP.h, r: 7, bg: c(k.chip), pad: [0, 7, 0, 7] });
+    ui.fill(chip);
+    ui.text(chip, s, CHIP.size, ink, { weight: 'bold', scale: 0.6 });
+    ui.fill(chip);
+  }
+  ui.fill(foot); // the barcode is part of the picture
+}
+
+function drawStub(ui, parent, t, now) {
+  const white = ui.c('#FFFFFF');
+  const wide = TICKET.w - TICKET.perf;
+  const stub = ui.col(parent, { w: wide, h: TICKET.h, gap: 3 });
+  const say = (str, size, o) => ui.centered(stub, (r) => ui.text(r, str, size, white, { weight: 'bold', scale: 0.5, ...o }));
+  const { top, target, word, foot, icon } = t.stub;
+  ui.fill(stub);
+  if (icon) { ui.centered(stub, (r) => ui.icon(r, icon, 30, white)); ui.space(stub, 4); }
+  if (top) say(top, 15.5);
+  if (target) {
+    // As large as the digits still to come allow.
+    const size = Math.min(33, Math.floor((188 / ui.timerWidth(target, now, 100)) * 100) / 2);
+    ui.centered(stub, (r) => ui.timer(r, target, now, size, white, { weight: 'heavy', design: 'Rounded' }));
+  } else say(word, /^\d/.test(word) ? 42 : 23, { weight: 'heavy', design: 'Rounded' });
+  if (foot) say(foot, 15.5);
+  ui.fill(stub);
+}
+
+function render(ui, f, env) {
+  const { c } = ui;
+  const { ctx } = env;
+  const k = lookOf(env);
+  const h = f.hero;
+  const tk = ctx.ticket;
+  const t = printed(f, ctx);
+  const white = (a = 1) => c('#FFFFFF', a);
+
+  const w = new ui.sc.ListWidget();
+  w.backgroundColor = c(k.bg[1]);
+  w.backgroundGradient = ui.gradient([[0, c(k.bg[0])], [1, c(k.bg[1])]]);
+  w.setPadding(14, 0, 12, 0);
+
+  const mid = ui.row(w);
+  ui.fill(mid);
+  const ticket = ui.row(mid, { w: PIC.w, h: PIC.h, pad: [TICKET.y, TICKET.x, PIC.h - TICKET.h - TICKET.y, TICKET.x], image: ticketPicture(ui, k, t), align: 'top' });
+  ui.tap(ticket, { url: tk ? env.link('agenda') : h.url || env.link(h.tab) }, tk ? '高鐵車票' : h.title);
+  drawMain(ui, ticket, k, t);
+  drawStub(ui, ticket, t, env.now);
+  ui.fill(mid);
+
+  const line = ui.row(w);
+  ui.fill(line);
+  const rail = line.addImage(linePicture(ui, k, tk));
+  rail.imageSize = new ui.sc.Size(LINE.w, LINE.h);
+  ui.fill(line);
+  ui.fill(w);
+
+  // What comes next, two in a line; the weather takes the last place.
+  const things = nextThings(f, ctx);
+  const live = tk && tk.gone && things[0] && things[0].target ? things.shift() : null; // the next thing takes over the countdown
+  const cells = things.slice(0, live ? 1 : 3);
+  const wx = f.weather;
+  if (wx) cells.push({ icon: wx.icon, name: wx.day === '明天' ? '明天' : '', when: wx.need ? `${wx.range} 要帶傘` : wx.range, tab: 'weather', title: '天氣', hot: wx.need });
+  if (cells.length < (live ? 2 : 4) && f.noticeCount) cells.push({ name: '新公告', when: `${f.noticeCount} 則`, url: f.notice && f.notice.url, tab: 'agenda', title: '公告' });
+  const put = (parent, q, full) => {
+    const s = ui.row(parent, { gap: 5, h: 18 });
+    ui.tap(s, { url: q.url || env.link(q.tab) }, q.title);
+    if (q.icon) ui.icon(s, q.icon, 14, c(/^(sun|moon)|cloud\.sun|cloud\.moon/.test(q.icon) ? '#FFD98A' : '#BFD6EC'));
+    // The day is never cut; a long name is.
+    const room = (full ? 200 : 158 - (q.icon ? 19 : 0)) - estimate(q.when, 12.5, 'semibold');
+    if (q.name) ui.text(s, clip(q.name, room, 12.5, 'medium'), 12.5, white(0.84), { weight: 'medium', scale: 0.75 });
+    ui.text(s, q.when, 12.5, c(q.hot ? k.hot : '#FFFFFF'), { weight: 'semibold', scale: 0.75 });
+    ui.fill(s);
+    if (full && q.target) {
+      ui.timer(s, q.target, env.now, 13, c(k.hot), { weight: 'semibold', design: 'Monospaced' });
+      ui.text(s, q.verb, 12.5, white(0.84), { weight: 'medium' });
+    }
+  };
+  const lines = [...(live ? [[live]] : [])];
+  for (let i = 0; i < cells.length; i += 2) lines.push(cells.slice(i, i + 2));
+  lines.forEach((list, i) => {
+    if (i) ui.space(w, 3);
+    const r = ui.row(w, { gap: 10, pad: [0, 19, 0, 19] });
+    for (const q of list) put(r, q, q === live);
+    if (list.length === 1 && !live) { const s = ui.row(r, { h: 18 }); ui.fill(s); } // keeps the left half in place
+  });
+  if (lines.length) ui.fill(w);
+  env.bar(ui.row(w, { pad: [0, 16, 0, 16] }), barLook(k));
+  return w;
+}
+
+module.exports = { art: () => [], skin, render, printed, nextThings, STATIONS, LOOKS };
+}, {"../../lib/time":"src/lib/time.js","../draw":"src/widget/draw.js","./shorten":"src/widget/styles/shorten.js"}],
 
 "src/widget/styles/wave-signals.js": [function (module, exports, require) {
 'use strict';

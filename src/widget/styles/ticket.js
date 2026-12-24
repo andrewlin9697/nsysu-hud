@@ -5,22 +5,16 @@
 
 const T = require('../../lib/time');
 const { createCanvas, estimate, clip } = require('../draw');
-const { brief, itemName, whenShort, variantOf, CJK_RE } = require('./shorten');
+const { brief, itemName, whenShort, CJK_RE } = require('./shorten');
 
 const STATIONS = ['南港', '台北', '板橋', '桃園', '新竹', '苗栗', '台中', '彰化', '雲林', '嘉義', '台南', '左營'];
 
 const LOOKS = [
   { bg: ['#1A2F50', '#0B1424'], paper: '#FBF6EC', weave: '#F2E7D1', ink: '#1D1B18', soft: '#6A6055', head: '#C9480A', chip: '#EADFCB', stub: '#F2690F', lamp: '#FF8A3A', hot: '#FFB27A' }, // 橘
-  { bg: ['#12403A', '#071A18'], paper: '#F8F7EC', weave: '#E8EBD6', ink: '#17201C', soft: '#58645C', head: '#0A7455', chip: '#DBE6D2', stub: '#0B8562', lamp: '#35D3A0', hot: '#8FE8C6' }, // 綠
-  { bg: ['#4A2140', '#1A0C1C'], paper: '#FDF5EF', weave: '#F6E3DC', ink: '#231619', soft: '#6F5A5E', head: '#BE2A4E', chip: '#F3DBD7', stub: '#D8365B', lamp: '#FF7391', hot: '#FFA9BA' }, // 莓紅
 ];
 
-// The ticket keeps its colour over midnight: the ride's own day decides.
-function lookOf(env) {
-  const tk = env.ctx.ticket;
-  const ahead = tk ? Math.max(0, T.diffDays(env.ctx.today, tk.key)) : 0;
-  return LOOKS[variantOf({ day: Math.abs(env.day || 0) + ahead }, LOOKS.length)];
-}
+// Always the orange one the user picked.
+const lookOf = () => LOOKS[0];
 
 // ---------------------------------------------------------------- what is printed
 
