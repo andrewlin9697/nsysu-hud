@@ -1,19 +1,23 @@
 'use strict';
 // 正在播放: a music player. The hero is the track, its album cover is the course (or the kind of
 // thing it is), the scrubber is the time passing, and the queue is what comes next. ⏮ ⏭ step through
-// the queue (state.play.n); every other day the record comes out of its sleeve.
+// the queue (state.play.n). Three looks take turns: the cover, the record leaving its sleeve, and the
+// cover printed on the record itself.
 
 const T = require('../../lib/time');
-const { createCanvas, estimate } = require('../draw');
-const { matchCourses } = require('../focus');
+const { createCanvas, estimate, clip } = require('../draw');
+const { matchCourses, compact } = require('../focus');
+const { formatPrice, formatPct } = require('../stocks');
 const { COVERS, kit } = require('./play-covers');
 
 const HOUR = 3600000;
 const COVER = 108;
-const DISC = 26; // how far the record sticks out
-const CONTENT = 312; // width between the margins on the user's phone
+const DISC = 26; // how far the record sticks out of its sleeve
+const PAD = [15, 20, 12, 20];
+const CONTENT = 312; // between the margins on the user's phone
+const TITLE = 338 - 40 - COVER - 14 - 3; // room for the title on the narrower iPhones
 
-// ---------------------------------------------------------------- covers
+// ---------------------------------------------------------------- which cover
 
 const COURSE = { EE1301B: 'cpp', EE1003B: 'calc', EE1700B: 'digital', CHEM115: 'chem', GENL0001J: 'chinese', GESP408: 'business', EE1300B: 'computer', PHY102E: 'physics' };
 // Next term's courses find a cover by name; the rest get one of the patterns, always the same one.
@@ -21,10 +25,11 @@ const SUBJECTS = [
   [/微積分|calculus/i, 'calc'], [/物理|physics/i, 'physics'], [/化學|chem/i, 'chem'], [/數位|邏輯|digital|logic/i, 'digital'], [/程式|C\+\+|programming/i, 'cpp'],
   [/計算機|計概|computer/i, 'computer'], [/商務|business/i, 'business'], [/中文|國文|chinese/i, 'chinese'], [/英文|英語|english/i, 'table'],
 ];
-const THINGS = [[/高鐵|[台臺]鐵|火車|車票/, 'train'], [/吃飯|聚餐|咖啡|[早午晚]餐/, 'free'], [/寒假|暑假|放假|連假|春節|過年/, 'break'], [/English|Job Talk|英文|英語/i, 'table']];
+const THINGS = [[/高鐵|[台臺]鐵|火車|車票/, 'train'], [/吃飯|聚餐|咖啡|[早午晚]餐/, 'free'], [/寒假|暑假|放假|連假|春節|過年/, 'break'], [/English|Job Talk/i, 'table']];
 const KINDS = { exam: 'exam', review: 'exam', deadline: 'deadline', opening: 'table', activity: 'table', todo: 'todo', notice: 'notice', market: 'market', macro: 'market', term: 'break', date: 'school', free: 'free' };
 
-const pattern = (s) => `mix${[...String(s)].reduce((a, ch) => (a * 31 + ch.codePointAt(0)) % 9973, 7) % 4}`;
+// FNV-1a: the same words always give the same one of the four patterns.
+const pattern = (s) => `mix${([...String(s)].reduce((h, ch) => Math.imul(h ^ ch.codePointAt(0), 16777619), 2166136261) >>> 13) % 4}`;
 const byName = (list, s) => (list.find(([re]) => re.test(s)) || [])[1];
 const courseCover = (c) => COURSE[c.id] || byName(SUBJECTS, `${c.name} ${c.nameEn || ''}`) || pattern(c.id);
 
@@ -32,6 +37,7 @@ const courseCover = (c) => COURSE[c.id] || byName(SUBJECTS, `${c.name} ${c.nameE
 // says ("高鐵…"), then the kind.
 function coverOf(o, courses) {
   const title = String(o.title || o.name || '');
+  if (o.id === 'setup:term') return 'school';
   let course = o.course || null;
   if (!course && o.kind === 'class') course = courses.find((c) => String(o.id).endsWith(`:${c.id}`)) || null;
   if (!course && ['exam', 'review', 'deadline', 'todo'].includes(o.kind)) {
@@ -42,84 +48,124 @@ function coverOf(o, courses) {
   const word = ['event', 'date', 'todo', 'deadline', 'notice'].includes(o.kind) ? byName(THINGS, title) : null;
   return word || KINDS[o.kind] || pattern(title);
 }
+const coursesOf = (env) => (env.ctx && env.ctx.courses && env.ctx.courses.courses) || [];
 
 // ---------------------------------------------------------------- the track
 
 const dayName = (i) => (i.days <= 0 ? '今天' : i.days === 1 ? '明天' : i.days === 2 ? '後天' : i.dateText);
-const START = { exam: '開演', class: '上課', opening: '開放預約', macro: '公布' };
-const startWord = (kind) => (kind in START ? START[kind] : ['event', 'activity', 'review', 'date'].includes(kind) ? '開始' : '');
+const isTime = (s) => /^\d{1,2}:\d{2}$/.test(s);
 const spaced = (...parts) => parts.filter(Boolean).join(' ');
+const START = { exam: '開演', class: '上課', opening: '開放預約', macro: '公布', event: '開始', activity: '開始', review: '開始', date: '開始' };
 
-// { kicker, name, type, sub, extra, progress, left, since, mid, target, right, playing, url, tab }
+/**
+ * What the player shows for one thing:
+ * kicker / name / type / sub / extra — the words next to the cover
+ * progress, left | since (a Date: elapsed time, ticking), mid, target (Date: time left, ticking) | right
+ * playing — it is going on right now; url, tab — where a tap leads
+ */
 function heroTrack(h, env) {
   const t = { name: h.name, type: h.type, sub: h.place ? `${h.place}${h.placeNote ? `（${h.placeNote}）` : ''}` : '', extra: '', progress: h.progress, left: h.progressLabel, since: null, mid: '', target: h.target, right: '', playing: false, url: h.url, tab: h.tab };
-  const timed = /^\d{1,2}:\d{2}$/.test(h.big);
+  const teacher = (h.course && h.course.teacher) || '';
   if (!h.target) t.right = h.unit ? `剩 ${h.big} ${h.unit}` : h.day;
-  if (h.kind === 'now' || h.verb === '後結束') {
-    // Where the class or exam began, from how far along it is.
+  // Days away: name what the whole bar stands for, the number of days is on the right already.
+  if (!h.target && /^還有/.test(h.progressLabel)) t.left = h.kind === 'exam' ? '兩週倒數' : '30 天倒數';
+
+  if (h.target && (h.kind === 'now' || h.verb === '後結束')) {
+    // When it began, worked out from how far along it is.
     const p = Math.min(0.999, h.progress);
-    t.playing = true;
-    t.since = new Date((env.now.getTime() - p * h.target.getTime()) / (1 - p));
-    t.kicker = `正在播放・${h.label}`;
-    t.mid = `${h.big} ${h.kind === 'now' ? '下課' : '結束'}`;
-    t.extra = h.course && h.course.teacher ? h.course.teacher : '';
+    Object.assign(t, { playing: true, kicker: `正在播放・${h.label}`, since: new Date((env.now.getTime() - p * h.target.getTime()) / (1 - p)), mid: `${h.big} ${h.kind === 'now' ? '下課' : '結束'}`, extra: teacher });
   } else if (h.kind === 'term') {
     const nth = /第 \d+ 天/.exec(h.label);
     Object.assign(t, { playing: true, kicker: '正在播放', name: '寒假', sub: nth ? nth[0] : h.label, extra: h.name === '開學' ? `${h.when} 開學` : h.name });
   } else if (h.kind === 'free') {
-    const min = T.parts(env.now).minutes;
-    Object.assign(t, { kicker: `${h.label}・${h.when}`, playing: true, progress: min / 1440, left: `今天過了 ${Math.round((min / 1440) * 100)}%`, right: '', sub: '想做什麼都可以' });
-  } else if (h.kind === 'class') {
-    t.kicker = `${h.label} ${h.big} 上課`;
-    t.extra = h.course && h.course.teacher ? h.course.teacher : '';
-  } else if (h.kind === 'deadline') t.kicker = timed ? `快截止了・${h.day} ${h.big}` : `快截止了・${h.day}`;
-  else if (h.kind === 'todo') {
-    t.kicker = timed ? `待辦・${h.day} ${h.big}` : `待辦・${h.day}`;
-    if (h.color === 'red' && !timed) t.sub = '已過期';
-  } else if (timed) t.kicker = spaced(h.day, h.big, startWord(h.kind));
+    const day = T.parts(env.now).minutes / 1440;
+    Object.assign(t, { playing: true, kicker: `${h.label}・${h.when}`, sub: '想做什麼都可以', progress: day, left: `今天過了 ${Math.round(day * 100)}%`, right: '' });
+  } else if (h.id === 'setup:term') Object.assign(t, { kicker: `${h.label}・${h.big}`, sub: h.when, left: '歌單還是空的', right: '' });
+  else if (h.big === '過期') Object.assign(t, { kicker: `${h.label}・已過期`, sub: h.when, left: '時間到了', right: '' });
+  else if (h.kind === 'class') Object.assign(t, { kicker: `${h.label} ${h.big} 上課`, extra: teacher });
+  else if (h.kind === 'deadline' || h.kind === 'todo') t.kicker = `${h.kind === 'todo' ? '待辦' : '快截止了'}・${spaced(h.day, isTime(h.big) && h.big)}`;
+  else if (isTime(h.big)) t.kicker = spaced(h.day, h.big, START[h.kind]);
   else t.kicker = h.when.startsWith(h.day) ? h.when : `${h.day}・${h.when.replace(' ', '')}`;
+  if (t.left === '倒數') t.left = '48 小時倒數';
+  if (/今天$/.test(t.left)) t.right = '';
   return t;
 }
 
+const SPANS = [[2, '48 小時倒數'], [7, '一週倒數'], [30, '30 天倒數'], [62, '兩個月倒數']];
+
 function itemTrack(i, env) {
-  const left = i.at - env.now;
-  const live = i.time && left > 0 && left < 36 * HOUR;
-  const span = left <= 48 * HOUR ? [48 * HOUR, '48 小時倒數'] : i.days <= 7 ? [7 * T.DAY_MS, '一週倒數'] : i.days <= 30 ? [30 * T.DAY_MS, '30 天倒數'] : [62 * T.DAY_MS, '兩個月倒數'];
-  const about = i.tentative ? '約 ' : '';
-  const word = i.kind === 'deadline' || i.kind === 'notice' ? '截止' : i.time ? startWord(i.kind) : '';
-  return {
-    kicker: i.kind === 'todo' ? `待辦・${spaced(dayName(i), i.time)}` : `${about}${spaced(dayName(i), i.time, word)}`,
-    name: i.title, type: '', sub: i.place ? `${i.place}${i.note === '平常教室' ? '（平常教室）' : ''}` : i.note || '', extra: '',
-    progress: Math.max(0, 1 - left / span[0]), left: span[1], since: null, mid: '', target: live ? i.at : null,
-    right: i.days <= 2 ? `${about}${dayName(i)}` : `${about}剩 ${i.days} 天`, playing: false, url: i.url, tab: i.tab,
+  const wait = i.at - env.now;
+  const live = !!i.time && wait > 0 && wait < 36 * HOUR;
+  const [days, label] = SPANS.find(([n]) => wait <= n * T.DAY_MS) || SPANS[SPANS.length - 1];
+  // A calendar entry about a deadline may only be the reminder for it; a notice's date is the deadline.
+  const verb = i.kind === 'notice' ? '截止' : i.time ? START[i.kind] : '';
+  const opening = i.kind === 'opening';
+  // Without a time the day is on the right already, so the kicker gives the date.
+  const when = i.time ? spaced(dayName(i), i.time, verb) : spaced(i.dateText, verb);
+  const t = {
+    kicker: i.kind === 'todo' ? `待辦・${when}` : `${i.tentative ? '可能是 ' : ''}${when}`, name: opening ? i.title.replace(/ 開放預約$/, '') : compact(i.title, 14), type: '',
+    sub: i.place ? `${i.place}${i.note === '平常教室' ? '（平常教室）' : ''}` : i.note ? `${i.note}${opening ? ' 場次' : ''}` : '', extra: '',
+    progress: 1 - wait / (days * T.DAY_MS), left: label, since: null, mid: '', target: live ? i.at : null,
+    right: i.days <= 2 ? `${i.tentative ? '可能' : ''}${dayName(i)}` : `${i.tentative ? '約' : '剩'} ${i.days} 天`, playing: false, url: i.url, tab: i.tab,
   };
+  if (i.overdue) Object.assign(t, { kicker: '還沒完成・已過期', left: '時間到了', right: '', progress: 1 });
+  return t;
 }
 
-// ---------------------------------------------------------------- title that fits its box
+// ---------------------------------------------------------------- titles
 
-// Lines a text needs at a size: CJK breaks anywhere, words and numbers stay whole.
-function lineCount(text, width, size) {
-  let lines = 1;
-  let x = 0;
-  for (const tok of String(text).match(/[A-Za-z0-9.:+#'’&-]+|\s|[^\s]/g) || []) {
-    const w = estimate(tok, size, 'bold');
-    if (x + w > width && x > 0) { lines += 1; x = tok === ' ' ? 0 : w; } else x += w;
+const LATIN = /[A-Za-z0-9.:+#'’&%-]/;
+const wide = (s, size) => estimate(s, size, 'bold');
+
+// Cost of starting a new line before s[i]; null inside a word or number.
+function breakCost(s, i) {
+  const [a, b] = [s[i - 1], s[i]];
+  if (b === ' ' || /[）)」』】，、。！？：；]/.test(b)) return null;
+  if (/[（(「『【]/.test(b)) return -0.4; // an aside on its own line
+  if (a === ' ') return /[0-9]/.test(s[i - 2] || '') && !LATIN.test(b) ? 0.9 : 0; // "116 學測" belongs together
+  if (/[／/、，：；）)」』】]/.test(a)) return 0.4;
+  if (/[（(「『【]/.test(a) || (LATIN.test(a) && LATIN.test(b))) return null;
+  return LATIN.test(a) !== LATIN.test(b) ? 1 : 2.2;
+}
+
+// Splits into at most `max` lines of about the same length, preferably between words. → { lines, cost } | null
+function wrap(s, max, width, size) {
+  const text = s.trim();
+  if (wide(text, size) <= width) return { lines: [text], cost: 0 };
+  if (max < 2) return null;
+  let best = null;
+  for (let i = 1; i < text.length; i++) {
+    const c = breakCost(text, i);
+    if (c == null) continue;
+    const head = text.slice(0, i).trim();
+    if (wide(head, size) > width) break;
+    const rest = wrap(text.slice(i), max - 1, width, size);
+    if (!rest) continue;
+    const short = Math.min(...[head, ...rest.lines].map((l) => wide(l, 1)));
+    const cost = c + rest.cost + (wide(head, 1) - wide(rest.lines[0], 1)) ** 2 * 0.02 + (short < 1.9 ? 6 : 0);
+    if (!best || cost < best.cost) best = { lines: [head, ...rest.lines], cost };
   }
-  return lines;
+  return best;
 }
 
-// Biggest size at which name and type fit in two lines (three for the longest ones).
-function fitTitle(name, type, width) {
-  const w = width - 3;
-  const need = (size) => lineCount(name, w, size) + (type ? lineCount(type, w, size) : 0);
-  const oneWord = Math.max(...(String(name).match(/[A-Za-z0-9.:+#'’&-]+/g) || ['']).map((s) => estimate(s, 1, 'bold')));
-  for (const [size, lines] of [[24, 2], [22, 2], [20, 2], [18.5, 2], [17, 3], [15.5, 3]]) {
-    if (need(size) <= lines && oneWord * size <= w) return { text: type ? `${name}\n${type}` : name, size, lines: need(size) };
+// The biggest title that fits next to the cover, broken where a person would. `height` in points;
+// Chinese lines are 1.4 em high on the phone. [lines, largest, smallest size, highest break cost]
+const FITS = [[1, 26, 19, 0], [2, 24, 17, 2], [1, 18, 17, 0], [2, 24, 17, 99], [3, 20, 14, 2], [3, 18, 14, 99]];
+function fitTitle(name, type, width, height) {
+  const extra = type ? [type] : [];
+  for (const [lines, from, to, cost] of FITS) {
+    if (lines <= extra.length) continue;
+    for (let size = from; size >= to; size -= 1) {
+      if (lines * size * 1.4 > height || extra.some((x) => wide(x, size) > width)) continue;
+      const w = wrap(name, lines - extra.length, width, size);
+      if (w && w.cost <= cost) return { text: [...w.lines, ...extra].join('\n'), size, lines: w.lines.length + extra.length };
+    }
   }
-  return { text: type ? `${name}\n${type}` : name, size: 15, lines: 3 };
+  const lines = Math.max(1, Math.floor(height / (14 * 1.4)) - extra.length);
+  return { text: [clip(name, width * lines * 0.94, 14, 'bold'), ...extra].join('\n'), size: 14, lines: lines + extra.length };
 }
 
-// ---------------------------------------------------------------- drawing
+// ---------------------------------------------------------------- pictures
 
 // The flat cover, straight from the shapes.
 function paintCover(ui, cv, id, x, y, size) {
@@ -142,6 +188,14 @@ function coverImage(ui, id, size) {
   return cv.done();
 }
 
+// Grooves and the light that runs across them.
+function grooves(ui, cv, x, y, from, to, k) {
+  const { c } = ui;
+  const { band } = kit({ fill: (cmds, color) => cv.fill(cmds, color) });
+  for (let r = to - 2.5, i = 0; r > from; r -= 2.4, i += 1) cv.circleLine(x, y, r, c('#FFFFFF', (i % 3 ? 0.055 : 0.11) * k), 0.7);
+  for (const mid of [-38, 142]) for (const [spread, a] of [[17, 0.05], [10, 0.06], [5, 0.08]]) band(x, y, from, to - 1, mid - spread, mid + spread, c('#FFFFFF', a * k));
+}
+
 // A 12-inch in its square sleeve, the record a little way out.
 function recordImage(ui, id, art) {
   const { c } = ui;
@@ -150,53 +204,62 @@ function recordImage(ui, id, art) {
   const x = COVER + DISC - R - 1;
   const y = COVER / 2;
   cv.circle(x, y, R, c('#0B0B0D'));
-  for (let r = R - 3; r > 20; r -= 2.4) cv.circleLine(x, y, r, c('#FFFFFF', Math.round(r) % 3 ? 0.055 : 0.11), 0.7);
-  // light on the grooves, towards the top right and bottom right
-  for (const mid of [-38, 38]) for (const [spread, a] of [[15, 0.05], [9, 0.06], [4.5, 0.08]]) kit({ fill: (cmds, col) => cv.fill(cmds, col) }).band(x, y, 21, R - 1.5, mid - spread, mid + spread, c('#FFFFFF', a));
-  for (const [w, a] of [[5, 0.10], [3, 0.16], [1.4, 0.22]]) cv.rect(COVER, 0, w, COVER, c('#000000', a));
+  grooves(ui, cv, x, y, 20, R, 1);
+  // The sleeve's shadow, only where it falls on the record.
+  for (const [w, a] of [[5.5, 0.12], [3.4, 0.18], [1.6, 0.26]]) { const h = Math.sqrt(R * R - (COVER + w - x) ** 2) * 2; cv.rect(COVER, y - h / 2, w, h, c('#000000', a)); }
   if (art) cv.image(art, 0, 0, COVER, COVER);
   else paintCover(ui, cv, id, 0, 0, COVER);
   return cv.done();
 }
 
-// Track, knob, track. One side has a fixed width and the other stretches, so the bar always spans the
-// widget exactly and the knob is right wherever it matters (near both ends).
+// The cover printed on the record. Cropped to a circle by the image's corner radius.
+function pictureDisc(ui, id, art) {
+  const { c } = ui;
+  const cv = createCanvas(ui, COVER, COVER, { scale: 3, opaque: true });
+  const m = COVER / 2;
+  if (art) cv.image(art, 0, 0, COVER, COVER);
+  else paintCover(ui, cv, id, 0, 0, COVER);
+  grooves(ui, cv, m, m, 17, m, 1.5);
+  cv.circleLine(m, m, m - 1.2, c('#000000', 0.28), 2.4);
+  cv.circle(m, m, 16, c('#FFFFFF', 0.13));
+  cv.circleLine(m, m, 16, c('#FFFFFF', 0.4), 0.8);
+  cv.circle(m, m, 3.4, c('#0B0B0D'));
+  cv.circleLine(m, m, 3.7, c('#FFFFFF', 0.6), 0.8);
+  return cv.done();
+}
+
+// Bar, knob, bar. One side has a fixed width and the other stretches, so it always spans the widget
+// and the knob is exact near both ends, where it matters.
 function scrubber(ui, parent, value) {
   const { c } = ui;
-  const [H, h, K] = [16, 6, 7.5]; // row, bar, knob radius
+  const [H, h, K] = [16, 6, 8]; // row, bar, room for half a knob
   const on = c('#FFFFFF');
   const off = c('#FFFFFF', 0.28);
-  const line = ui.row(parent, { h: H });
-  const v = Math.min(1, Math.max(0, value));
-  const span = CONTENT - 2 * K - 2;
-  const cap = h / 2;
   const y0 = (H - h) / 2;
+  const cap = h / 2;
+  const v = Math.min(1, Math.max(0, value || 0));
   const early = v < 0.5;
-  // The fixed piece: [bar]knob[bar] in one picture.
-  const fixed = Math.round((early ? v : 1 - v) * span);
-  const w = fixed + 2 * K + 2;
+  const fixed = Math.round((early ? v : 1 - v) * (CONTENT - 2 * K));
+  const w = fixed + 2 * K;
+  const mid = early ? fixed + K : K;
+  // Rounded end of a bar: a half disc at x, opening to the left (dir -1) or right (1).
+  const end = (cv, x, y, dir, color) => cv.fill([['M', x, y], ['C', x + dir * 4, y, x + dir * 4, y + h, x, y + h], ['Z']], color);
+
   const cv = createCanvas(ui, w, H, { scale: 3 });
-  const mid = early ? fixed + K + 1 : K + 1;
-  const bar = (a, b, color, from, to) => {
-    if (b <= a) return;
-    const [l, r] = [from ? cap : 0, to ? cap : 0];
-    cv.rect(a + l, y0, b - a - l - r, h, color);
-    if (from) cv.fill([['M', a + cap, y0], ['C', a + cap - 4, y0, a + cap - 4, y0 + h, a + cap, y0 + h], ['Z']], color);
-    if (to) cv.fill([['M', b - cap, y0], ['C', b - cap + 4, y0, b - cap + 4, y0 + h, b - cap, y0 + h], ['Z']], color);
-  };
-  bar(0, mid, on, early, false);
-  bar(mid, w, off, false, !early);
-  for (const [r, a] of [[K + 0.9, 0.12], [K + 0.45, 0.16]]) cv.circle(mid, H / 2 + 0.5, r, c('#000000', a));
-  cv.circle(mid, H / 2, K - 0.4, on);
+  const from = early ? cap : 0;
+  const to = early ? w : w - cap;
+  if (early) end(cv, cap, y0, -1, on);
+  if (mid > from) cv.rect(from, y0, mid - from, h, on);
+  if (to > mid) cv.rect(mid, y0, to - mid, h, off);
+  if (!early) end(cv, w - cap, y0, 1, off);
+  for (const [r, a] of [[K - 0.2, 0.07], [K - 0.5, 0.1]]) cv.circle(mid, H / 2 + 0.6, r - 0.4, c('#000000', a));
+  cv.circle(mid, H / 2, 7, on);
+
+  const line = ui.row(parent, { h: H });
+  const add = (img, iw, ih) => { const i = line.addImage(img); i.imageSize = new ui.sc.Size(iw, ih); };
+  const tip = (dir, color) => { const k = createCanvas(ui, cap, h, { scale: 3 }); end(k, dir < 0 ? cap : 0, 0, dir, color); add(k.done(), cap, h); };
   const stretch = (color) => ui.fill(ui.row(line, { h, bg: color }));
-  const capImage = (color, right) => {
-    const k = createCanvas(ui, cap, h, { scale: 3 });
-    k.fill(right ? [['M', 0, 0], ['C', 4, 0, 4, h, 0, h], ['Z']] : [['M', cap, 0], ['C', cap - 4, 0, cap - 4, h, cap, h], ['Z']], color);
-    const i = line.addImage(k.done());
-    i.imageSize = new ui.sc.Size(cap, h);
-  };
-  const piece = () => { const i = line.addImage(cv.done()); i.imageSize = new ui.sc.Size(w, H); };
-  if (early) { piece(); stretch(off); capImage(off, true); } else { capImage(on, false); stretch(on); piece(); }
+  if (early) { add(cv.done(), w, H); stretch(off); tip(1, off); } else { tip(-1, on); stretch(on); add(cv.done(), w, H); }
 }
 
 // ---------------------------------------------------------------- colour fields
@@ -218,106 +281,119 @@ function ramp(ui, [x0, y0, x1, y1], stops) {
   g.endPoint = new ui.sc.Point(x1, y1);
   return g;
 }
-// Without the picture: three soft lights as gradients on nested full-size stacks.
+// Without the picture: three soft lights, as gradients on stacks that each fill the widget.
 function lights(ui, w, glow) {
   const { c } = ui;
-  const [a, b, d, e] = [hold(glow[0], 0.2), hold(glow[1], 0.1), hold(glow[2], 0.1), hold(glow[3], 0.04)];
   const fade = (hex) => [[0, c(hex, 0.92)], [0.16, c(hex, 0.74)], [0.34, c(hex, 0.36)], [0.5, c(hex, 0.1)], [0.62, c(hex, 0)]];
-  w.backgroundGradient = ramp(ui, [1, 0.1, 0, 0.95], [[0, c(b)], [0.45, c(hold(glow[1], 0.07))], [1, c(e)]]);
   w.setPadding(0, 0, 0, 0);
-  const s1 = ui.col(w, { gradient: ramp(ui, [0.85, 1, 0.2, 0.1], fade(d)) });
-  return ui.col(s1, { gradient: ramp(ui, [0, 0, 0.75, 0.9], fade(a)), pad: PAD });
+  w.backgroundGradient = ramp(ui, [1, 0.1, 0, 0.95], [[0, c(hold(glow[1], 0.1))], [0.45, c(hold(glow[1], 0.07))], [1, c(hold(glow[3], 0.04))]]);
+  const low = ui.col(w, { gradient: ramp(ui, [0.85, 1, 0.2, 0.1], fade(hold(glow[2], 0.1))) });
+  return ui.col(low, { gradient: ramp(ui, [0, 0, 0.75, 0.9], fade(hold(glow[0], 0.2))), pad: PAD });
 }
 
-const PAD = [15, 20, 12, 20];
-
 // ---------------------------------------------------------------- style
+
+const BAR = { bg: ['#FFFFFF', 0.17], fg: ['#FFFFFF', 0.94], onBg: '#FFFFFF', onFg: '#17131F' };
 
 function current(f, env) {
   const n = Math.max(0, Math.min((env.state && env.state.play && env.state.play.n) || 0, f.items.length));
   return { n, source: n ? f.items[n - 1] : f.hero };
 }
 
-const coursesOf = (env) => (env.ctx && env.ctx.courses && env.ctx.courses.courses) || [];
-
 function art(f, env) {
   const id = coverOf(current(f, env).source, coursesOf(env));
-  return [`play-${id}.jpg`, `play-bg-${id}.jpg`];
+  return look(env) === 2 ? [`play-${id}.jpg`] : [`play-${id}.jpg`, `play-bg-${id}.jpg`];
 }
+const look = (env) => (env.day || 0) % 3;
 
 function skin(ui, env) {
   const { c } = ui;
-  const f = env.ctx.focus;
-  const { glow } = COVERS[coverOf(f.hero, coursesOf(env))];
-  const gradient = ramp(ui, [0, 0, 0.8, 1], [[0, c(hold(glow[0], 0.11))], [0.5, c(hold(glow[1], 0.06))], [1, c(hold(glow[3], 0.022))]]);
-  return { bg: c(hold(glow[3], 0.022)), gradient, card: c('#FFFFFF', 0.12), text: c('#FFFFFF'), sec: c('#FFFFFF', 0.76), ter: c('#FFFFFF', 0.5), accent: c('#FFFFFF'), bar: BAR };
+  const { glow } = COVERS[coverOf(env.ctx.focus.hero, coursesOf(env))];
+  const gradient = ramp(ui, [0, 0, 0.8, 1], [[0, c(hold(glow[0], 0.062))], [0.5, c(hold(glow[1], 0.048))], [1, c(hold(glow[3], 0.026))]]);
+  return { bg: c(hold(glow[3], 0.022)), gradient, card: c('#000000', 0.28), text: c('#FFFFFF'), sec: c('#FFFFFF', 0.76), ter: c('#FFFFFF', 0.5), accent: c('#FFFFFF'), bar: BAR };
 }
 
-const BAR = { bg: ['#FFFFFF', 0.17], fg: ['#FFFFFF', 0.94], onBg: '#FFFFFF', onFg: '#17131F' };
-
-// Up to two rows after the current track: the queue, then a notice and the main stock so the player
-// never has an empty half.
+// Two rows after the current track. When the queue runs out, things worth knowing fill in: a notice,
+// tonight's sunset, the main stock. → [{ cover, title, sub, right, url }]
 function queue(f, env, n) {
+  const { ctx } = env;
+  const courses = coursesOf(env);
   const rows = f.items.slice(n, n + 2).map((i) => ({
-    cover: coverOf(i, coursesOf(env)), title: i.title.length > 13 ? i.short : i.title,
-    sub: spaced(i.days ? i.dateText : '今天', i.time, i.place) || i.dateText, right: i.time && i.days < 2 ? (i.days ? '明天' : i.time) : `${i.tentative ? '約 ' : ''}${i.days <= 2 ? dayName(i) : `${i.days} 天後`}`, url: i.url || env.link(i.tab),
+    cover: coverOf(i, courses),
+    title: compact(i.title, 15),
+    sub: i.overdue ? i.note : spaced(i.days || !i.time ? i.dateText : '今天', i.time, i.place),
+    right: i.overdue ? '已過期' : i.time && !i.days ? i.time : `${i.tentative ? (i.days <= 2 ? '可能' : '約 ') : ''}${i.days <= 2 ? dayName(i) : `${i.days} 天後`}`,
+    url: i.url || env.link(i.tab),
   }));
-  if (rows.length < 2 && f.notice) rows.push({ cover: 'notice', title: f.notice.short, sub: f.notice.group || '公告', right: `${f.noticeCount} 則公告`, url: f.notice.url || env.link('agenda') });
-  return rows;
+  const spare = [];
+  if (f.notice) spare.push({ cover: 'notice', title: compact(f.notice.short, 15), sub: f.notice.group || '學校公告', right: `${f.noticeCount} 則公告`, url: f.notice.url || env.link('agenda') });
+  if (ctx.sun && ctx.sun.next === 'sunset' && ctx.sun.nextAt) spare.push({ cover: 'break', title: `${(ctx.place && ctx.place.name) || '西子灣'}日落`, sub: T.dateKey(ctx.sun.nextAt) === ctx.today ? '今天傍晚' : '明天傍晚', right: T.hm(ctx.sun.nextAt), url: env.link('weather') });
+  const q = ctx.stocks && ctx.stocks.ok && ctx.stocks.pinned && ctx.stocks.pinned[0];
+  if (q && q.price != null) spare.push({ cover: 'market', title: q.name, sub: (ctx.stocks.status && ctx.stocks.status.label) || '台股', right: spaced(formatPrice(q.price), q.changePct == null ? '' : formatPct(q.changePct)), url: env.link('stocks') });
+  if (!rows.length && !spare.length) spare.push({ cover: 'free', title: '沒有其他安排', sub: '後面都空著', right: '', url: env.link('agenda') });
+  return [...rows, ...spare].slice(0, 2);
 }
 
 function render(ui, f, env) {
   const { c } = ui;
+  const white = (a) => c('#FFFFFF', a);
   const { n, source } = current(f, env);
   const t = n ? itemTrack(source, env) : heroTrack(source, env);
   const id = coverOf(source, coursesOf(env));
-  const white = (a) => c('#FFFFFF', a);
   const open = { url: t.url || env.link(t.tab) };
+  const kind = look(env);
   const w = new ui.sc.ListWidget();
   let page = w;
-  const field = env.art[`play-bg-${id}.jpg`];
+  const field = kind === 2 ? null : env.art[`play-bg-${id}.jpg`];
   if (field) {
     w.backgroundImage = field;
     w.setPadding(...PAD);
   } else page = lights(ui, w, COVERS[id].glow);
 
-  // Cover and title.
-  const vinyl = env.day % 2 === 1;
+  // Cover and words.
   const top = ui.row(page, { h: COVER });
-  const sleeve = ui.row(top, { h: COVER });
+  const width = COVER + (kind === 1 ? DISC : 0);
+  const sleeve = ui.row(top, { w: width, h: COVER });
   ui.tap(sleeve, open, t.name);
   const picture = env.art[`play-${id}.jpg`];
-  const img = sleeve.addImage(vinyl ? recordImage(ui, id, picture) : picture || coverImage(ui, id, COVER));
-  img.imageSize = new ui.sc.Size(COVER + (vinyl ? DISC : 0), COVER);
-  if (!vinyl) img.cornerRadius = 12;
+  const img = sleeve.addImage(kind === 1 ? recordImage(ui, id, picture) : kind === 2 ? pictureDisc(ui, id, picture) : picture || coverImage(ui, id, COVER));
+  img.imageSize = new ui.sc.Size(width, COVER);
+  if (kind !== 1) img.cornerRadius = kind === 2 ? COVER / 2 : 12;
   ui.space(top, 14);
-  const words = ui.col(top, { h: COVER });
+  // Centred by the row: a flexible spacer in here could take the room the title needs.
+  const words = ui.col(top);
   ui.tap(words, open, t.name);
-  const title = fitTitle(t.name, t.type, 329 - 40 - COVER - (vinyl ? DISC : 0) - 14);
-  ui.fill(words);
-  ui.text(words, t.kicker, 12, white(0.82), { weight: 'semibold', scale: 0.7 });
+  const title = fitTitle(t.name, t.type, TITLE - (width - COVER), COVER - 20 - (t.sub ? 23 : 0));
+  const kicker = ui.row(words, { gap: 5 });
+  if (t.playing) ui.icon(kicker, 'waveform', 13, white(0.9));
+  ui.text(kicker, t.kicker, 12, white(0.88), { weight: 'semibold', scale: 0.7 });
   ui.space(words, 3);
   ui.text(words, title.text, title.size, white(1), { weight: 'bold', lines: title.lines, scale: 0.75 });
-  if (t.sub) { ui.space(words, 3); ui.text(words, t.sub, 14, white(0.86), { scale: 0.65 }); }
-  if (t.extra && title.lines < 2) { ui.space(words, 1); ui.text(words, t.extra, 12, white(0.78), { scale: 0.7 }); }
-  ui.fill(words);
+  if (t.sub) { ui.space(words, 3); ui.text(words, t.sub, 14, white(0.88), { scale: 0.65 }); }
+  if (t.extra && title.lines < 2) { ui.space(words, 1); ui.text(words, t.extra, 12, white(0.8), { scale: 0.7 }); }
   ui.fill(top);
   ui.fill(page);
 
-  // Scrubber: elapsed (or what is being counted) on the left, the time left ticking on the right.
+  // Scrubber. Left: time gone (or what is being counted); right: time left, ticking.
   scrubber(ui, page, t.progress);
   const times = ui.row(page, { h: 16 });
-  if (t.since) ui.timer(times, t.since, env.now, 12, white(0.84), { w: ui.timerWidth(t.since, new Date(env.now.getTime() + 20 * 60000), 12) });
-  else ui.text(times, t.left, 11.5, white(0.8), { scale: 0.7 });
+  const side = t.mid ? { w: 96, h: 16 } : { h: 16 };
+  const l = ui.row(times, side);
+  if (t.since) ui.timer(l, t.since, env.now, 12, white(0.86), { w: ui.timerWidth(t.since, new Date(env.now.getTime() + 20 * 60000), 12) });
+  else ui.text(l, t.left || '倒數', 11.5, white(0.82), { scale: 0.7 });
+  if (t.mid) ui.fill(l);
   ui.fill(times);
-  if (t.mid) { ui.text(times, t.mid, 11.5, white(0.84), { weight: 'medium' }); ui.fill(times); }
+  if (t.mid) { ui.text(times, t.mid, 11.5, white(0.86), { weight: 'medium' }); ui.fill(times); }
+  const r = ui.row(times, side);
+  if (t.mid) ui.fill(r);
   if (t.target) {
-    ui.text(times, '剩', 11.5, white(0.8));
-    ui.space(times, 4);
-    ui.timer(times, t.target, env.now, 12.5, white(1), { weight: 'semibold' });
-  } else if (t.right) ui.text(times, t.right, 12, white(1), { weight: 'semibold' });
+    ui.text(r, '剩', 11.5, white(0.82));
+    ui.space(r, 4);
+    // timerWidth leaves some air; a tighter box puts the last digit on the margin.
+    ui.timer(r, t.target, env.now, 12.5, white(1), { weight: 'semibold', w: Math.ceil(ui.timerWidth(t.target, env.now, 12.5) * 0.98) });
+  } else ui.text(r, t.right, 12, white(1), { weight: 'semibold' });
 
-  // Transport: real buttons.
+  // Transport: real buttons. A dimmed one has nowhere to go.
   const keys = ui.row(page, { h: 34, gap: 8 });
   ui.fill(keys);
   const key = (what, label, symbol, size, a) => {
@@ -328,37 +404,39 @@ function render(ui, f, env) {
     ui.fill(s);
   };
   key({ id: 'play:prev' }, '上一首', 'backward.fill', 31, n ? 1 : 0.4);
-  key(open, `打開${t.name}`, t.playing ? 'pause.fill' : 'play.fill', 31, 1);
+  key(open, `打開${t.name}`, t.playing ? 'pause.fill' : 'play.fill', 30, 1);
   key({ id: 'play:next' }, '下一首', 'forward.fill', 31, n < f.items.length ? 1 : 0.4);
   ui.fill(keys);
   ui.fill(page);
 
-  // Queue.
+  // Queue, with the weather in its heading.
   const head = ui.row(page, { h: 16 });
-  const rows = queue(f, env, n);
-  ui.text(head, rows.length ? '接著播放' : '後面沒有了', 11.5, white(0.8), { weight: 'semibold' });
+  ui.text(head, n < f.items.length ? '接著播放' : '播到最後了', 11.5, white(0.84), { weight: 'semibold' });
   ui.fill(head);
   if (f.weather) {
     const wx = f.weather;
-    const r = ui.row(head, { gap: 4 });
-    ui.tap(r, { url: env.link('weather') }, '天氣');
-    ui.icon(r, wx.icon, 13, white(0.9));
-    ui.text(r, `${wx.day} ${wx.range}`, 11.5, white(0.86), { weight: 'medium' });
-    if (wx.umbrella) ui.text(r, wx.need ? `${wx.umbrella} ${wx.rain || ''}`.trim() : wx.umbrella, 11.5, white(wx.need ? 1 : 0.8), { weight: wx.need ? 'semibold' : 'regular', scale: 0.8 });
+    const s = ui.row(head, { gap: 4 });
+    ui.tap(s, { url: env.link('weather') }, '天氣');
+    ui.icon(s, wx.icon, 13, white(0.92));
+    ui.text(s, `${wx.day} ${wx.range}`, 11.5, white(0.88), { weight: 'medium' });
+    if (wx.umbrella) ui.text(s, wx.need ? spaced(wx.umbrella, wx.rain) : wx.umbrella, 11.5, white(wx.need ? 1 : 0.84), { weight: wx.need ? 'semibold' : 'regular', scale: 0.8 });
   }
   ui.space(page, 4);
-  rows.forEach((q, i) => {
+  queue(f, env, n).forEach((q, i) => {
     if (i) ui.space(page, 5);
-    const r = ui.row(page, { gap: 10 });
-    ui.tap(r, { url: q.url }, q.title);
-    const m = r.addImage(coverImage(ui, q.cover, 34));
+    const s = ui.row(page);
+    ui.tap(s, { url: q.url }, q.title);
+    const m = s.addImage(coverImage(ui, q.cover, 34));
     m.imageSize = new ui.sc.Size(34, 34);
     m.cornerRadius = 6;
-    const s = ui.col(r);
-    ui.text(s, q.title, 14, white(1), { weight: 'semibold', scale: 0.8 });
-    ui.text(s, q.sub, 11, white(0.78), { scale: 0.8 });
-    ui.fill(r);
-    ui.text(r, q.right, 13, white(0.9), { weight: 'medium', design: 'Rounded', scale: 0.8 });
+    ui.space(s, 10);
+    // A fixed width, so that a long title shrinks or ends in "…" instead of pushing the date away.
+    const room = Math.floor(329 - 40 - 34 - 10 - 8 - estimate(q.right, 13, 'medium') * 1.06);
+    const about = ui.col(s, { w: room });
+    ui.text(about, clip(q.title, room / 0.82, 14, 'semibold'), 14, white(1), { weight: 'semibold', scale: 0.8 });
+    ui.text(about, clip(q.sub, room / 0.82, 11), 11, white(0.8), { scale: 0.8 });
+    ui.fill(s);
+    if (q.right) ui.text(s, q.right, 13, white(0.92), { weight: 'medium', design: 'Rounded', scale: 0.8 });
   });
   ui.fill(page);
   env.bar(page, BAR);
