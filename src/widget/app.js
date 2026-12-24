@@ -133,8 +133,30 @@ function createApp(deps) {
     if (n >= 0 && acts[n]) await acts[n]();
   }
 
+  // 「微積分小考 下週三早上十點」 → the calendar
+  async function quickAdd() {
+    const a = new sc.Alert();
+    a.title = '新增考試、作業';
+    a.message = '直接打一句話，例如「微積分小考 下週三早上十點」';
+    a.addTextField('科目、類型、日期、時間', '');
+    a.addAction('看看');
+    a.addCancelAction('取消');
+    if ((await a.presentAlert()) < 0) return;
+    const draft = deps.parseAdd(a.textFieldValue(0));
+    if (!draft.ok) { await alertBox('還差一點', draft.missing.includes('date') ? '看不出是哪一天，日期寫「下週三」或「3/12」都可以。' : '看不出要加什麼。'); return; }
+    const b = new sc.Alert();
+    b.title = draft.title;
+    b.message = draft.say;
+    b.addAction('加進行事曆');
+    b.addCancelAction('取消');
+    if ((await b.presentAlert()) < 0) return;
+    const r = await deps.addEvent(draft);
+    await alertBox(r.ok ? '加好了' : '沒有加成功', r.message);
+  }
+
   function agendaTab(ctx) {
     const f = ctx.focus;
+    if (deps.parseAdd) item({ title: '＋ 新增考試、作業', titleColor: 'blue', onSelect: () => quickAdd() });
     const raw = new Map(ctx.countdown.items.map((e) => [`cal:${e.title}|${e.startKey}`, e]));
     const all = f.items.filter((i) => i.kind !== 'macro'); // they have their own section below
     const h = f.hero;
@@ -311,7 +333,7 @@ function createApp(deps) {
     for (const s of a.upcoming) {
       const opened = !s.openAt || s.openAt <= ctx.now;
       const when = `${T.mdw(s.dateKey)}${s.start}${s.end ? `–${s.end}` : ''}`;
-      const extra = s.conflict ? `跟「${s.conflict}」衝堂` : opened ? '' : `${T.mdw(T.dateKey(s.openAt))}${T.hm(s.openAt)} 開放預約`;
+      const extra = s.declined ? '這次不去' : s.conflict ? `跟「${s.conflict}」衝堂` : opened ? '' : `${T.mdw(T.dateKey(s.openAt))}${T.hm(s.openAt)} 開放預約`;
       item({
         title: s.name,
         subtitle: [when, s.location, extra].filter(Boolean).join(' · '),
@@ -382,6 +404,22 @@ function createApp(deps) {
       sw('locationOn', '寒假天氣跟著我走', '只在寒假用大概位置（約 3 公里）查天氣');
       sw('tapOpensApp', '小工具按鈕改成打開 App', '按了沒反應時再打開');
       sw('classicLarge', '大尺寸改回原本的版面', '不想每天換風格，或畫面怪怪的時候再打開');
+      if (deps.settings) {
+        const st = deps.settings();
+        section('提醒和自動換畫面');
+        const auto = (key, title, subtitle) => item({ title, subtitle, value: st.off[key] ? '關' : '開', valueColor: st.off[key] ? 'gray' : 'blue', onSelect: () => deps.saveSettings({ off: { ...st.off, [key]: !st.off[key] } }) });
+        auto('leave', '該出門了', '每天第一堂或考試，算好走路時間提醒');
+        auto('select', '選課提醒', '開始前 10 分鐘、截止前 1 小時');
+        auto('sunset', '夕陽預報', '70 分以上，日落前 40 分鐘');
+        auto('close', '收盤小卡', '收盤後第一次更新時傳一則');
+        auto('word', '天氣一句話', '前一晚 20:30，明天特別不一樣才傳');
+        auto('autoStyle', '風格跟著日子換', '考試前換成打王，節日換成當天的畫面');
+        const campus = ctx.cfg.campus || { dorms: {} };
+        const dorms = Object.keys(campus.dorms);
+        const dorm = st.dorm || campus.defaultDorm;
+        item({ title: '我住在', subtitle: '用來算走到教室要幾分鐘', value: campus.dorms[dorm] || '—', valueColor: 'blue', onSelect: () => deps.saveSettings({ dorm: dorms[(dorms.indexOf(dorm) + 1) % dorms.length] }) });
+        section('其他開關');
+      }
       const done = Object.keys(ctx.done || {}).length;
       if (done) item({ title: `恢復已完成的 ${done} 項`, subtitle: '只影響小工具，不會動到 iPhone 提醒事項', titleColor: 'blue', onSelect: () => deps.clearDone() });
     }

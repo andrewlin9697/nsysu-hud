@@ -2,7 +2,8 @@
 'use strict';
 // GitHub Actions entry: build _site/ (data/*.json for Pages) and _pending/pushes.json.
 // Usage: node scripts/data-job.js --tasks youbike,notices,course,activities [--force notices,course]
-// Env:   PAGES_BASE (default https://andrewlin9697.github.io/nsysu-hud), OUT_DIR, PENDING_FILE
+// Env:   PAGES_BASE (default https://andrewlin9697.github.io/nsysu-hud), OUT_DIR, PENDING_FILE,
+//        NTFY_TOPIC (secret, never printed; only read here, to see which reminders were refused)
 
 const path = require('path');
 const { runDataJob } = require('../src/actions/data-job');
@@ -23,6 +24,7 @@ async function main() {
     pagesBase: process.env.PAGES_BASE || undefined,
     outDir: process.env.OUT_DIR || path.join(root, '_site'),
     pendingFile: process.env.PENDING_FILE || path.join(root, '_pending', 'pushes.json'),
+    topic: process.env.NTFY_TOPIC || undefined,
   });
   if (!result.ok) process.exitCode = 1;
 }

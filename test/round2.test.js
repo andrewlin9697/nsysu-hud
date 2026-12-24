@@ -3,6 +3,7 @@
 // quick add, and which look the widget wears on special days.
 const test = require('node:test');
 const assert = require('node:assert/strict');
+require('../src/widget/hidden').clear(); // the rules are tested with everything visible
 const T = require('../src/lib/time');
 const { buildContext } = require('../src/widget/context');
 const { cleanState, applyAction } = require('../src/widget/state');

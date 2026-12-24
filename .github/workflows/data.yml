@@ -54,6 +54,8 @@ jobs:
           PAGES_BASE: ${{ steps.pages.outputs.base_url }}
           # 中山有些站台不送中繼憑證（見 config/nsysu-extra-ca.pem 開頭的說明）
           NODE_EXTRA_CA_CERTS: ${{ github.workspace }}/config/nsysu-extra-ca.pem
+          # 只用來讀「這次不去」：你在通知上按掉的提醒，就不會再排回去
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
           TASKS: ${{ (github.event_name == 'workflow_dispatch' && inputs.tasks != 'all' && inputs.tasks != 'auto') && inputs.tasks || 'notices,youbike,course,activities' }}
           FORCE: ${{ github.event_name == 'workflow_dispatch' && inputs.tasks != 'auto' && (inputs.tasks == 'all' && 'notices,course' || inputs.tasks) || '' }}
 

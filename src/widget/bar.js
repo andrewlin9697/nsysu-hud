@@ -2,6 +2,8 @@
 // The row of buttons along the bottom of the large widget. On the main view it opens a page, changes
 // the style or refreshes; on a page it switches between pages. The tools page has an icon. `look` adapts it to the style.
 
+const HIDDEN = require('./hidden');
+
 const TABS = [['main', '重點'], ['agenda', '行程'], ['class', '課表'], ['stocks', '台股'], ['weather', '天氣']];
 const HEIGHT = 28;
 
@@ -31,7 +33,7 @@ function addBar(ui, w, env, look = {}) {
     cell(`tab:${tab}`, name, (s, f) => ui.text(s, name, 12.5, f, { weight: 'semibold', scale: 0.8 }), tab === env.tab);
   }
   const symbol = (id, label, name, on) => cell(id, label, (s, f) => { ui.fill(s); ui.icon(s, name, 14, f); ui.fill(s); }, on, 32);
-  symbol('tab:tools', '工具', 'timer', env.tab === 'tools');
+  if (!HIDDEN.has('tools')) symbol('tab:tools', '工具', 'timer', env.tab === 'tools');
   if (main) symbol('style:next', '換風格', 'paintbrush.fill', false);
   symbol('refresh', '重新整理', 'arrow.clockwise', false);
   return line;

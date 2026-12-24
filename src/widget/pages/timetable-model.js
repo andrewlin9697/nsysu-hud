@@ -133,7 +133,7 @@ const partOf = (b) => (b.startMin < 12 * 60 ? 0 : b.startMin < 18 * 60 ? 1 : 2);
 function offOf(info) {
   if (info.classDay) return null;
   if (info.holiday) return { label: '放假', name: info.holiday.replace(/(?:補假|放假)$/, '') };
-  return { label: info.winterBreak ? '寒假' : info.beforeStart ? '還沒開學' : '', name: '' };
+  return { label: info.winterBreak ? info.breakName : info.beforeStart ? '還沒開學' : '', name: '' };
 }
 
 /**

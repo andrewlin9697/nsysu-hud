@@ -5,12 +5,16 @@
 
 const { createCanvas, estimate, clip } = require('../draw');
 const T = require('../../lib/time');
+const { xpFor, EXAM_XP } = require('../game');
+const { shelf } = require('../pages/tools-model');
+const loot = require('./rpg-loot');
 const MINI = require('./rpg-mini.json');
 
 const PX = 2; // one art pixel in points
 const CJK = /[\u2E80-\u9FFF]/;
 const INNER = 285; // text width inside a window on the narrowest phone
 const FILL = '#120A2A';
+const BAND = '#2A1C52'; // behind the student's own line: level, experience, days in a row
 const INK = '#140A26';
 const C = { white: '#FFFFFF', text: '#E9E3FF', dim: '#A99CDB', yellow: '#FFD23E', red: '#FF6B7E', orange: '#FFA64D', green: '#5BE584', cyan: '#5FD8F5' };
 
@@ -55,7 +59,7 @@ const files = (s) => [`rpg-bg-${s.bg}.png`, ...(s.who ? [`rpg-${s.who}.png`] : [
 // 3×5 and 5×7 letters, one string per row; only what the labels need.
 const SMALL = {
   0: '111101101101111', 1: '010110010010111', 2: '111001111100111', 3: '111001111001111', 4: '101101111001001', 5: '111100111001111', 6: '111100111101111', 7: '111001001010010', 8: '111101111101111', 9: '111101111001111',
-  L: '100100100100111', v: '000101101101010', H: '101101111101101', P: '111101111100100', E: '111100111100111', X: '101101010101101', '%': '101001010100101', '.': '000000000000010', '/': '001001010100100', ' ': '000000000000000',
+  L: '100100100100111', v: '000101101101010', H: '101101111101101', P: '111101111100100', E: '111100111100111', X: '101101010101101', '%': '101001010100101', '+': '000010111010000', '.': '000000000000010', '/': '001001010100100', ' ': '000000000000000',
 };
 const BIG = { B: '11110110111101111110110111101111110', O: '01110110111101111011110111101101110', S: '01111110001100001110000110001111110' };
 
@@ -111,56 +115,57 @@ function mini(ui, parent, name) {
 
 // ---------------------------------------------------------------- windows
 
-// A menu window: dark line, white line, violet line, stepped corners. Built from nine pieces, so the
-// frame stays whole on every widget width. draw(inner) fills the middle, h − 20 pt high.
-const EDGE = [['#0A0518', 0], ['#0A0518', 0.2], [C.white, 0.2], [C.white, 0.4], ['#5B4A94', 0.4], ['#5B4A94', 0.6], [FILL, 0.6], [FILL, 1]];
-const CORNER = ['..DDD', '.DWWW', 'DWWVV', 'DWVFF', 'DWVFF'];
-const CORNER_COLOR = { D: '#0A0518', W: C.white, V: '#5B4A94', F: FILL };
+// A menu window: dark line, white line, violet line, stepped corners. Built from pieces, so the frame
+// stays whole on every widget width. rows: [{ h, bg, draw(row) }] fill it from top to bottom; the
+// window is 12 pt higher than its rows.
+const LINE = ['#0A0518', C.white, '#5B4A94']; // one art pixel each, from outside to inside
+const CORNER = ['..DDD', '.DWWW', 'DWWVV'];
 
 function corners(ui) {
   return [[false, false], [true, false], [false, true], [true, true]].map(([fx, fy]) => {
-    const cv = canvas(ui, 5, 5);
-    for (const k of Object.keys(CORNER_COLOR)) {
+    const cv = canvas(ui, 5, 3);
+    LINE.forEach((hex, i) => {
       const runs = [];
-      CORNER.forEach((row, y) => [...row].forEach((ch, x) => { if (ch === k) runs.push([fx ? 4 - x : x, fy ? 4 - y : y, 1]); }));
-      pixels(ui, cv, runs, ui.c(CORNER_COLOR[k]));
-    }
+      CORNER.forEach((row, y) => [...row].forEach((ch, x) => { if (ch === 'DWV'[i]) runs.push([fx ? 4 - x : x, fy ? 2 - y : y, 1]); }));
+      pixels(ui, cv, runs, ui.c(hex));
+    });
     return cv.done();
   });
 }
 
-function frame(ui, parent, h, corner, draw) {
-  const { sc, c } = ui;
-  const edge = (p, o, dir) => {
-    const g = new sc.LinearGradient();
-    g.colors = EDGE.map(([hex]) => c(hex));
-    g.locations = EDGE.map(([, at]) => at);
+function frame(ui, parent, corner, rows) {
+  const { sc } = ui;
+  // dir: where the outside is. The sides also carry two pixels of the row's colour.
+  const edge = (p, o, dir, fill) => {
+    const line = fill ? [...LINE, fill, fill] : LINE;
+    const g = ui.gradient(line.flatMap((hex, i) => [[i / line.length, ui.c(hex)], [(i + 1) / line.length, ui.c(hex)]]));
     [g.startPoint, g.endPoint] = { t: [[0, 0], [0, 1]], b: [[0, 1], [0, 0]], l: [[0, 0], [1, 0]], r: [[1, 0], [0, 0]] }[dir].map(([x, y]) => new sc.Point(x, y));
     const s = ui.row(p, { ...o, gradient: g });
     ui.fill(s);
-    return s;
   };
-  const piece = (p, img) => { const i = p.addImage(img); i.imageSize = new sc.Size(10, 10); };
-  const box = ui.col(parent, { h });
-  const line = (a, b, dir) => { const r = ui.row(box, { h: 10 }); piece(r, corner[a]); edge(r, { h: 10 }, dir); piece(r, corner[b]); };
+  const piece = (p, img) => { const i = p.addImage(img); i.imageSize = new sc.Size(10, 6); };
+  const box = ui.col(parent);
+  const line = (a, b, dir) => { const r = ui.row(box, { h: 6 }); piece(r, corner[a]); edge(r, { h: 6 }, dir); piece(r, corner[b]); };
   line(0, 1, 't');
-  const mid = ui.row(box, { h: h - 20 });
-  edge(mid, { w: 10, h: h - 20 }, 'l');
-  draw(ui.col(mid, { h: h - 20, bg: c(FILL) }));
-  edge(mid, { w: 10, h: h - 20 }, 'r');
+  for (const { h, bg, draw } of rows) {
+    const r = ui.row(box, { h });
+    edge(r, { w: 10, h }, 'l', bg);
+    draw(ui.col(r, { h, bg: ui.c(bg) }));
+    edge(r, { w: 10, h }, 'r', bg);
+  }
   line(2, 3, 'b');
   return box;
 }
 
 // Segmented bar in a white frame. n segments of 4 pixels; two shades and a glint per segment.
-function gauge(ui, parent, value, n, ramp) {
-  const cv = canvas(ui, n * 5 + 3, 6);
-  const c = (x) => ui.c(x);
-  const wide = n * 5 + 3;
-  pixels(ui, cv, [[1, 0, wide - 2, 6], [0, 1, wide, 4]], c(C.white));
-  pixels(ui, cv, [[1, 1, wide - 2, 4]], c('#05020C'));
+const gaugeWidth = (n) => n * 5 + 3; // in art pixels
+function paintGauge(ui, cv, x, value, n, ramp) {
+  const c = (hex) => ui.c(hex);
+  const wide = gaugeWidth(n);
+  pixels(ui, cv, [[x + 1, 0, wide - 2, 6], [x, 1, wide, 4]], c(C.white));
+  pixels(ui, cv, [[x + 1, 1, wide - 2, 4]], c('#05020C'));
   const on = value <= 0 ? 0 : Math.max(1, Math.round(value * n));
-  const seg = (list, y, m) => list.map((i) => [2 + i * 5, y, 4, m]);
+  const seg = (list, y, m) => list.map((i) => [x + 2 + i * 5, y, 4, m]);
   const all = Array.from({ length: n }, (_, i) => i);
   pixels(ui, cv, seg(all.slice(on), 2, 2), c('#2A1F48'));
   const parts = ramp.length > 1 ? [all.slice(0, on).filter((i) => i < n * 0.7), all.slice(0, on).filter((i) => i >= n * 0.7)] : [all.slice(0, on)];
@@ -170,9 +175,22 @@ function gauge(ui, parent, value, n, ramp) {
     pixels(ui, cv, seg(list, 2, 2), c(base));
     pixels(ui, cv, seg(list, 4, 1), c(dark));
   });
+}
+function gauge(ui, parent, value, n, ramp) {
+  const cv = canvas(ui, gaugeWidth(n), 6);
+  paintGauge(ui, cv, 0, value, n, ramp);
   const img = parent.addImage(cv.done());
-  img.imageSize = new ui.sc.Size(wide * PX, 6 * PX);
+  img.imageSize = new ui.sc.Size(gaugeWidth(n) * PX, 6 * PX);
   return img;
+}
+
+// Small pixel letters with their shadow on a canvas that holds more. → width in art pixels
+const lettersWidth = (str) => glyphRuns(str, SMALL, 3, 5, 0, 0).width;
+function letters(ui, cv, str, x, y, color) {
+  const { runs, width } = glyphRuns(str, SMALL, 3, 5, x, y);
+  pixels(ui, cv, runs.map(([a, b, n]) => [a + 1, b + 1, n]), ui.c('#000000', 0.55));
+  pixels(ui, cv, runs, ui.c(color));
+  return width;
 }
 
 // The student thinks out loud: a pixel speech bubble whose tail points at the hero's head. 26 pt high.
@@ -229,6 +247,9 @@ const SAYS = {
   free: ['今天沒有怪', '適合發呆', '散步也算練功'],
   setup: ['新地圖還沒開', '選課選好了嗎'],
 };
+
+// Something was ticked off in the last minutes: → "+20！按我復原"
+const justDone = (env) => (env.state && env.state.lastDone ? `+${xpFor(env.state.lastDone.id)}！按我復原` : null);
 
 function saying(h, env) {
   const left = h.target ? (h.target - env.now) / 3600000 : h.days * 24;
@@ -287,7 +308,10 @@ function still(h) {
   return [h.big, '', h.kind === 'exam' ? (/全天/.test(h.when) ? '全天考試' : '就要開戰') : h.kind === 'free' ? '和平的一天' : h.label];
 }
 
-// List item → { tag, title, when, color }
+// What finishing it is worth: an exam pays when it is over, the rest when it is ticked off.
+const gainOf = (i) => (i.kind === 'exam' ? (i.tentative || /暫定/.test(i.type || '') ? 0 : EXAM_XP) : i.canDone ? xpFor(i.id) : 0);
+
+// List item → { tag, title, when, color, done: id to tick off, gain }
 function quest(i) {
   const late = i.overdue;
   const rest = i.id === 'date:break';
@@ -296,7 +320,7 @@ function quest(i) {
     tag: rest ? '補給' : i.id === 'date:term' ? '新章' : i.id === 'setup:term' ? '新章' : TAG[i.kind] || '任務',
     title: rest ? '寒假回血' : i.title, when,
     color: rest ? C.green : late || i.color === 'red' ? C.red : i.days <= 1 && !i.tentative ? C.orange : C.yellow,
-    url: i.url, tab: i.tab,
+    url: i.url, tab: i.tab, done: i.canDone ? i.id : null, gain: gainOf(i),
   };
 }
 
@@ -311,21 +335,23 @@ const RAMP = {
   good: [['#C8FFD2', '#46D977', '#1C8A4A']],
 };
 
-function header(ui, f, env, w, corner) {
+function header(ui, f, env, w, corner, plate) {
   const { c } = ui;
   const h = f.hero;
   const rest = h.kind === 'term' || h.kind === 'free';
-  frame(ui, w, 52, corner, (q) => {
+  const draw = (q) => {
+    ui.space(q, 2);
     const a = ui.row(q, { h: 21 });
     if (h.kind === 'exam') { label(ui, a, 'BOSS', C.yellow, true); ui.space(a, 9); } else {
       ui.text(a, HEAD[h.kind] || '任務', 13, c(rest ? C.green : C.yellow), { weight: 'heavy' });
       ui.space(a, 8);
     }
-    ui.text(a, fitted(h.kind === 'exam' || h.kind === 'opening' ? h.title : rest ? h.label : h.name, INNER - 105, 15, 0.62), 15, c(C.white), { weight: 'bold', scale: 0.6 });
+    ui.text(a, fitted(h.kind === 'exam' || h.kind === 'opening' ? h.title : rest ? h.label : h.name, INNER - 105 - (plate ? 20 : 0), 15, 0.62), 15, c(C.white), { weight: 'bold', scale: 0.6 });
+    ui.space(a, 8);
     ui.fill(a);
-    const term = env.ctx.term;
-    if (term && term.week) { ui.space(a, 8); label(ui, a, `Lv.${term.week}`, C.yellow); }
-    ui.fill(q);
+    const gain = gainOf(h);
+    if (plate) plateText(ui, a, plate);
+    else if (gain) label(ui, a, `+${gain}`, C.green);
     // HP: how much time is left (or, on holiday, how rested you are)
     const v = hp(h);
     const ramp = rest ? (v < 0.25 ? RAMP.low : v < 0.6 ? RAMP.mid : RAMP.good) : h.kind === 'exam' ? RAMP.enemy : RAMP.time;
@@ -335,12 +361,49 @@ function header(ui, f, env, w, corner) {
     gauge(ui, b, v, 21, ramp);
     ui.fill(b);
     label(ui, b, pct(v), C.text);
+    ui.fill(q);
     ui.tap(q, { url: h.url || env.link(h.tab) }, h.title);
-  });
+  };
+  frame(ui, w, corner, [{ h: 38, bg: FILL, draw }]);
 }
 
-// Between the windows (145 pt on the user's phone): countdown, thought and hero left, monster right.
-function picture(ui, f, env, w, s, haveBg) {
+// The monster's name, and for a class how many periods it takes. → [name, periods]
+function plateOf(h, s, env) {
+  if (!s.who || s.type === 'boss') return null;
+  return [s.open ? '門開了' : NAME[s.who], s.type === 'mob' ? periodsOf(h, env) : ''];
+}
+function plateText(ui, parent, [name, n]) {
+  ui.text(parent, name, 11.5, ui.c(C.yellow), { weight: 'bold', scale: 0.7 });
+  if (!n) return;
+  ui.space(parent, 6);
+  ui.text(parent, n, 11.5, ui.c(C.text), { weight: 'semibold', scale: 0.7 });
+}
+
+// The latest treasures and the chest of the next exam, where nothing big stands in the picture.
+const SLOT = { w: 43, h: 50, gap: 4 };
+const farOff = (h, env) => !!h.target && h.target - env.now >= 10 * 3600000; // "13:20:00" needs the room of the fourth
+function slotsOf(h, s, env) {
+  if (s.who && s.type !== 'mob') return [];
+  const { courses } = env.ctx;
+  return shelf(env.ctx.game, (courses && courses.courses) || [], { n: farOff(h, env) ? 3 : 4, max: 4.05 });
+}
+function drawSlots(ui, env, parent, list) {
+  const { c } = ui;
+  const line = ui.row(parent, { gap: SLOT.gap });
+  for (const x of list) {
+    const chest = x.kind === 'chest';
+    const q = ui.col(line, { w: SLOT.w, h: SLOT.h, r: 4, bg: c(FILL, 0.84), border: c(chest ? C.yellow : '#6E5BB0'), bw: chest ? 2 : 1.5 });
+    ui.space(q, 3);
+    ui.centered(q, (r) => loot.picture(ui, r, x.item, PX));
+    ui.fill(q);
+    ui.centered(q, (r) => ui.text(r, chest ? x.when : x.exam, 9.5, c(chest ? C.yellow : C.text), { weight: 'semibold', scale: 0.7 }));
+    ui.space(q, 3);
+    ui.tap(q, { url: env.link('tools') }, chest ? `寶箱：${x.name}` : x.name);
+  }
+}
+
+// Between the windows (144 pt on the user's phone): countdown, thought and hero left, monster right.
+function picture(ui, f, env, w, s, haveBg, slots) {
   const { c, sc } = ui;
   const h = f.hero;
   const line = ui.row(w, { align: 'bottom' });
@@ -348,7 +411,9 @@ function picture(ui, f, env, w, s, haveBg) {
   const hard = { color: c(h.kind === 'exam' || h.color === 'red' ? '#D81B3C' : '#4A2FB5'), radius: 0.01, x: 2, y: 2 };
   const soft = { color: c(INK), radius: 2, x: 0, y: 1 };
 
-  const a = ui.col(line, {});
+  // Beside the slots the words get just the room they need.
+  const left = ui.col(line, slots.length ? { w: farOff(h, env) ? 139 : 121 } : {});
+  const a = ui.col(left, {});
   ui.tap(a, go, h.title);
   ui.space(a, 5);
   const t = ui.row(a, { h: 31, align: 'bottom' });
@@ -364,30 +429,37 @@ function picture(ui, f, env, w, s, haveBg) {
   ui.space(u, 6);
   ui.text(u, h.target ? (h.kind === 'exam' && h.verb === '後開始' ? '後開戰' : h.verb) : note, 12, c(C.text), { weight: 'bold', shadow: soft, scale: 0.7 });
   ui.fill(u);
-  bubble(ui, a, saying(h, env));
-  ui.fill(a); // the student is part of the picture below the bubble
+  const said = justDone(env);
+  const b = ui.col(left, {});
+  bubble(ui, b, said || saying(h, env));
+  if (said) ui.tap(b, { id: 'undo' }, '復原', env.link('agenda'));
+  else ui.tap(b, go, h.title);
+  ui.fill(left); // the student is part of the picture below the bubble
   if (!haveBg) {
-    const me = ui.row(a, { h: 66 });
+    const me = ui.row(left, { h: 65 });
     ui.space(me, 4);
     mini(ui, me, 'hero');
     ui.fill(me);
   }
-  if (!s.who) return;
+  if (!s.who && !slots.length) return;
 
-  const b = ui.col(line, {});
-  ui.tap(b, go, h.title);
-  // Name plate, and for a class how many periods it takes.
-  if (s.type !== 'boss') {
-    ui.space(b, 6);
-    const r = ui.row(b, { h: 20 });
+  const m = ui.col(line, {});
+  const plate = plateOf(h, s, env);
+  if (slots.length) {
+    ui.space(m, 6);
+    const r = ui.row(m);
     ui.fill(r);
-    const plate = ui.row(r, { h: 20, pad: [0, 7, 0, 7], gap: 6, r: 4, bg: c(FILL, 0.78) });
-    ui.text(plate, s.open ? '門開了' : NAME[s.who], 11.5, c(C.yellow), { weight: 'bold', scale: 0.7 });
-    const n = s.type === 'mob' ? periodsOf(h, env) : '';
-    if (n) ui.text(plate, n, 11.5, c(C.text), { weight: 'semibold', scale: 0.7 });
+    drawSlots(ui, env, r, slots);
+  } else if (plate) {
+    ui.space(m, 6);
+    const r = ui.row(m, { h: 20 });
+    ui.fill(r);
+    plateText(ui, ui.row(r, { h: 20, pad: [0, 7, 0, 7], r: 4, bg: c(FILL, 0.78) }), plate);
   }
-  ui.fill(b);
-  const r = ui.row(b);
+  ui.fill(m);
+  if (!s.who) return;
+  const r = ui.row(m);
+  ui.tap(r, go, h.title);
   ui.fill(r);
   const img = env.art[`rpg-${s.who}.png`];
   if (img) r.addImage(img).imageSize = new sc.Size(...SIZE[s.type]);
@@ -396,43 +468,83 @@ function picture(ui, f, env, w, s, haveBg) {
   if (s.type !== 'boss') ui.space(r, s.type === 'mob' ? 32 : 12);
 }
 
-function message(ui, f, env, w, corner) {
+// The student's own line: level, experience to the next one, days in a row with something done.
+function status(ui, env, q) {
+  const g = env.ctx.game;
+  const [lv, xp, days] = [`Lv.${g.level}`, `${g.have}/${g.need}`, String(g.streak)];
+  const flame = loot.maps.flame[0].length;
+  const right = g.streak ? flame + 2 + lettersWidth(days) + 1 : flame; // in art pixels, before the words
+  const word = g.streak ? '天' : '打勾點火';
+  const free = Math.floor((INNER - right * PX - 3 - 11 * word.length - 8) / PX) - lettersWidth(lv) - lettersWidth(xp) - 7;
+  const n = Math.max(6, Math.min(14, Math.floor((free - 3) / 5)));
+  const a = ui.row(q, { h: 15 });
+  const width = lettersWidth(lv) + 3 + gaugeWidth(n) + 3 + lettersWidth(xp) + 1;
+  const cv = canvas(ui, width, 6);
+  let x = letters(ui, cv, lv, 0, 0, C.yellow) + 3;
+  paintGauge(ui, cv, x, g.need ? g.have / g.need : 0, n, RAMP.good);
+  x += gaugeWidth(n) + 3;
+  letters(ui, cv, xp, x, 0, C.text);
+  a.addImage(cv.done()).imageSize = new ui.sc.Size(width * PX, 6 * PX);
+  ui.space(a, 8);
+  ui.fill(a);
+  const fire = canvas(ui, right, 7);
+  loot.paint(ui, fire, 'flame', 0, 0, PX, g.alive ? null : ui.c('#6E5BB0'));
+  if (g.streak) letters(ui, fire, days, flame + 2, 1, g.alive ? C.white : C.dim);
+  a.addImage(fire.done()).imageSize = new ui.sc.Size(right * PX, 7 * PX);
+  ui.space(a, 3);
+  ui.text(a, word, 11, ui.c(g.alive ? C.white : C.dim), { weight: 'bold', scale: 0.8 });
+  ui.tap(q, { url: env.link('tools') }, '打王記分');
+}
+
+function checkbox(ui, parent) {
+  const cv = canvas(ui, 6, 6);
+  pixels(ui, cv, [[0, 0, 6], [0, 5, 6], [0, 1, 1, 4], [5, 1, 1, 4]], ui.c(C.white));
+  parent.addImage(cv.done()).imageSize = new ui.sc.Size(6 * PX, 6 * PX);
+}
+
+const ROW = 16.8; // a line of Chinese at 12 pt
+function orders(ui, f, env, q) {
   const { c } = ui;
   const h = f.hero;
-  frame(ui, w, 94, corner, (q) => {
-    const a = ui.row(q, { h: 21 });
-    const cv = canvas(ui, 5, 7);
-    pixels(ui, cv, [[0, 0, 1], [0, 1, 2], [0, 2, 3], [0, 3, 4], [0, 4, 3], [0, 5, 2], [0, 6, 1]], c(C.yellow));
-    const cur = a.addImage(cv.done());
-    cur.imageSize = new ui.sc.Size(10, 14);
-    ui.space(a, 6);
-    const [main, aside] = order(h);
-    ui.text(a, fitted(main, INNER - 16 - (aside ? Math.min(110, estimate(aside, 11)) + 6 : 0), 14.5, 0.64), 14.5, c(C.white), { weight: 'bold', scale: 0.62 });
-    if (aside) { ui.space(a, 6); ui.text(a, fitted(aside, 110, 11, 0.72), 11, c(h.placeNote === '教室有改' ? C.orange : C.dim), { weight: 'semibold', scale: 0.7 }); }
-    ui.fill(a);
-    ui.tap(a, { url: h.url || env.link(h.tab) }, h.title);
+  const a = ui.row(q, { h: 20.4 });
+  const cv = canvas(ui, 5, 7);
+  pixels(ui, cv, [[0, 0, 1], [0, 1, 2], [0, 2, 3], [0, 3, 4], [0, 4, 3], [0, 5, 2], [0, 6, 1]], c(C.yellow));
+  const cur = a.addImage(cv.done());
+  cur.imageSize = new ui.sc.Size(10, 14);
+  ui.space(a, 6);
+  const [main, aside] = order(h);
+  ui.text(a, fitted(main, INNER - 16 - (aside ? Math.min(110, estimate(aside, 11)) + 6 : 0), 14.5, 0.64), 14.5, c(C.white), { weight: 'bold', scale: 0.62 });
+  if (aside) { ui.space(a, 6); ui.text(a, fitted(aside, 110, 11, 0.72), 11, c(h.placeNote === '教室有改' ? C.orange : C.dim), { weight: 'semibold', scale: 0.7 }); }
+  ui.fill(a);
+  ui.tap(a, { url: h.url || env.link(h.tab) }, h.title);
 
-    const rows = f.items.map(quest);
-    const last = [];
-    const wx = f.weather;
-    if (wx) last.push({ tag: wx.need ? '裝備' : '天候', title: wx.need ? `雨傘　${wx.rain || ''}` : `${wx.text}　${wx.umbrella}`, when: wx.range, color: wx.need ? C.orange : C.cyan, tab: 'weather' });
-    const lines = [...rows.slice(0, 3 - last.length), ...last];
-    const more = (l) => { if (lines.length < 3) lines.splice(lines.length - last.length, 0, l); };
-    if (!rows.length) more({ tag: '任務', title: '目前沒有任務', when: '', color: C.yellow, tab: 'agenda' });
-    if (f.notice) more({ tag: '告示', title: String(f.notice.short).split(/ [-–—] /)[0], when: f.noticeCount > 1 ? `${f.noticeCount} 則` : '', color: C.yellow, url: f.notice.url });
-    const term = env.ctx.term;
-    if (term) more({ tag: '經驗', title: term.text || '這學期', when: `${term.week}／${term.total} 週`, color: C.cyan, tab: 'class' });
-    for (const l of lines.slice(0, 3)) {
-      const r = ui.row(q, { h: 17.6 });
-      ui.text(r, l.tag, 11, c(C.dim), { weight: 'bold' });
-      ui.space(r, 8);
-      ui.text(r, fitted(l.title, INNER - 38 - estimate(l.when, 12, 'bold'), 12, 0.78, 'semibold'), 12, c(C.text), { weight: 'semibold', scale: 0.74 });
-      ui.fill(r);
-      if (l.when) { ui.space(r, 6); ui.text(r, l.when, 12, c(l.color), { weight: 'bold' }); }
-      ui.tap(r, { url: l.url || env.link(l.tab || 'agenda') }, l.title);
-    }
-    ui.fill(q);
-  });
+  const rows = f.items.map(quest);
+  const last = [];
+  const wx = f.weather;
+  if (wx) last.push({ tag: wx.need ? '裝備' : '天候', title: wx.need ? `雨傘　${wx.rain || ''}` : `${wx.text}　${wx.umbrella}`, when: wx.range, color: wx.need ? C.orange : C.cyan, tab: 'weather' });
+  const lines = [...rows.slice(0, 3 - last.length), ...last];
+  const more = (l) => { if (lines.length < 3) lines.splice(lines.length - last.length, 0, l); };
+  if (!rows.length) more({ tag: '任務', title: '目前沒有任務', when: '', color: C.yellow, tab: 'agenda' });
+  if (f.notice) more({ tag: '告示', title: String(f.notice.short).split(/ [-–—] /)[0], when: f.noticeCount > 1 ? `${f.noticeCount} 則` : '', color: C.yellow, url: f.notice.url });
+  const term = env.ctx.term;
+  if (term) more({ tag: '旅程', title: term.text || '這學期', when: `${term.week}／${term.total} 週`, color: C.cyan, tab: 'class' });
+  for (const l of lines.slice(0, 3)) {
+    const r = ui.row(q, { h: ROW });
+    const s = ui.row(r, { w: 30, h: ROW });
+    if (l.done) {
+      checkbox(ui, s);
+      ui.tap(s, { id: `done:${l.done}` }, `完成：${l.title}`, env.link('agenda'));
+    } else ui.text(s, l.tag, 11, c(C.dim), { weight: 'bold' });
+    ui.fill(s);
+    const b = ui.row(r, { h: ROW });
+    ui.text(b, fitted(l.title, INNER - 38 - (l.gain ? 34 : 0) - estimate(l.when, 12, 'bold'), 12, 0.78, 'semibold'), 12, c(C.text), { weight: 'semibold', scale: 0.74 });
+    ui.space(b, 6);
+    ui.fill(b);
+    if (l.gain) { label(ui, b, `+${l.gain}`, C.green); if (l.when) ui.space(b, 7); }
+    if (l.when) ui.text(b, l.when, 12, c(l.color), { weight: 'bold' });
+    ui.tap(b, { url: l.url || env.link(l.tab || 'agenda') }, l.title);
+  }
+  ui.fill(q);
 }
 
 function skin(ui) {
@@ -449,12 +561,14 @@ function render(ui, f, env) {
   if (bg) w.backgroundImage = bg;
   else w.backgroundGradient = ui.gradient([[0, c('#1C1140')], [0.55, c('#3B2468')], [0.56, c('#241647')], [1, c('#140B2C')]]);
   const corner = corners(ui);
-  header(ui, f, env, w, corner);
-  picture(ui, f, env, w, s, !!bg);
-  message(ui, f, env, w, corner);
-  ui.space(w, 8);
+  // Until its picture is here, a bigger monster stands in and needs the room of the treasures.
+  const slots = s.who && !env.art[`rpg-${s.who}.png`] ? [] : slotsOf(f.hero, s, env);
+  header(ui, f, env, w, corner, slots.length ? plateOf(f.hero, s, env) : null);
+  picture(ui, f, env, w, s, !!bg, slots);
+  frame(ui, w, corner, [{ h: 15, bg: BAND, draw: (q) => status(ui, env, q) }, { h: 71, bg: FILL, draw: (q) => orders(ui, f, env, q) }]);
+  ui.space(w, 7);
   env.bar(w, BAR);
   return w;
 }
 
-module.exports = { art: (f, env) => files(stage(f.hero, env.day)), skin, render, stage, files, hp, periodsOf, CAST, SIZE };
+module.exports = { art: (f, env) => files(stage(f.hero, env.day)), skin, render, stage, files, hp, periodsOf, gainOf, slotsOf, CAST, SIZE };

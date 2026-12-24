@@ -1,0 +1,59 @@
+name: 設定課表
+# 選完課後：Actions →「設定課表」→ Run workflow → 貼上課號（用空格分開）。
+# 教室和時間從 NSYSU-OpenDev 的課程資料帶入，存進 repo；手機一天內會自動更新。
+
+on:
+  workflow_dispatch:
+    inputs:
+      codes:
+        description: 課號，用空格分開（例如 EE1004B PHY103E）
+        type: string
+        required: true
+      semester:
+        description: 學期
+        type: string
+        default: '1152'
+      dry_run:
+        description: 只看結果，不存檔
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: set-courses
+  cancel-in-progress: false
+
+jobs:
+  set-courses:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: 查課號、產生課表
+        env:
+          CODES: ${{ inputs.codes }}
+          SEMESTER: ${{ inputs.semester }}
+        run: node scripts/set-courses.js --codes "$CODES" --semester "$SEMESTER" ${{ inputs.dry_run && '--dry-run' || '' }}
+
+      - name: 重新打包、跑測試
+        if: ${{ !inputs.dry_run }}
+        run: npm run build && npm test
+
+      - name: 存進 repo
+        if: ${{ !inputs.dry_run }}
+        run: |
+          if git diff --quiet; then
+            echo "課表沒有變。"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -aqm "Set the timetable from course codes"
+          git push
