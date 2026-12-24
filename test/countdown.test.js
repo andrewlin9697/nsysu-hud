@@ -36,8 +36,8 @@ test('all-day events end at 00:00 the next day', () => {
   const e = C.normalizeEvent({ title: '考試', allDay: true, start: '2026-10-24', end: '2026-10-25' });
   assert.equal(e.lastKey, '2026-10-24');
   const items = (now) => C.countdownItems([{ title: '考試：BESTEP 說寫場', allDay: true, start: '2026-10-24', end: '2026-10-25' }], tp(now));
-  assert.equal(items('2026-10-24 23:59')[0].label, '今天');
-  assert.equal(items('2026-10-25 00:00').length, 0);
+  assert.equal(items('2026-10-24 17:59')[0].label, '今天');
+  assert.equal(items('2026-10-24 18:00').length, 0); // nobody sits an all-day exam in the evening
   // Some calendars use 23:59:59 for the end instead
   const e2 = C.normalizeEvent({ title: '考試', allDay: true, start: tp('2026-10-24'), end: new Date(tp('2026-10-25').getTime() - 1000) });
   assert.equal(e2.lastKey, '2026-10-24');

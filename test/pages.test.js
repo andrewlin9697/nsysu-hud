@@ -179,7 +179,7 @@ test('行程 in the winter break: days until term and key dates first, today and
 });
 
 test('行程 rows: dates, times, overdue, tentative, running and short titles', async () => {
-  const ctx = await ctxAt('2026-10-25T20:30');
+  const ctx = await ctxAt('2026-10-25T17:30');
   const all = agendaModel(ctx).groups.flatMap((g) => g.rows.map((r) => ({ ...rowText(r, g.key, ctx), id: r.id })));
   const row = (part) => all.find((r) => r.id.includes(part));
   assert.deepEqual([row('rem:r2').time, row('rem:r2').right, row('rem:r2').live], ['10/23', '已過期', null]);

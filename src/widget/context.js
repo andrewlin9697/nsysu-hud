@@ -141,6 +141,8 @@ function buildContext(now, cfg, data = {}) {
 
   const tomorrowBlocks = S.blocksForDate(tomorrow, courses, sem).map((b) => ({ ...b, dateKey: tomorrow, startAt: T.at(tomorrow, b.startMin), endAt: T.at(tomorrow, b.endMin) }));
   const events = Array.isArray(calendar.events) ? calendar.events : [];
+  // Copies of the timetable are copies on days off too (holidays, winter break).
+  const usual = (key) => (dayInfo(key, sem).afterTerm ? [] : S.blocksForWeekday(courses, T.weekdayOf(key)).map((b) => ({ ...b, startAt: T.at(key, b.startMin) })));
 
   const ctx = {
     now,
@@ -175,8 +177,8 @@ function buildContext(now, cfg, data = {}) {
     courseState: courseState || null,
     activities: safe(() => buildActivities(data.activities && data.activities.json, now, today, tomorrow), () => buildActivities(null)),
     agenda: {
-      today: safe(() => G.eventsOn(events, today, now, status.blocks), []),
-      tomorrow: safe(() => G.eventsOn(events, tomorrow, now, tomorrowBlocks), []),
+      today: safe(() => G.eventsOn(events, today, now, usual(today)), []),
+      tomorrow: safe(() => G.eventsOn(events, tomorrow, now, usual(tomorrow)), []),
       reminders: safe(() => G.dueReminders(data.reminders, now), []),
     },
     tomorrowBlocks,
