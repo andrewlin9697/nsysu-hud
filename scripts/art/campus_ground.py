@@ -127,7 +127,7 @@ def land():
     sand = rasterize(G.BEACH, (H, W))
     wet = np.exp(-distance_transform_edt(~rasterize(G.SEA, (H, W))) / PX / 9.0)[..., None]
     n = noise((H, W), 24, 5)[..., None]
-    dry = np.array([0.72, 0.60, 0.43]) * (0.86 + 0.28 * n); soaked = np.array([0.30, 0.25, 0.20])
+    dry = np.array([0.64, 0.51, 0.36]) * (0.86 + 0.28 * n); soaked = np.array([0.30, 0.25, 0.20])
     m = gaussian_filter(sand.astype(np.float32), 1.2)[..., None]
     a = a * (1 - m) + (dry * (1 - wet) + soaked * wet) * m
     a = a * (0.90 + 0.20 * noise((H, W), 60, 9)[..., None])
@@ -156,9 +156,9 @@ def sea():
     warp = (noise((H, W), 90, 3) - 0.5) * 22 + (noise((H, W), 22, 4) - 0.5) * 7
     breakup = noise((H, W), 60, 8)
     foam = np.zeros((H, W), np.float32)
-    for at, wide, strength, gap in ((3.5, 2.3, 0.95, 0.10), (12, 1.5, 0.80, 0.34), (25, 1.2, 0.62, 0.44), (44, 1.0, 0.42, 0.52)):
+    for at, wide, strength, gap in ((3.5, 2.4, 0.95, 0.06), (11, 1.7, 0.72, 0.36), (22, 1.5, 0.50, 0.47)):
         t = d - at - warp * (0.25 + at / 34)
-        foam = np.maximum(foam, np.exp(-(t / wide) ** 2) * strength * np.clip((breakup - gap) * 5, 0, 1))
+        foam = np.maximum(foam, np.exp(-(t / wide) ** 2) * strength * np.clip((breakup - gap) * 3.2, 0, 1) ** 1.5)
     foam *= near * water * (0.55 + 0.45 * noise((H, W), 7, 2))
     shallow = np.exp(-d / 34) * (0.35 + 0.65 * near)
     deep = np.array([0.010, 0.100, 0.165]); light = np.array([0.055, 0.33, 0.37])

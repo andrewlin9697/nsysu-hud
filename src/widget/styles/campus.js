@@ -1,5 +1,385 @@
 'use strict';
-// Placeholder until this style is finished.
-const bento = require('./bento');
+// 校園夜景: the real campus at night, seen from above the bay (scripts/art/campus.py). The building the
+// user has to go to blazes with light, dots of light mark the way from the dormitory, and ships bring
+// what comes next: the nearer to the beach, the sooner.
+// 該出門了 (leave): the same view for the minutes before the first class or exam, with other words.
 
-module.exports = { art: bento.art, skin: bento.skin, render: bento.render, leave: bento };
+const T = require('../../lib/time');
+const MAP = require('./campus-map.json'); // tenths of a point; made together with the pictures
+const { createCanvas, estimate, fitSize } = require('../draw');
+const { buildingOf, dormOf } = require('../leave');
+const { brief, itemName, em } = require('./shorten');
+
+const VERSION = 1; // same number as in campus.py; the phone keeps a picture for ever under its name
+const W = 352;
+const H = 351;
+const AMBER = '#FFC46B';
+const INK = '#1C1206';
+
+// sky: hill far, hill near; sea: shore, open water (for the pages, and until the picture is on the phone)
+const MOODS = {
+  night: { hill: ['#050B12', '#0C1B20'], sea: ['#0B1D38', '#040A18'], page: ['#0C1C33', '#071021'], bar: ['#0A1C2E', 0.84] },
+  dusk: { hill: ['#22345C', '#2A3F55'], sea: ['#223F70', '#0D1C3C'], page: ['#1A2E58', '#0C1733'], bar: ['#0C1B38', 0.84] },
+  rain: { hill: ['#0C1319', '#15222A'], sea: ['#13232F', '#070E16'], page: ['#13212D', '#0A121A'], bar: ['#0B171F', 0.86] },
+};
+const ORDER = ['night', 'dusk', 'rain'];
+const LIT = { EC: 'ec', CM: 'cm', IL: 'il' };
+const SAME = { SS: 'CM', SW: 'IL' }; // two codes, one building
+const pictureOf = (mood, spot) => `campus-${mood}${spot ? `-${LIT[spot]}` : ''}-${VERSION}.jpg`;
+const shipOf = (n) => `campus-ship-${n}-${VERSION}.png`;
+
+const at = ([x, y]) => [x / 10, y / 10];
+const isRain = (name) => /rain|drizzle|bolt/.test(name || '');
+
+// ---------------------------------------------------------------- what is where
+
+/** Where the way goes: { spot, dorm, room, note, name } or null when it isn't on campus. */
+function tripOf(ctx, h, leave) {
+  const campus = (ctx.cfg && ctx.cfg.campus) || {};
+  const place = leave ? leave.room : h.place;
+  const id = leave ? leave.to.id : buildingOf(place, campus);
+  const spot = SAME[id] || id;
+  if (!spot || !MAP.roof[spot]) return null;
+  const name = ((campus.buildings || {})[id] || {}).name || '';
+  const code = /[\u4E00-\u9FFF]?[A-Z]{2} ?\d{3,4}(?:[-–]\d+|[A-Z])?/.exec(String(place || '')); // "電資大樓 工EC 3014 教室" → "工EC 3014"
+  const dorm = (leave && leave.from) || (ctx.leave && ctx.leave.from) || dormOf(campus, ctx.settings);
+  return { spot, name, room: code ? code[0] : name || String(place), note: leave ? (leave.usualRoom ? '平常教室' : '') : h.placeNote || '', dorm: dorm && MAP.dorm[dorm.id] ? dorm.id : null };
+}
+
+const moodOf = (f, env) => (isRain(f.tempIcon) ? 'rain' : ORDER[Math.abs(env.day || 0) % ORDER.length]);
+
+// Boxes on the picture, in points. tip: where the little pointer ends; side: which edge it leaves from.
+function chipBox(text, note, tip, o) {
+  const w = Math.ceil(Math.max(estimate(text, o.size, 'bold'), note ? estimate(note, 9.5, 'semibold') : 0)) + o.pad * 2;
+  const h = o.h + (note ? 11 : 0);
+  if (tip[0] < 4 || tip[0] > W - 4) { // outside the picture: at the edge, pointing there
+    const left = tip[0] < 4;
+    return { x: left ? 22 : W - 22 - w, y: Math.min(Math.max(o.top, tip[1] - h / 2), 150), w, h, side: left ? 'left' : 'right', tip: [left ? 15 : W - 15, 0] };
+  }
+  const y = Math.max(o.top, tip[1] - 8 - h);
+  return { x: Math.min(Math.max(16, tip[0] - w / 2), W - 16 - w), y, w, h, side: 'down', tip: [tip[0], Math.max(tip[1] - 1, y + h + 5)] };
+}
+const cross = (a, b, gap = 3) => a.x < b.x + b.w + gap && b.x < a.x + a.w + gap && a.y < b.y + b.h + gap && b.y < a.y + a.h + gap;
+
+/** The room over its building and 「宿舍」 over the dormitory: { room, home } boxes that never touch. */
+function chips(trip) {
+  const home = trip.dorm ? chipBox('宿舍', '', at(MAP.dorm[trip.dorm]), { size: 11.5, pad: 7, h: 20, top: 16 }) : null;
+  const room = chipBox(trip.room, trip.note, at(MAP.roof[trip.spot]), { size: 14, pad: 10, h: 25, top: 38 });
+  if (home && cross(room, home)) {
+    if (room.side === 'down') home.y = Math.max(16, room.y - home.h - 8);
+    else room.y = home.y - room.h - 8 >= 38 ? home.y - room.h - 8 : home.y + home.h + 14;
+  }
+  return { room, home };
+}
+
+// ---------------------------------------------------------------- ships
+
+const LANES = [246, 270, 294]; // the water line of the first, second and third ship
+const LEFT = 197; // the words end here
+const SHIP = { w: 43, h: 29, half: 16.5, up: 14 }; // picture, half a hull, height above the water line
+
+// The water's edge right of the words, at a height.
+function shoreX(y) {
+  const s = MAP.shore;
+  for (let i = 1; i < s.length; i++) if (s[i][1] / 10 >= y) { const [[ax, ay], [bx, by]] = [s[i - 1], s[i]]; return (ax + ((bx - ax) * (y * 10 - ay)) / (by - ay)) / 10; }
+  return s[s.length - 1][0] / 10;
+}
+
+// "今天" / "14:55" / "明天" / "5 天" / "到 2/22"
+function whenOf(i) {
+  if (i.overdue) return '過期';
+  if (i.until) return i.until;
+  if (i.days <= 0) return i.time && i.time !== '23:59' ? i.time : '今天';
+  return `${i.tentative ? '約 ' : ''}${i.days === 1 ? '明天' : `${i.days} 天`}`;
+}
+
+/** Up to three things, soonest first. In the winter break the holiday's own dates go first. */
+function pickShips(f, ctx) {
+  const holiday = !!(ctx.todayInfo && ctx.todayInfo.winterBreak);
+  const rank = (i) => (i.kind === 'macro' || i.kind === 'market' ? 2 : holiday && !['date', 'ride', 'event'].includes(i.kind) ? 1 : 0);
+  const list = f.items.map((i, n) => ({ i, n })).sort((a, b) => rank(a.i) - rank(b.i) || a.n - b.n).slice(0, 3).map((x) => x.i);
+  return list.sort((a, b) => a.days - b.days || a.at - b.at);
+}
+
+/** → [{ item, name, when, ship: x, y, label: { x, w, align }, size }] */
+function fleet(items, courses) {
+  return items.map((item, n) => {
+    const y = LANES[n];
+    const shore = Math.min(shoreX(y), W - 12);
+    const when = whenOf(item);
+    const room = shore - 4 - LEFT - SHIP.half * 2 - 4;
+    let name = '';
+    for (const max of [5.2, 4.2, 3.2, 2.2]) { // the longest name that fits beside the ship
+      name = itemName(item, max, courses).replace(/^(寒假|暑假)開始$/, '$1');
+      if (estimate(`${name} ${when}`, 12, 'bold') <= room) break;
+    }
+    const text = `${name} ${when}`;
+    const size = fitSize(text, room, 12, 9.5, 'bold');
+    const w = Math.min(room, estimate(text, size, 'bold'));
+    // Today it lies at the beach, in six weeks it is far out.
+    const out = Math.min(1, Math.log(1 + Math.max(0, item.days)) / Math.log(43));
+    const near = shore - 5 - SHIP.half;
+    const x = near - out * (near - LEFT - SHIP.half);
+    const right = x + SHIP.half + 4 + w <= shore - 2; // the label goes to the side with room, the ship makes way if it must
+    const left = x - SHIP.half - 4 - w >= LEFT;
+    if (right) return { item, name, when, size, w, y, ship: x, label: x + SHIP.half + 4, align: 'left' };
+    if (left) return { item, name, when, size, w, y, ship: x, label: x - SHIP.half - 4, align: 'right' };
+    return out > 0.5 ? { item, name, when, size, w, y, ship: LEFT + SHIP.half, label: LEFT + SHIP.half * 2 + 4, align: 'left' } : { item, name, when, size, w, y, ship: near, label: near - SHIP.half - 4, align: 'right' };
+  });
+}
+
+// ---------------------------------------------------------------- drawing
+
+// Until the picture is on the phone: the same map as lines.
+function sketch(ui, cv, mood, spot) {
+  const { c } = ui;
+  const mix = (a, b, t) => `#${[1, 3, 5].map((i) => Math.round(parseInt(a.slice(i, i + 2), 16) * (1 - t) + parseInt(b.slice(i, i + 2), 16) * t).toString(16).padStart(2, '0')).join('')}`;
+  const bands = (y0, y1, a, b, n) => { for (let i = 0; i < n; i++) cv.rect(0, y0 + ((y1 - y0) * i) / n, W, (y1 - y0) / n + 0.5, c(mix(a, b, i / (n - 1)))); };
+  bands(0, 200, mood.hill[0], mood.hill[1], 20);
+  const coast = MAP.coast.slice(0, -1).map(at);
+  const line = coast.map(([x, y], i) => [i ? 'L' : 'M', x, y]);
+  cv.fill([...line, ['L', 420, 420], ['L', -60, 420], ['Z']], c(mood.sea[0]));
+  for (let i = 0; i < 12; i++) cv.rect(0, 235 + i * 10, W, 10.5, c(mood.sea[1], 0.06 + i * 0.05));
+  cv.line(line.slice(0, -2), c('#8FB6E8', 0.16), 6);
+  cv.line(line.slice(0, -2), c('#A9CBF2', 0.55), 1.2);
+  for (const s of MAP.shapes) {
+    const p = s.map(at).map(([x, y], i) => [i ? 'L' : 'M', x, y]);
+    cv.fill([...p, ['Z']], c('#16304A', 0.9));
+    cv.line([...p, ['Z']], c(AMBER, 0.62), 0.9);
+  }
+  if (spot) { const [x, y] = at(MAP.roof[spot]); for (const [r, a] of [[46, 0.05], [32, 0.07], [20, 0.12], [10, 0.25]]) cv.circle(x, y, r, c('#FFB45C', a)); }
+}
+
+// The light over buildings that have no picture of their own.
+function beam(ui, cv, [x, y]) {
+  const { c } = ui;
+  for (const [w, a] of [[24, 0.035], [15, 0.06], [8, 0.13], [3.4, 0.42]]) for (let i = 0; i < 9; i++) cv.rect(x - w / 2, y - (y / 9) * (i + 1), w, y / 9 + 0.2, c('#FFD08A', a * (1 - i / 10)));
+  const oval = (r, a) => { cv.g.setFillColor(c('#FFD79A', a)); const S = cv.S; cv.g.fillEllipse(new ui.sc.Rect((x - r) * S, (y - r * 0.46) * S, r * 2 * S, r * 0.92 * S)); };
+  for (const [r, a] of [[17, 0.10], [11, 0.22], [5.5, 0.85]]) oval(r, a);
+}
+
+function route(ui, cv, dots) {
+  const { c } = ui;
+  if (!dots || dots.length < 2) return;
+  const seen = [];
+  for (const [x, y, hidden] of dots) { if (hidden) seen.push([]); else { if (!seen.length) seen.push([]); seen[seen.length - 1].push([x / 10, y / 10]); } }
+  for (const s of seen) if (s.length > 1) { const p = s.map(([x, y], i) => [i ? 'L' : 'M', x, y]); cv.line(p, c('#FF9F3D', 0.16), 7); cv.line(p, c('#FFB14A', 0.26), 3.6); }
+  for (const [x, y, hidden] of dots) {
+    if (hidden) cv.circle(x / 10, y / 10, 0.85, c('#FFDDA3', 0.55)); // behind a building
+    else { cv.circle(x / 10, y / 10, 1.9, c('#3A1E00', 0.45)); cv.circle(x / 10, y / 10, 1.4, c('#FFF0CF')); }
+  }
+}
+
+function chip(ui, cv, b, text, note, o) {
+  const { c } = ui;
+  const mid = b.y + b.h / 2;
+  const point = b.side === 'down' ? (g) => { const x = Math.min(Math.max(b.tip[0], b.x + 12), b.x + b.w - 12); return [['M', x - 6 - g, b.y + b.h - 1], ['L', x + 6 + g, b.y + b.h - 1], ['L', b.tip[0], b.tip[1] + g], ['Z']]; }
+    : (g) => { const edge = b.side === 'left' ? b.x + 1 : b.x + b.w - 1; return [['M', edge, mid - 6 - g], ['L', edge, mid + 6 + g], ['L', b.tip[0] + (b.side === 'left' ? -g : g), mid], ['Z']]; };
+  for (const [g, a] of [[3, 0.10], [1.6, 0.18]]) cv.round(b.x - g, b.y - g + 1.2, b.w + g * 2, b.h + g * 2, o.r + g, c('#000812', a));
+  cv.fill(point(0.8), c('#000812', 0.22));
+  cv.round(b.x, b.y, b.w, b.h, o.r, c(o.bg));
+  cv.fill(point(0), c(o.bg));
+  cv.text(text, b.x + b.w / 2, b.y + (o.h - o.size * 1.21) / 2 + (note ? 0.5 : 0), { size: o.size, color: c(o.fg), weight: 'bold', align: 'center', w: b.w + 6 });
+  if (note) cv.text(note, b.x + b.w / 2, b.y + o.h - 3.6, { size: 9.5, color: c(o.fg, 0.82), weight: 'semibold', align: 'center', w: b.w + 6 });
+}
+
+// A ship by hand, while its picture is missing.
+function boat(ui, cv, x, y) {
+  const { c } = ui;
+  cv.fill([['M', x - 15, y - 5], ['L', x + 16, y - 5], ['L', x + 11, y], ['L', x - 12, y], ['Z']], c('#2B5B86'));
+  cv.round(x - 10, y - 10, 11, 5.4, 1, c('#FFE2B0'));
+  cv.circle(x - 5, y - 13, 1.3, c('#FFF4DC'));
+  for (const [dx, w] of [[-10, 11], [-7, 6]]) cv.rect(x + dx, y + 2 + (w === 6 ? 2.6 : 0), w, 1, c('#FFD08A', 0.35));
+}
+
+// The whole picture on one canvas.
+function paint(ui, f, env, trip, ships) {
+  const { c } = ui;
+  const { Rect } = ui.sc;
+  const mood = moodOf(f, env);
+  const cv = createCanvas(ui, W, H, { opaque: true });
+  const base = env.art[pictureOf(mood)];
+  if (base) cv.g.drawImageInRect(base, new Rect(0, 0, cv.g.size.width, cv.g.size.height));
+  else sketch(ui, cv, MOODS[mood], trip && trip.spot);
+  if (trip) {
+    const lit = base && LIT[trip.spot] && env.art[pictureOf(mood, trip.spot)];
+    const [x, y] = at(MAP.roof[trip.spot]);
+    if (lit) cv.g.drawImageInRect(lit, new Rect(...MAP.lit[trip.spot]));
+    else if (x > 4 && x < W - 4) beam(ui, cv, [x, y]);
+    if (trip.dorm) route(ui, cv, MAP.routes[trip.dorm][trip.spot]);
+  }
+  ships.forEach((s, n) => {
+    const img = env.art[shipOf(n + 1)];
+    if (img) cv.image(img, s.ship - SHIP.w / 2, s.y - SHIP.h / 2 - 5, SHIP.w, SHIP.h);
+    else boat(ui, cv, s.ship, s.y);
+    const o = { size: s.size, weight: 'bold', align: s.align, w: s.w + 8 };
+    for (const [dx, dy, a] of [[0, 1, 0.75], [0.7, 0.3, 0.35], [-0.7, 0.3, 0.35]]) cv.text(`${s.name} ${s.when}`, s.label + dx, s.y - s.size + dy, { ...o, color: c('#000C18', a) });
+    cv.text(`${s.name} ${s.when}`, s.label, s.y - s.size, { ...o, color: c(s.item.color === 'red' || s.item.overdue ? '#FFB3A6' : '#FFFFFF') });
+  });
+  if (trip) {
+    const b = chips(trip);
+    if (b.home) chip(ui, cv, b.home, '宿舍', '', { size: 11.5, h: 20, r: 6.5, bg: '#FFFFFF', fg: '#10202C' });
+    chip(ui, cv, b.room, trip.room, trip.note, { size: 14, h: 25, r: 8, bg: AMBER, fg: INK });
+  }
+  return cv.done();
+}
+
+// ---------------------------------------------------------------- the widget
+
+const barLook = (m) => ({ bg: m.bar, fg: '#FFE9C9', onBg: AMBER, onFg: INK });
+
+function skin(ui, env) {
+  const { c } = ui;
+  const m = MOODS[moodOf(env.ctx.focus, env)];
+  return {
+    bg: c(m.page[1]), gradient: ui.gradient([[0, c(m.page[0])], [1, c(m.page[1])]]), card: c('#8FB6E8', 0.12),
+    text: c('#FFFFFF'), sec: c('#DCE8F6', 0.80), ter: c('#C6D6EA', 0.58), accent: c(AMBER), bar: { ...barLook(m), bg: ['#8FB6E8', 0.15] },
+  };
+}
+
+function art(f, env, leave) {
+  const mood = moodOf(f, env);
+  const trip = tripOf(env.ctx, f.hero, leave);
+  const out = [pictureOf(mood)];
+  if (trip && LIT[trip.spot]) out.push(pictureOf(mood, trip.spot));
+  if (!leave) pickShips(f, env.ctx).forEach((_, n) => out.push(shipOf(n + 1)));
+  return out;
+}
+
+// Date on the left, umbrella and temperature on the right.
+function topRow(ui, w, f, env) {
+  const { c } = ui;
+  const shadow = { color: c('#000A14', 0.8), radius: 3, y: 1 };
+  const top = ui.row(w, { h: 17 });
+  const date = ui.row(top);
+  ui.tap(date, { url: env.link('agenda') }, '行程');
+  ui.text(date, f.date, 13, c('#FFFFFF'), { weight: 'semibold', shadow });
+  ui.fill(top);
+  const wx = f.weather;
+  const temp = f.temp || (wx && wx.range);
+  if (!temp && !(wx && wx.need)) return;
+  const sky = ui.row(top, { gap: 4 });
+  ui.tap(sky, { url: env.link('weather') }, '天氣');
+  if (wx && wx.need) {
+    ui.icon(sky, 'umbrella.fill', 12, c('#A9D3FF'));
+    ui.text(sky, wx.day === '明天' ? '明天帶傘' : '帶傘', 12, c('#D5E9FF'), { weight: 'semibold', shadow });
+    if (temp) ui.space(sky, 4);
+  }
+  const icon = f.temp ? f.tempIcon : wx && wx.icon;
+  if (temp && icon) ui.icon(sky, icon, 13, c(isRain(icon) ? '#A9D3FF' : /sun|moon/.test(icon) ? '#FFE0A3' : '#E4EDF6'));
+  if (temp) ui.text(sky, temp, 13, c('#FFFFFF'), { weight: 'semibold', shadow });
+}
+
+/**
+ * The words at the bottom left. o: { label, icon, target, verb, big, unit, bigColor, title, sub, open, name, side(col) }
+ * They are native text, so they stay sharp and the countdown runs by itself.
+ */
+function words(ui, w, env, o) {
+  const { c } = ui;
+  const shadow = (radius, a = 0.85) => ({ color: c('#00060E', a), radius, y: 1 });
+  const row = ui.row(w, { align: 'bottom' });
+  const left = ui.col(row, { w: LEFT - 16 });
+  ui.tap(left, o.open, o.name);
+  const line = ui.row(left, { gap: 6 });
+  const amber = c(AMBER);
+  if (o.icon) ui.icon(line, o.icon, 13, amber);
+  const s = { weight: 'semibold', shadow: shadow(3) };
+  if (o.target) {
+    const clock = ui.timerWidth(o.target, env.now, 12.5);
+    const room = LEFT - 16 - (o.icon ? 19 : 0) - 6 - clock - 3;
+    const verb = estimate(o.label, 12.5, 'semibold') + estimate(o.verb, 12.5, 'semibold') <= room ? o.verb : '後';
+    const label = estimate(o.label, 12.5, 'semibold') + estimate(verb, 12.5, 'semibold') > room ? ui.row(line, { w: Math.max(40, Math.floor(room - estimate(verb, 12.5, 'semibold'))) }) : line;
+    ui.text(label, o.label, 12.5, amber, s);
+    const count = ui.row(line, { gap: 3 });
+    ui.timer(count, o.target, env.now, 12.5, amber, { ...s, w: clock });
+    ui.text(count, verb, 12.5, amber, s);
+  } else ui.text(line, [o.label, o.when].filter(Boolean).join('　'), 12.5, amber, s);
+  const size = o.sub ? 52 : 60;
+  const big = ui.row(left, { align: 'bottom', gap: 4 });
+  ui.text(big, o.big, size, o.bigColor || c('#FFFFFF'), { weight: 'bold', scale: 0.5, shadow: shadow(9, 0.7) });
+  if (o.unit) ui.text(ui.col(big, { pad: [0, 0, 9, 0] }), o.unit, 20, o.bigColor || c('#FFFFFF'), { weight: 'bold', shadow: shadow(6, 0.7) });
+  ui.text(left, o.title, 16, c('#FFFFFF'), { weight: 'bold', scale: 0.6, shadow: shadow(4) });
+  if (o.sub) { ui.space(left, 1); ui.text(left, o.sub, 12.5, c('#FFFFFF', 0.92), { weight: 'medium', scale: 0.7, shadow: shadow(3) }); }
+  if (o.side) o.side(row);
+  else ui.fill(row);
+}
+
+function frame(ui, f, env, trip, ships, body) {
+  const m = MOODS[moodOf(f, env)];
+  const w = new ui.sc.ListWidget();
+  w.backgroundColor = ui.c(m.sea[1]);
+  w.backgroundImage = paint(ui, f, env, trip, ships);
+  w.setPadding(15, 16, 12, 16);
+  body(w);
+  ui.space(w, 8);
+  env.bar(w, barLook(m));
+  return w;
+}
+
+// The map between the date and the words opens the same as the words do.
+function sky(ui, w, open, title) {
+  const map = ui.col(w);
+  ui.tap(map, open, title);
+  ui.fill(map);
+  ui.fill(ui.row(map));
+}
+
+function render(ui, f, env) {
+  const { ctx } = env;
+  const h = f.hero;
+  const courses = (ctx.courses && ctx.courses.courses) || [];
+  const trip = tripOf(ctx, h);
+  const ships = fleet(pickShips(f, ctx), courses);
+  const open = { url: h.url || env.link(h.tab) };
+  // A place that isn't on this map is written under the title; on campus the label over the building says it.
+  const elsewhere = trip || !h.place ? '' : `${h.place}${h.placeNote ? `（${h.placeNote}）` : ''}`;
+  return frame(ui, f, env, trip, ships, (w) => {
+    topRow(ui, w, f, env);
+    sky(ui, w, open, h.title);
+    words(ui, w, env, {
+      label: h.label, target: h.target, verb: h.verb, when: h.when && h.when !== h.big ? h.when : '', big: h.big, unit: h.unit, title: brief(h.title, 11, courses, 'bold'), sub: elsewhere, open, name: h.title,
+      side: ships.length ? (row) => {
+        ui.fill(row);
+        const col = ui.col(row, { w: W - 32 - (LEFT - 16) - 4 });
+        ships.forEach((s) => { const q = ui.row(col, { h: 24 }); ui.tap(q, { url: s.item.url || env.link(s.item.tab) }, s.item.title); ui.fill(q); });
+      } : null,
+    });
+  });
+}
+
+// ---------------------------------------------------------------- 該出門了
+
+const leave = {
+  art: (f, env) => art(f, env, env.ctx.leave),
+  skin,
+  render(ui, f, env) {
+    const { ctx } = env;
+    const l = ctx.leave;
+    const trip = l && tripOf(ctx, f.hero, l);
+    if (!trip) return render(ui, f, env);
+    const { c } = ui;
+    const courses = (ctx.courses && ctx.courses.courses) || [];
+    const open = { url: env.link(l.kind === 'exam' ? 'agenda' : 'class') };
+    const soon = l.active || l.late;
+    const wx = f.weather;
+    return frame(ui, f, env, trip, [], (w) => {
+      topRow(ui, w, { ...f, weather: wx && wx.need ? { ...wx, need: false } : wx }, env);
+      sky(ui, w, open, l.title);
+      words(ui, w, env, {
+        icon: 'figure.walk', label: l.late ? '該出門了' : soon ? '快出門' : '出門時間', target: l.late ? l.startAt : l.at, verb: l.late ? (l.kind === 'exam' ? '後考試' : '後上課') : '後出門',
+        big: T.hm(l.at), bigColor: c(AMBER), title: `走到${trip.name} ${l.minutes} 分鐘`, sub: `${l.start} ${brief(l.title, 7.4, courses, 'medium')}　${trip.room}`, open, name: l.title,
+        side: wx && wx.need ? (row) => {
+          ui.fill(row);
+          const col = ui.col(row, { gap: 4 });
+          ui.tap(col, { url: env.link('weather') }, '天氣');
+          const pill = ui.row(col, { gap: 5, h: 30, pad: [0, 11, 0, 12], r: 15, bg: c('#A9D3FF') });
+          ui.icon(pill, 'umbrella.fill', 16, c('#0A2036'));
+          ui.text(pill, '帶傘', 15, c('#0A2036'), { weight: 'bold' });
+          if (wx.rain) ui.text(col, `${wx.day === '明天' ? '明天 ' : ''}${wx.rain}`, 11, c('#D5E9FF'), { weight: 'medium', shadow: { color: c('#00060E', 0.85), radius: 3, y: 1 } });
+        } : null,
+      });
+    });
+  },
+};
+
+module.exports = { art: (f, env) => art(f, env), skin, render, leave, tripOf, chips, fleet, pickShips, whenOf, shoreX, moodOf, pictureOf, shipOf, MOODS, ORDER, LIT, LEFT, SHIP, LANES };

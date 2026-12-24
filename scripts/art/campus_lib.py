@@ -127,13 +127,13 @@ def camera(loc, target, lens, shift=(0, 0)):
     return o
 
 
-def render(path, size, pct, samples, threads=2, limit=0, seed=0, clamp=6.0, transparent=False, region=None):
+def render(path, size, pct, samples, threads=2, limit=0, seed=0, clamp=6.0, transparent=False, region=None, denoise=True):
     """Linear light, half floats, denoised."""
     s = bpy.context.scene; r = s.render; c = s.cycles
     r.resolution_x, r.resolution_y = size; r.resolution_percentage = pct
     r.threads_mode = 'FIXED'; r.threads = threads; r.film_transparent = transparent
     c.device = 'CPU'; c.samples = samples; c.use_adaptive_sampling = True; c.adaptive_threshold = 0.012
-    c.use_denoising = True; c.denoiser = 'OPENIMAGEDENOISE'; c.denoising_input_passes = 'RGB_ALBEDO_NORMAL'; c.denoising_prefilter = 'ACCURATE'
+    c.use_denoising = denoise; c.denoiser = 'OPENIMAGEDENOISE'; c.denoising_input_passes = 'RGB_ALBEDO_NORMAL'; c.denoising_prefilter = 'ACCURATE'
     c.max_bounces = 5; c.diffuse_bounces = 2; c.glossy_bounces = 3; c.transmission_bounces = 2; c.transparent_max_bounces = 8
     c.caustics_reflective = c.caustics_refractive = False; c.sample_clamp_indirect = clamp; c.sample_clamp_direct = 0; c.time_limit = limit; c.use_light_tree = True; c.seed = seed
     s.view_settings.view_transform = 'Raw' if 'Raw' in [v.name for v in s.view_settings.bl_rna.properties['view_transform'].enum_items] else 'Standard'
