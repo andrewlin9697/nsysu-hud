@@ -1,9 +1,9 @@
-// NSYSU-HUD 主程式 v1.0.0（build 1928d40f39）
+// NSYSU-HUD 主程式 v1.0.0（build f26dca0f77）
 // 這個檔案是 `npm run build` 自動產生的，請不要直接修改；原始碼在 src/。
 // 安裝：只要把 install/HUD-Loader.js 貼到 Scriptable，它會自動下載並每天更新這個檔案。
 // https://github.com/andrewlin9697/nsysu-hud
 'use strict';
-const __HUD_BUILD__ = {"version":"1.0.0","hash":"1928d40f39"};
+const __HUD_BUILD__ = {"version":"1.0.0","hash":"f26dca0f77"};
 const __HUD_MODULES__ = {
 "config/courses.json": [function (module, exports, require) {
 module.exports = {"_source":"NSYSU-OpenDev NSYSUCourseAPI 1151/20261021_160131/all.json（2026-10-22 取得），課號與教室已核對","semester":"1151","timezone":"Asia/Taipei","periods":{"1":["08:10","09:00"],"2":["09:10","10:00"],"3":["10:10","11:00"],"4":["11:10","12:00"],"5":["13:10","14:00"],"6":["14:10","15:00"],"7":["15:10","16:00"],"8":["16:10","17:00"],"9":["17:10","18:00"],"C":["12:10","13:00"]},"courses":[{"id":"EE1700B","name":"數位系統設計","short":"數位設計","nameEn":"Design of Digital Systems","teacher":"王朝欽","weekday":1,"periods":"234","room":"工EC 3009","building":"EC"},{"id":"CHEM115","name":"學術英語：化學實驗寫作與表達","short":"英語化學","nameEn":"Academic Writing for Experimental Reports in Chemistry","teacher":"傅安德","weekday":1,"periods":"567","room":"西SW 1007","building":"SW"},{"id":"GENL0001J","name":"中文思辨與表達（一）","short":"中文思辨","nameEn":"Critical Thinking and Expression in Chinese (I)","teacher":"陳明聖","weekday":2,"periods":"234","room":"醫IL 3017","building":"IL"},{"id":"GESP408","name":"國際商務領導英語（高級）","short":"商務英文","nameEn":"English for International Business Leadership (Advanced)","teacher":"傅安德","weekday":2,"periods":"567","room":"管CM 1019","building":"CM"},{"id":"EE1300B","name":"計算機概論","short":"計概","nameEn":"Introduction to Computers","teacher":"翁愷貽","weekday":3,"periods":"234","room":"工EC 2002","building":"EC"},{"id":"EE1301B","name":"計算機程式","short":"C++","nameEn":"Computer Programming","teacher":"魏家博","weekday":4,"periods":"234","room":"工EC 3014","building":"EC"},{"id":"EE1003B","name":"微積分（一）","short":"微積分","nameEn":"Calculus (I)","teacher":"陳美如","weekday":5,"periods":"234","room":"工EC 2011","building":"EC"},{"id":"PHY102E","name":"普通物理（一）","short":"普物","nameEn":"General Physics (I)","teacher":"岩本祥","weekday":5,"periods":"567","room":"工EC 3013","building":"EC"}],"buildingToYouBike":{"EC":"501209051","CM":"501209039","SW":"501209070","IL":"501209052","_note":"EC=工學院、CM=管理學院（社科院與管院之間的站）。SW、IL 沒有確認過最近的站，先用西灣藝廊、圖資大樓，之後可改。"}};
@@ -2137,6 +2137,7 @@ function listItems(ctx, counted) {
     if (s && !(o && o.id === s.id)) out.push(makeItem({ id: `act:${s.id}`, kind: 'activity', title: s.name, key: s.dateKey, time: s.start, at: s.startAt, place: s.location, color: 'secondary', url: booking, note: A.spotsText(s) || null }, ctx));
   }
   for (const n of ctx.notices.deadlines || []) {
+    if ((n.same || []).some((id) => ctx.done[`notice:${id}`])) continue; // ticked off as the other office's post
     out.push(makeItem({ id: `notice:${n.id}`, kind: 'notice', title: n.short, key: n.deadline, at: T.at(n.deadline, '23:59'), url: n.url, note: n.group, done: true, color: T.diffDays(ctx.today, n.deadline) <= 2 ? 'orange' : 'secondary' }, ctx));
   }
   const nc = ctx.status.next;
@@ -3834,13 +3835,34 @@ function recentVisible(feed, now) {
   return F.recentNotices(feed, now).filter((n) => !n.hidden).map((n) => ({ ...n, short: shortTitle(n.title) }));
 }
 
-// Visible notices whose deadline is still ahead, soonest first.
+// What a title is about, without numbers, punctuation and words every notice uses.
+const GENERIC = /國立中山大學|中山大學|本校|校內|學年度|獎學金|申請|公告|截止|報名|甄選|受理|資訊|計畫|活動|簡章|[年月日第屆次]/g;
+const topic = (title) => String(title || '').toLowerCase().replace(/[^a-z\u3400-\u9fff]/g, '').replace(GENERIC, '');
+
+// Two offices often post the same thing: same deadline and mostly the same words.
+function sameThing(a, b) {
+  if (a.deadline !== b.deadline) return false;
+  const [x, y] = [topic(a.title), topic(b.title)].sort((p, q) => p.length - q.length);
+  const enough = Math.max(5, Math.ceil(x.length / 2));
+  for (let i = 0; i + enough <= x.length; i++) if (y.includes(x.slice(i, i + enough))) return true;
+  return false;
+}
+
+// Visible notices whose deadline is still ahead, soonest first; the same thing posted twice is listed
+// once, with the other post's id in `same`.
 function deadlines(feed, today, days = 45) {
   const items = feed && Array.isArray(feed.items) ? feed.items : [];
-  return items
+  const out = [];
+  const list = items
     .filter((n) => n && n.title && n.url && !n.hidden && /^\d{4}-\d{2}-\d{2}$/.test(String(n.deadline || '')) && n.deadline >= today && T.diffDays(today, n.deadline) <= days)
     .map((n) => ({ ...n, short: shortTitle(n.title) }))
-    .sort((a, b) => a.deadline.localeCompare(b.deadline));
+    .sort((a, b) => a.deadline.localeCompare(b.deadline) || a.short.length - b.short.length);
+  for (const n of list) {
+    const twin = out.find((x) => sameThing(x, n));
+    if (twin) twin.same.push(n.id);
+    else out.push({ ...n, same: [] });
+  }
+  return out;
 }
 
 module.exports = { shortTitle, recentVisible, deadlines };
@@ -3873,31 +3895,28 @@ function render(ui, env, skin) {
 module.exports = { render };
 }, {"./pages/look":"src/widget/pages/look.js","./pages/parts":"src/widget/pages/parts.js","./pages/agenda":"src/widget/pages/agenda.js","./pages/timetable":"src/widget/pages/timetable.js"}],
 
-"src/widget/pages/agenda.js": [function (module, exports, require) {
+"src/widget/pages/agenda-model.js": [function (module, exports, require) {
 'use strict';
-// 行程: today and tomorrow, then what comes after. It draws the same ranked list as the main view
-// (ctx.focus), so nothing is missing or listed twice. Classes are folded into one line per day.
+// What the 行程 page shows, worked out from the context: the same ranked list as the main view
+// (ctx.focus), so nothing is missing or listed twice, in groups, and exactly as much as fits.
+// Pure; drawing is in agenda.js.
 
 const T = require('../../lib/time');
 const { estimate } = require('../draw');
-const { baseName } = require('../focus');
+const { baseName, whenText } = require('../focus');
 const { hueOf } = require('./look');
-const { SIZE, BODY, WIDTH, header, message, countdown } = require('./parts');
+const { SIZE, BODY, WIDTH } = require('./parts');
 
-const ROW = 24; // smallest row height; rows grow a little when there is room
-const ROW_MAX = 29;
-const PAD = 4; // above and below the rows of a group
-const SIDE = 11;
-const LABEL_W = 37;
-const LEAD_W = 26;
-const TIME_W = 45;
-const TOP_H = 57;
+// Points: row = smallest row height (rows grow up to rowMax when there is room), pad = above and below
+// a group's rows, side = left and right in a card, then the columns; top, term and note are cards.
+const DIM = { row: 24, rowMax: 30, pad: 4, side: 11, label: 37, lead: 26, time: 45, top: 57, term: 54, note: 57 };
 const LISTED = new Set(['exam', 'opening', 'event', 'deadline', 'date', 'todo', 'review']);
 const FIXED = new Set(['date:term', 'date:break', 'setup:term']);
+const NOTED = new Set(['opening', 'activity', 'date', 'macro', 'market']); // kinds whose note adds something
 const LABELS = { today: '今天', tomorrow: '明天', later: '之後', dates: '寒假', notices: '公告' };
 
 const isTime = (s) => /^\d{1,2}:\d{2}$/.test(String(s || ''));
-const shown = (title) => String(title || '').replace(/^(?:考試|小考)\s*[:：]\s*/, '');
+const shown = (title) => String(title || '').replace(/^(?:考試|小考)\s*[:：]\s*/, '').trim() || '沒有標題';
 
 // "計算機概論/計算機程式 期中考" → "計概/C++ 期中考"
 function brief(title, courses) {
@@ -3908,11 +3927,13 @@ function brief(title, courses) {
   }
   return s;
 }
-// The longest form of a title that fits `room` points (it may still shrink a little).
-const fitTitle = (i, room, size, courses) => {
-  const forms = [shown(i.title), brief(i.title, courses), shown(i.short)];
-  return forms.find((t) => t && estimate(t, size) <= room * 1.1) || forms.filter(Boolean).sort((a, b) => a.length - b.length)[0];
-};
+// The longest form of a title that fits `room` points (it may still shrink a little): in full, with
+// short course names, without what is in brackets, or the short form from the list.
+function fitTitle(i, room, size, courses) {
+  const short = brief(i.title, courses);
+  const forms = [shown(i.title), short, short.replace(/\s*[（(][^（()）]*[）)]/g, '').trim(), shown(i.short)].filter(Boolean);
+  return forms.find((t) => estimate(t, size) <= room * 1.1) || forms.sort((a, b) => estimate(a, size) - estimate(b, size))[0] || '';
+}
 
 // ---------------------------------------------------------------- model
 
@@ -3921,25 +3942,31 @@ const fitTitle = (i, room, size, courses) => {
 function heroItem(h, ctx) {
   if (!h || !LISTED.has(h.kind)) return null;
   const running = h.kind === 'exam' && h.label === '考試中';
+  const setup = h.id === 'setup:term';
+  const overdue = h.big === '過期';
+  const key = T.addDays(ctx.today, h.days);
+  const time = isTime(h.big) && !running ? h.big : null;
   return {
-    id: h.id, kind: h.kind, icon: h.icon, title: h.title, short: h.name, key: T.addDays(ctx.today, h.days), days: h.days,
-    time: isTime(h.big) && !running ? h.big : null, at: h.target, place: h.place, note: h.placeNote, color: h.color, url: h.url, tab: h.tab,
-    canDone: !!h.id && h.kind !== 'exam' && h.kind !== 'opening' && !FIXED.has(h.id), overdue: false, tentative: false,
-    pill: running ? `到 ${h.big}` : isTime(h.big) ? `${h.day} ${h.big}` : h.unit ? `${h.big} ${h.unit}後` : h.big,
-    target: h.target, verb: h.verb, when: h.kind === 'exam' ? h.when : T.mdw(T.addDays(ctx.today, h.days)), label: h.label,
+    id: h.id, kind: h.kind, icon: setup ? 'pencil.circle.fill' : h.icon, title: h.title, short: h.name, key, days: h.days, time, at: overdue ? ctx.now : h.target || T.at(key, time || '23:59'),
+    place: h.place, note: h.placeNote, color: h.color, url: h.url, tab: h.tab, target: h.target, verb: h.verb, overdue, tentative: false,
+    canDone: !!h.id && h.kind !== 'exam' && h.kind !== 'opening' && !FIXED.has(h.id),
+    when: whenText(key, time, ctx.today, false),
+    // The big card: what goes in the pill, and the second line when there is no place.
+    pill: setup ? h.label : running ? `到 ${h.big}` : time ? `${h.day} ${time}` : h.unit ? `${h.big} ${h.unit}後` : h.big,
+    line: h.kind === 'exam' || setup || overdue ? h.when : T.mdw(key),
   };
 }
 
 // An exam in the next two days that isn't the hero right now (you're in class) still gets the big card.
 function topOf(ctx) {
   const f = ctx.focus;
-  if (f.hero.kind === 'term') return { term: true, days: f.hero.days, name: f.hero.name, when: f.hero.when, label: f.hero.label, progress: f.hero.progress, height: 54 };
+  if (f.hero.kind === 'term') return { term: true, days: f.hero.days, when: f.hero.when, label: f.hero.label, progress: f.hero.progress, height: DIM.term };
   const own = heroItem(f.hero, ctx);
-  if (own) return { ...own, height: TOP_H };
+  if (own) return { ...own, height: DIM.top };
   const e = f.items.find((i) => i.kind === 'exam' && !i.tentative && i.days <= 2);
   if (!e) return null;
   const day = e.when.split(' ')[0];
-  return { ...e, pill: e.time ? `${day} ${e.time}` : e.when, target: e.time && e.at > ctx.now ? e.at : null, verb: '後開始', when: e.time ? '' : `${e.dateText} 全天`, height: TOP_H };
+  return { ...e, pill: e.time ? `${day} ${e.time}` : e.when, target: e.time && e.at > ctx.now ? e.at : null, verb: '後開始', line: e.time ? e.dateText : `${e.dateText} 全天`, height: DIM.top };
 }
 
 // Classes of a day that are not over, without the ones replaced by an exam.
@@ -3950,9 +3977,24 @@ function classLine(ctx, blocks) {
     .map((b) => ({ start: b.start, end: b.end, name: b.course.short || baseName(b.course.name), hue: hueOf(b.course, ctx.courses), on: b.startAt <= ctx.now }));
 }
 
+// Overdue first, then day by day: what lasts all day before what has a time.
+const allDay = (i) => !i.time && ['event', 'exam', 'date', 'market', 'review'].includes(i.kind);
+const byTime = (a, b) => (b.late || 0) - (a.late || 0) || a.key.localeCompare(b.key) || Number(allDay(b)) - Number(allDay(a)) || a.at - b.at;
+
 const groupOf = (i, ctx) => (ctx.todayInfo.winterBreak && i.kind === 'date' ? 'dates' : i.key <= ctx.today ? 'today' : i.key === ctx.tomorrow ? 'tomorrow' : 'later');
 
-/** → { top, groups: [{ key, label, date, classes, rows }], hidden, rowH } — exactly what fits. */
+// Said out loud instead of leaving a hole: the calendar can't be read, or nothing is planned.
+function noteOf(ctx, top, classes, soon) {
+  if (ctx.countdown.error) return { icon: 'exclamationmark.triangle.fill', tone: 'orange', title: '讀不到行事曆', text: '打開 App 執行一次，按「允許」就好' };
+  if (top || soon.length) return null;
+  const busy = classes.today.length || classes.tomorrow.length;
+  return { icon: 'sun.max.fill', tone: 'yellow', title: busy ? '除了上課，沒有別的事' : '這兩天沒有安排', text: '行事曆和提醒事項的事會排在這裡' };
+}
+
+/**
+ * → { top, note, groups: [{ key, label, date, classes, rows }], hidden, rowH, spare }: exactly what
+ * fits. spare = points left over.
+ */
 function agendaModel(ctx) {
   const top = topOf(ctx);
   const winter = ctx.todayInfo.winterBreak;
@@ -3965,25 +4007,27 @@ function agendaModel(ctx) {
     if (groups[key]) return;
     const day = { today: ctx.today, tomorrow: ctx.tomorrow }[key];
     groups[key] = { key, label: LABELS[key], date: day ? T.md(day) : null, classes: [], rows: [] };
-    used += 2 * PAD + SIZE.gap;
+    used += 2 * DIM.pad + SIZE.gap;
   };
-  const cost = (key) => ROW + (groups[key] ? 0 : 2 * PAD + SIZE.gap);
+  const cost = (key) => DIM.row + (groups[key] ? 0 : 2 * DIM.pad + SIZE.gap);
   for (const key of ['today', 'tomorrow']) {
     if (!classes[key].length) continue;
     open(key);
     groups[key].classes = classes[key];
-    used += ROW;
+    used += DIM.row;
     lines += 1;
   }
 
   const covered = (i) => i.kind === 'class' && i.key <= ctx.tomorrow; // already in the class line
   const all = ctx.focus.items.filter((i) => !covered(i) && !(top && i.id === top.id) && !(top && top.term && i.id === 'date:term'));
+  const note = noteOf(ctx, top, classes, all.filter((i) => i.days <= 1));
+  if (note) used += DIM.note + SIZE.gap;
   // In the break the dates not to miss (course selection, train tickets) come first, but leave room
   // for what is on today and tomorrow.
   const dates = winter ? all.filter((i) => i.kind === 'date') : [];
   const soon = all.filter((i) => i.days <= 1 && !dates.includes(i));
-  const need = soon.length * ROW + new Set(soon.map((i) => i.key)).size * (2 * PAD + SIZE.gap);
-  const spare = Math.floor((BODY - used - need - 2 * PAD - SIZE.gap) / ROW);
+  const need = soon.length * DIM.row + new Set(soon.map((i) => i.key)).size * (2 * DIM.pad + SIZE.gap);
+  const spare = Math.floor((BODY - used - need - 2 * DIM.pad - SIZE.gap) / DIM.row);
   const first = dates.slice(0, Math.min(4, Math.max(2, spare)));
   const queue = [...first, ...all.filter((i) => !first.includes(i))];
   let hidden = 0;
@@ -3991,7 +4035,7 @@ function agendaModel(ctx) {
     const key = groupOf(i, ctx);
     if (hidden || used + cost(key) > BODY) { hidden += 1; continue; }
     open(key);
-    used += ROW;
+    used += DIM.row;
     lines += 1;
     groups[key].rows.push(i);
   }
@@ -4002,52 +4046,59 @@ function agendaModel(ctx) {
       if (listed.has(`notice:${n.id}`)) continue;
       if (used + cost('notices') > BODY) break;
       open('notices');
-      used += ROW;
+      used += DIM.row;
       lines += 1;
       groups.notices.rows.push({ id: `new:${n.id}`, kind: 'news', icon: 'megaphone.fill', title: n.short, key: ctx.today, at: ctx.now, group: n.group, url: n.url, color: 'secondary' });
     }
   }
   const list = [...order, 'notices'].filter((k) => groups[k]).map((k) => groups[k]);
-  for (const g of list) if (g.key !== 'notices') g.rows.sort((a, b) => Number(!!b.overdue) - Number(!!a.overdue) || a.at - b.at);
-  const rowH = lines ? Math.min(ROW_MAX, ROW + Math.floor(((BODY - used) / lines) * 2) / 2) : ROW;
-  return { top, groups: list, hidden, rowH };
+  for (const g of list) if (g.key !== 'notices') g.rows.sort(byTime);
+  const rowH = lines ? Math.min(DIM.rowMax, DIM.row + Math.floor(((BODY - used) / lines) * 2) / 2) : DIM.row;
+  return { top, note, groups: list, hidden, rowH, spare: BODY - used - (rowH - DIM.row) * lines };
 }
 
 // What a row says: { time, title, sub, right, live, tone }. Short enough for one line.
 function rowText(i, group, ctx) {
-  const near = group === 'today' || group === 'tomorrow';
-  const tone = { red: 'red', orange: 'orange', blue: 'blue', gray: 'gray' }[i.color] || null;
   if (group === 'notices') return { time: '', title: i.title, sub: '', right: i.group, live: null, tone: null };
-  let time;
-  let right = '';
-  let live = null;
+  const near = group === 'today' || group === 'tomorrow';
+  const tone = ['red', 'orange', 'blue', 'gray'].includes(i.color) ? i.color : null;
+  const live = !i.overdue && !i.tentative && i.time && i.at > ctx.now && i.at - ctx.now < 36 * 3600000 ? i.at : null;
+  let time = T.md(i.key);
+  let right = i.kind === 'notice' ? `剩 ${i.days} 天` : i.when.replace(/ \d{1,2}:\d{2}$/, '');
   if (near) {
     time = i.overdue ? overdueSince(i, ctx) : i.time || (i.kind === 'notice' ? '截止' : i.kind === 'todo' || i.kind === 'deadline' ? `${LABELS[group]}內` : '全天');
-    if (i.overdue) right = '已過期';
-    else if (i.tentative) right = '日期未定';
-    else if (i.time && i.at > ctx.now && i.at - ctx.now < 36 * 3600000) live = i.at;
-  } else {
-    time = T.md(i.key);
-    right = i.kind === 'notice' ? `剩 ${i.days} 天` : i.when.split(' ').slice(0, i.tentative ? 3 : 2).join(' ');
+    right = i.overdue ? '已過期' : i.tentative ? '日期未定' : i.time && i.at <= ctx.now ? '進行中' : '';
   }
-  const room = WIDTH - 2 * SIDE - LABEL_W - LEAD_W - TIME_W - 12 - (live ? 50 : estimate(right, 12));
+  const room = WIDTH - 2 * DIM.side - DIM.label - DIM.lead - DIM.time - 12 - (live ? 50 : estimate(right, 12));
   const title = fitTitle(i, room, 14, ctx.courses);
-  const extra = [near ? null : i.time, i.place, i.note && i.note !== '已過期' ? (i.kind === 'opening' || i.kind === 'activity' || i.kind === 'date' || i.kind === 'macro' || i.kind === 'market' ? i.note : null) : null].filter(Boolean);
+  // Then whatever else fits: the time if the first column has the date, the place, "到 2/1".
   let sub = '';
-  for (const x of extra) if (estimate(title, 14) + estimate(`${sub} ${x}`, 12) + 6 <= room) sub = sub ? `${sub} ${x}` : x;
+  for (const x of [near ? null : i.time, i.place, NOTED.has(i.kind) ? i.note : null]) {
+    if (x && estimate(title, 14) + estimate(`${sub} ${x}`, 12) + 6 <= room) sub = sub ? `${sub} ${x}` : x;
+  }
   return { time, title, sub, right, live, tone };
 }
 
-// Reminders keep their day in ctx.agenda; the list only says "today" for overdue ones.
+// Overdue reminders are listed under today; this is the day (or the time today) they were due.
 function overdueSince(i, ctx) {
   const r = ctx.agenda.reminders.find((x) => `rem:${x.id}` === i.id);
   return !r ? '過期' : r.dateKey === ctx.today ? T.hm(r.due) : T.md(r.dateKey);
 }
 
-// ---------------------------------------------------------------- drawing
+module.exports = { DIM, agendaModel, heroItem, topOf, classLine, rowText, fitTitle, brief, isTime };
+}, {"../../lib/time":"src/lib/time.js","../draw":"src/widget/draw.js","../focus":"src/widget/focus.js","./look":"src/widget/pages/look.js","./parts":"src/widget/pages/parts.js"}],
+
+"src/widget/pages/agenda.js": [function (module, exports, require) {
+'use strict';
+// 行程: today and tomorrow, then what comes after. The big card is what matters most, circles tick
+// things off, classes are folded into one line per day. What to show: agenda-model.js.
+
+const { estimate } = require('../draw');
+const { DIM, agendaModel, rowText, fitTitle, isTime } = require('./agenda-model');
+const { SIZE, WIDTH, header, message, countdown } = require('./parts');
 
 function tick(ui, env, L, parent, i, h, size, p, tone) {
-  const s = ui.row(parent, { w: LEAD_W, h });
+  const s = ui.row(parent, { w: DIM.lead, h });
   ui.icon(s, 'circle', size, tone && tone !== 'gray' ? p.tone(tone, 3) : p.ring);
   ui.fill(s);
   return ui.tap(s, { id: `done:${i.id}` }, `完成：${i.title}`, env.link('agenda'));
@@ -4056,24 +4107,30 @@ function tick(ui, env, L, parent, i, h, size, p, tone) {
 function drawTop(ui, env, L, w, t) {
   const tone = t.color === 'red' || t.color === 'orange' ? t.color : 'blue';
   const p = L.tile(tone, 0.16, L.page);
-  const c = L.box(w, p, { pad: [0, SIDE, 0, SIDE], h: t.height, v: false, edge: true });
+  const c = L.box(w, p, { pad: [0, DIM.side, 0, DIM.side], h: t.height, v: false, edge: true });
   if (t.canDone) tick(ui, env, L, c, t, t.height, 20, p, tone);
   else {
-    const s = ui.row(c, { w: LEAD_W, h: t.height });
+    const s = ui.row(c, { w: DIM.lead, h: t.height });
     ui.icon(s, t.icon, 18, p.tone(tone, 3));
     ui.fill(s);
   }
-  const b = ui.col(c, { gap: 3 });
+  const pillW = Math.ceil(estimate(t.pill, 14, 'semibold')) + 18;
+  const room = WIDTH - 2 * DIM.side - DIM.lead - pillW - 8;
+  const title = fitTitle(t, room, 16.5, env.ctx.courses);
+  const long = estimate(title, 16.5, 'semibold') > room * 1.35;
+  const b = ui.col(c, { gap: long ? 0 : 3 });
   ui.tap(b, { url: t.url || env.link(t.tab) }, t.title);
-  const a = ui.row(b, { h: 22 });
-  ui.text(a, fitTitle(t, 190, 16.5, env.ctx.courses), 16.5, p.text, { weight: 'semibold', scale: 0.6 });
+  const a = ui.row(b, { h: long ? 34 : 22 });
+  ui.text(a, title, long ? 13.5 : 16.5, p.text, { weight: 'semibold', scale: 0.7, lines: long ? 2 : 1 });
   ui.space(a, 6);
   ui.fill(a);
   const q = L.tile(tone, 0.34, L.page);
-  const pill = ui.row(a, { pad: [2, 8, 2, 8], r: 9, bg: q.bg });
+  const pill = ui.row(a, { w: pillW, h: 21, r: 9, bg: q.bg });
+  ui.fill(pill);
   ui.text(pill, t.pill, 14, q.tone(tone), { weight: 'semibold', design: 'Rounded' });
+  ui.fill(pill);
   const z = ui.row(b, { h: 17 });
-  ui.text(z, t.place ? `${t.place}${t.note && t.kind !== 'opening' ? `（${t.note}）` : ''}` : t.when || t.note || '', 12.5, p.sec, { scale: 0.7 });
+  ui.text(z, t.place ? `${t.place}${t.note && t.kind !== 'opening' ? `（${t.note}）` : ''}` : t.line || t.note || '', 12.5, p.sec, { scale: 0.7 });
   ui.space(z, 6);
   ui.fill(z);
   if (t.target) {
@@ -4085,12 +4142,12 @@ function drawTop(ui, env, L, w, t) {
 
 function drawTerm(ui, env, L, w, t) {
   const p = L.card;
-  const c = L.box(w, p, { v: false, pad: [0, SIDE + 2, 0, SIDE + 2], h: t.height });
+  const c = L.box(w, p, { v: false, pad: [0, DIM.side + 2, 0, DIM.side + 2], h: t.height });
   ui.tap(c, { url: env.link('agenda') }, '開學倒數');
-  ui.text(c, String(t.days), 38, p.text, { weight: 'bold', design: 'Rounded' });
+  ui.text(c, t.days === 1 ? '明天' : String(t.days), t.days === 1 ? 27 : 38, p.text, { weight: 'bold', design: 'Rounded' });
   ui.space(c, 7);
   const a = ui.col(c, { gap: 1 });
-  ui.text(a, `天後${t.name.replace('明天', '')}`, 14.5, p.text, { weight: 'semibold' });
+  ui.text(a, t.days === 1 ? '開學' : '天後開學', 14.5, p.text, { weight: 'semibold' });
   ui.text(a, t.when, 12, p.sec);
   ui.fill(c);
   const b = ui.col(c, { gap: 6, w: 112 });
@@ -4100,11 +4157,30 @@ function drawTerm(ui, env, L, w, t) {
   ui.meter(b, Math.max(0.05, t.progress), { w: 112, h: 6, color: p.tone(L.accent, 3), track: p.well });
 }
 
+// Fills whatever height is left over: beside each other when that is little, stacked when it is a lot.
+function drawNote(ui, env, L, w, n, spare) {
+  if (spare > 50) return message(ui, L, w, { ...n, url: env.link('agenda') });
+  const p = L.card;
+  const c = L.box(w, p, { pad: [0, DIM.side, 0, DIM.side] });
+  ui.tap(c, { url: env.link('agenda') }, n.title);
+  ui.fill(c);
+  const r = ui.row(c);
+  const s = ui.row(r, { w: DIM.lead + 8 });
+  ui.icon(s, n.icon, 22, p.tone(n.tone, 3));
+  ui.fill(s);
+  const b = ui.col(r, { gap: 2 });
+  ui.text(b, n.title, 15, p.text, { weight: 'semibold', scale: 0.7 });
+  ui.text(b, n.text, 12, p.sec, { scale: 0.7 });
+  ui.fill(r);
+  ui.fill(c);
+  return c;
+}
+
 function drawClasses(ui, env, L, parent, list, h) {
   const p = L.card;
   const line = ui.row(parent, { h });
   ui.tap(line, { url: env.link('class') }, '課表');
-  const s = ui.row(line, { w: LEAD_W, h });
+  const s = ui.row(line, { w: DIM.lead, h });
   ui.space(s, 1);
   ui.icon(s, 'book.fill', 14, p.sec);
   ui.fill(s);
@@ -4124,7 +4200,7 @@ function drawRow(ui, env, L, parent, i, group, h) {
   const line = ui.row(parent, { h });
   if (i.canDone) tick(ui, env, L, line, i, h, 17, p, i.overdue ? 'red' : null);
   else {
-    const s = ui.row(line, { w: LEAD_W, h });
+    const s = ui.row(line, { w: DIM.lead, h });
     ui.space(s, 1);
     ui.icon(s, i.icon, 14, t.tone ? p.tone(t.tone, 3) : p.sec);
     ui.fill(s);
@@ -4132,7 +4208,7 @@ function drawRow(ui, env, L, parent, i, group, h) {
   const b = ui.row(line, { h });
   ui.tap(b, { url: i.url || env.link(i.tab || 'agenda') }, i.title);
   if (t.time) {
-    const k = ui.row(b, { w: TIME_W, h });
+    const k = ui.row(b, { w: DIM.time, h });
     ui.text(k, t.time, isTime(t.time) || /\d/.test(t.time) ? 13 : 12, t.tone && t.tone !== 'gray' ? p.tone(t.tone) : p.sec, { weight: 'medium', design: 'Rounded', scale: 0.8 });
     ui.fill(k);
   }
@@ -4144,15 +4220,20 @@ function drawRow(ui, env, L, parent, i, group, h) {
   ui.space(b, 5);
   ui.fill(b);
   if (t.live) countdown(ui, env, b, t.live, 12.5, t.tone ? p.tone(t.tone) : p.sec);
-  else if (t.right) L.say(b, t.right, 12, p, i.overdue ? 'red' : t.tone === 'orange' || t.tone === 'red' ? t.tone : null, { color: p.sec, scale: 0.8 });
+  else if (t.right) {
+    const loud = i.overdue ? 'red' : t.tone === 'orange' || t.tone === 'red' ? t.tone : null;
+    const z = ui.row(b, { w: Math.ceil(estimate(t.right, 12)) + (loud && !p.keeps(loud) ? 20 : 10), h }); // its own width: only the title gives way
+    ui.fill(z);
+    L.say(z, t.right, 12, p, loud, { color: p.sec, scale: 0.8 });
+  }
 }
 
 function drawGroup(ui, env, L, w, g, h, o) {
   const p = L.card;
   const n = g.rows.length + (g.classes.length ? 1 : 0);
-  const c = L.box(w, p, { pad: [PAD, SIDE, PAD, SIDE] });
+  const c = L.box(w, p, { pad: [DIM.pad, DIM.side, DIM.pad, DIM.side] });
   const r = ui.row(c, { align: 'top' });
-  const side = ui.col(r, { w: LABEL_W, h: n * h });
+  const side = ui.col(r, { w: DIM.label, h: n * h });
   ui.space(side, (h - 16) / 2);
   ui.text(side, g.label, 13, g.key === 'today' ? p.tone(L.accent) : p.text, { weight: 'bold' });
   if (g.date && n > 1) ui.text(side, g.date, 10.5, p.sec, { design: 'Rounded', weight: 'medium' });
@@ -4176,29 +4257,39 @@ function render(ui, env, L, w) {
   const tag = ctx.todayInfo.exam ? ctx.todayInfo.exam.label : ctx.todayInfo.winterBreak ? '寒假' : ctx.todayInfo.holiday ? '放假' : '';
   const last = m.groups[m.groups.length - 1];
   const tall = !!last && last.rows.length + (last.classes.length ? 1 : 0) > 2;
-  header(ui, env, L, w, { icon: 'calendar', title: '行程', sub: [f.date, tag, m.hidden && !tall ? `還有 ${m.hidden} 項` : ''].filter(Boolean).join('・') });
+  const hint = !tag && [m.top, ...m.groups.flatMap((g) => g.rows)].some((i) => i && i.canDone) ? '按圓圈就算完成' : '';
+  header(ui, env, L, w, { icon: 'calendar', title: '行程', sub: [f.date, tag, m.hidden && !tall ? `還有 ${m.hidden} 項` : hint].filter(Boolean).join('・') });
   ui.space(w, SIZE.gap);
   if (m.top) {
     (m.top.term ? drawTerm : drawTop)(ui, env, L, w, m.top);
     ui.space(w, SIZE.gap);
   }
-  if (!m.groups.length) message(ui, L, w, { icon: 'sun.max.fill', title: '這兩天沒有安排', text: '行事曆和提醒事項裡的事會排在這裡', url: env.link('agenda') });
-  m.groups.forEach((g, n) => {
-    if (n) ui.space(w, SIZE.gap);
-    drawGroup(ui, env, L, w, g, m.rowH, { last: g === last, hidden: g === last && tall ? m.hidden : 0 });
-  });
-  ui.space(w, SIZE.gap);
+  // The note stands where the missing entries would be: after today and tomorrow.
+  const at = m.note && !ctx.countdown.error ? m.groups.filter((g) => g.key === 'today' || g.key === 'tomorrow').length : 0;
+  const cards = m.groups.map((g) => () => drawGroup(ui, env, L, w, g, m.rowH, { last: g === last && !m.note, hidden: g === last && tall ? m.hidden : 0 }));
+  if (m.note) cards.splice(at, 0, () => drawNote(ui, env, L, w, m.note, m.spare));
+  for (const draw of cards) { draw(); ui.space(w, SIZE.gap); }
 }
 
-module.exports = { render, agendaModel, heroItem, rowText, classLine, drawRow };
-}, {"../../lib/time":"src/lib/time.js","../draw":"src/widget/draw.js","../focus":"src/widget/focus.js","./look":"src/widget/pages/look.js","./parts":"src/widget/pages/parts.js"}],
+module.exports = { render, drawRow };
+}, {"../draw":"src/widget/draw.js","./agenda-model":"src/widget/pages/agenda-model.js","./parts":"src/widget/pages/parts.js"}],
 
 "src/widget/pages/look.js": [function (module, exports, require) {
 'use strict';
 // Colours for the pages. A page wears the skin of the day's style, which can be near-black glass, a
 // loud orange poster or cream paper, while some colours carry meaning (red = exam, red/green = up/down,
 // one hue per course). So every colour is checked against the surface it lands on and nudged, or put
-// on a dark chip, until it can be read.
+// on a dark chip, until it can be read. pages.js makes one look per page: L = createLook(ui, skin).
+//
+//   L.card, L.page           panels: a surface plus colours that can be read on it (see createLook)
+//     p.text .sec .ter       text colours, strongest first; p.well = empty track, p.ring = open circle
+//     p.tone('red', min?)    a meaningful colour as text (min = contrast, 3 is enough for icons)
+//   L.box(parent, p, o)      a card in the panel's colour, o as in ui.box (add v: false for a row)
+//   L.say(parent, str, size, p, 'red', o)   text in a meaningful colour, on a chip where it must be
+//   L.tile('red' | hex, k, on = L.card)     panel of a coloured tile, k = 0–1 how strong (heat map)
+//   L.dim(on)                panel of a quiet, empty cell;  L.accent = the skin's accent as hex
+//   L.dimmed                 true in the night view, where nothing may outshine the text
+//   hueOf(course, courses)   the colour of a course
 
 const TONES = { red: '#FF453A', orange: '#FF9F0A', yellow: '#FFD60A', green: '#30D158', blue: '#409CFF', teal: '#64D2FF', indigo: '#7D7AFF', purple: '#BF5AF2', pink: '#FF6482', gray: '#8E8E93' };
 // One hue per course, in the order of config/courses.json.
@@ -4206,7 +4297,7 @@ const HUES = ['#0A84FF', '#64D2FF', '#FF9F0A', '#FF6482', '#30D158', '#7D7AFF', 
 
 const WHITE = [255, 255, 255];
 const BLACK = [0, 0, 0];
-const INK = [24, 24, 27]; // what coloured tiles are mixed into when the surface itself is loud
+const INK = [24, 24, 27];
 const TEXT_MIN = 4.5; // WCAG AA for small text
 
 // ---------------------------------------------------------------- colour maths ([r, g, b])
@@ -4252,11 +4343,20 @@ function isLoud(c) {
   return hi > 0 && (hi - lo) / hi > 0.45 && l > 0.07 && l < 0.75;
 }
 
+// What a coloured tile is mixed into: the surface itself, but the stronger and brighter that is, the
+// more dark ink, so eight course colours stay eight colours on a purple or orange page.
+function tileBase(c) {
+  const hi = Math.max(c[0], c[1], c[2]);
+  const strong = hi > 0 && (hi - Math.min(c[0], c[1], c[2])) / hi > 0.45 && luminance(c) < 0.75;
+  return mix(c, INK, strong ? Math.min(1, Math.max(0, (luminance(c) - 0.03) / 0.04)) : 0);
+}
+
 // ---------------------------------------------------------------- panels
 
 /**
  * A panel is a surface plus the colours that work on it:
- * { rgb, bg, text, sec, ter, well, ring, loud, tone(name), solid(name) } — Colors, except rgb and loud.
+ * { rgb, bg, text, sec, ter, well, ring, loud, light, tone(name), keeps(name) } — Colors, except rgb
+ * and wellRgb (numbers) and loud / light (booleans; light = dark text goes on it).
  */
 function createLook(ui, skin) {
   const color = (rgb) => ui.c(hexOf(rgb));
@@ -4266,62 +4366,68 @@ function createLook(ui, skin) {
   const cardRaw = over(rgba(skin.card) || [255, 255, 255, 0.09], page);
   const skinText = over(rgba(skin.text) || [255, 255, 255, 1], cardRaw);
   const lightText = luminance(skinText) >= luminance(cardRaw);
-  // Text the style picked but that is too weak on its own card: shade the card, not the text.
-  const cardRgb = contrast(skinText, cardRaw) >= TEXT_MIN ? cardRaw : shade(cardRaw, skinText, lightText);
+  const best = contrast(lightText ? WHITE : BLACK, cardRaw);
+  // On a gradient, text has to be readable where the page is closest to its own colour.
+  const hardest = stops.map((c) => over(c, BLACK)).sort((a, b) => contrast(skinText, a) - contrast(skinText, b))[0] || page;
+  // The night view turns its own text down: then nothing here may shine brighter than that text.
+  const dim = best > 8 && contrast(skinText, cardRaw) < best * 0.5;
+  // Text that is too weak on its own card: shade the card, not the text.
+  const cardRgb = contrast(skinText, cardRaw) >= TEXT_MIN ? cardRaw : shade(cardRaw, skinText, lightText ? BLACK : WHITE);
 
-  function shade(rgb, text, light) {
-    for (let t = 0; t <= 0.7; t += 0.03) if (contrast(text, mix(rgb, light ? BLACK : WHITE, t)) >= TEXT_MIN) return mix(rgb, light ? BLACK : WHITE, t);
-    return mix(rgb, light ? BLACK : WHITE, 0.7);
+  function shade(rgb, text, to) {
+    for (let t = 0; t <= 0.7; t += 0.03) if (contrast(text, mix(rgb, to, t)) >= TEXT_MIN) return mix(rgb, to, t);
+    return mix(rgb, to, 0.7);
   }
 
-  // opts.skin: use the skin's own text colours (when they are readable here).
+  // opts.own: the skin's own surface, so its own text colours are used where they can be read.
   function panel(rgb, opts = {}) {
-    const own = opts.skin ? skinText : WHITE;
-    const text = opts.skin || contrast(WHITE, rgb) >= 3.4 ? own : contrast(BLACK, rgb) > contrast(WHITE, rgb) ? [17, 17, 17] : WHITE;
-    const to = luminance(text) >= luminance(rgb) ? WHITE : BLACK;
-    const fade = (c, alpha, min) => {
-      const start = c ? over(c, rgb) : mix(rgb, text, alpha);
-      return readable(start, rgb, Math.min(min, contrast(text, rgb)), text).rgb;
-    };
-    const fitted = {};
+    const text = opts.own || dim ? skinText : contrast(WHITE, rgb) >= 3.4 || contrast(WHITE, rgb) >= contrast(BLACK, rgb) ? WHITE : [17, 17, 17];
+    const light = luminance(text) < luminance(rgb);
+    const to = light ? BLACK : WHITE;
+    const loud = isLoud(rgb);
+    const most = contrast(text, rgb);
+    const fade = (c, alpha, min) => color(readable(c ? over(c, rgb) : mix(rgb, text, alpha), rgb, Math.min(min, most), text).rgb);
+    const fits = {};
     const fit = (name, min = TEXT_MIN) => {
       const k = `${name}|${min}`;
-      if (!fitted[k]) fitted[k] = readable(rgba(TONES[name] || name) || text, rgb, min, to);
-      return fitted[k];
+      if (fits[k]) return fits[k];
+      const f = readable(rgba(TONES[name] || name) || text, rgb, Math.min(min, dim ? most : 99), to);
+      if (dim) for (let t = 0; t < 1 && contrast(f.rgb, rgb) > most; t += 0.05) f.rgb = mix(f.rgb, rgb, 0.08);
+      fits[k] = f;
+      return f;
     };
-    const p = {
-      rgb, loud: isLoud(rgb), light: to === BLACK,
+    return {
+      rgb, loud, light,
       bg: opts.bg || color(rgb),
       text: color(text),
-      sec: color(fade(opts.skin ? rgba(skin.sec) : null, 0.66, TEXT_MIN)),
-      ter: color(fade(opts.skin ? rgba(skin.ter) : null, 0.45, 3)),
-      well: to === WHITE ? ui.c(p2(rgb) ? '#000000' : '#FFFFFF', p2(rgb) ? 0.22 : 0.09) : ui.c('#000000', 0.09),
-      wellRgb: to === WHITE ? mix(rgb, p2(rgb) ? BLACK : WHITE, p2(rgb) ? 0.22 : 0.09) : mix(rgb, BLACK, 0.09),
-      ring: color(fade(null, 0.5, 3)),
-      // A meaningful colour as text or icon; falls back to the text colour when the hue would be gone.
+      sec: fade(opts.own ? rgba(skin.sec) : null, 0.66, TEXT_MIN),
+      ter: fade(opts.own ? rgba(skin.ter) : null, 0.45, 3),
+      ring: fade(null, 0.5, 3),
+      // Empty tracks and cells: a little lighter on dark surfaces, a little darker on the others.
+      well: ui.c(light || loud ? '#000000' : '#FFFFFF', loud && !light ? 0.22 : 0.09),
+      wellRgb: mix(rgb, light || loud ? BLACK : WHITE, loud && !light ? 0.22 : 0.09),
+      // A meaningful colour as text or icon; the plain text colour when the hue would be gone.
       tone: (name, min) => { const f = fit(name, min); return color(f.moved <= 0.4 ? f.rgb : text); },
       keeps: (name, min) => fit(name, min).moved <= 0.4,
     };
-    return p;
   }
-  const p2 = (rgb) => isLoud(rgb);
 
   const L = {
-    ui, skin,
+    ui, skin, mix, hexOf,
+    dimmed: dim,
     r: Number.isFinite(skin.r) ? skin.r : 15,
-    page: panel(page, { skin: true }),
-    card: panel(cardRgb, { skin: true, bg: cardRgb === cardRaw && skin.card ? skin.card : null }),
-    mix, hexOf,
+    page: { ...panel(hardest, { own: true }), rgb: page, loud: isLoud(page) },
+    card: { ...panel(cardRgb === cardRaw && skin.card ? over(rgba(skin.card), hardest) : cardRgb, { own: true }), rgb: cardRgb, loud: isLoud(cardRgb), bg: cardRgb === cardRaw && skin.card ? skin.card : color(cardRgb) },
+    accent: hexOf(rgba(skin.accent) || rgba(TONES.blue)),
   };
-  const accent = rgba(skin.accent) || rgba(TONES.blue);
-  L.accent = hexOf(accent);
-  // Coloured tile: `hue` mixed into the surface, or into dark ink when the surface is loud itself.
-  L.tile = (hue, k, on = L.card) => panel(mix(on.loud ? INK : on.rgb, rgba(TONES[hue] || hue), k));
-  L.dim = (on = L.card) => panel(mix(on.loud ? INK : on.rgb, on.light ? BLACK : WHITE, 0.035));
-  const chips = new Map();
-  const chipOn = (p) => { const k = hexOf(p.rgb); if (!chips.has(k)) chips.set(k, panel(mix(p.rgb, [10, 10, 12], 0.82))); return chips.get(k); };
+  // Coloured tile: `hue` mixed into the surface (see tileBase).
+  L.tile = (hue, k, on = L.card) => panel(mix(tileBase(on.rgb), rgba(TONES[hue] || hue), dim ? k * 0.5 : k));
+  // A quiet cell with nothing in it.
+  L.dim = (on = L.card) => panel(mix(tileBase(on.rgb), on.light && !on.loud ? BLACK : WHITE, 0.035));
+  const chips = {};
+  const chipOn = (p) => { const k = hexOf(p.rgb); chips[k] = chips[k] || panel(mix(p.rgb, [10, 10, 12], 0.82)); return chips[k]; };
 
-  // A rounded box with the panel's colour. o: like ui.box.
+  // A rounded box in the panel's colour. o: like ui.box; edge: draw the skin's border here too.
   L.box = (parent, p, o = {}) => ui.box(parent, { v: true, r: L.r, bg: p.bg, ...(skin.border && (p === L.card || o.edge) ? { border: skin.border, bw: skin.bw || 1 } : {}), ...o });
   // Text whose colour means something. Where that colour can't be read, it sits on a dark chip.
   L.say = (parent, str, size, p, tone, o = {}) => {
@@ -4343,7 +4449,17 @@ module.exports = { TONES, HUES, createLook, hueOf, rgba, mix, over, hexOf, lumin
 
 "src/widget/pages/parts.js": [function (module, exports, require) {
 'use strict';
-// Shared pieces of the pages: measurements, the title row, and the card shown when data is missing.
+// Shared pieces of the pages.
+//
+//   SIZE, BODY, WIDTH        points on the user's phone; BODY = height for cards and the gaps around them
+//   header(ui, env, L, w, { icon, title, sub, right? })   the title row; right defaults to the temperature
+//   message(ui, L, parent, { icon, title, text, tone?, url? })   a calm card for "nothing here" or
+//                            "couldn't load"; it fills the height that is left
+//   countdown(ui, env, parent, date, size, color)   a live timer in the pages' number font
+//
+// A page is header, SIZE.gap, cards with SIZE.gap (or ui.fill) between them, and one more gap at the
+// end: pages.js adds the button bar. Text in a column isn't squeezed by the preview as it is on the
+// phone, so give narrow columns a size from draw.js fitSize().
 
 // Points on the user's phone (352 × 351). Other iPhones differ by a few points, which the flexible
 // spacers take up; text is measured against the narrowest one.
@@ -4374,8 +4490,8 @@ function header(ui, env, L, w, o) {
   return row;
 }
 
-// ui.timer leaves a little air after the digits; a tighter box lines them up with the other right edges.
-const countdown = (ui, env, parent, at, size, color, o = {}) => ui.timer(parent, at, env.now, size, color, { design: 'Rounded', weight: 'medium', w: Math.ceil(ui.timerWidth(at, env.now, size) * 0.93), ...o });
+// A live countdown in the pages' number font.
+const countdown = (ui, env, parent, at, size, color, o = {}) => ui.timer(parent, at, env.now, size, color, { design: 'Rounded', weight: 'medium', ...o });
 
 // A calm card for "nothing here" or "couldn't load": icon, one line, one explanation. Fills the height.
 function message(ui, L, parent, o) {
@@ -4396,56 +4512,83 @@ function message(ui, L, parent, o) {
 module.exports = { SIZE, BODY, WIDTH, header, message, countdown };
 }, {}],
 
-"src/widget/pages/timetable.js": [function (module, exports, require) {
+"src/widget/pages/timetable-model.js": [function (module, exports, require) {
 'use strict';
-// 課表: the day as a timeline (today, or the next day with classes), the whole week as a grid, and how
-// far the term is. In the winter break: days until the next term and the course selection dates.
+// What the 課表 page shows, worked out from the context. Pure; drawing is in timetable.js.
+// A block is a class (see schedule.js) with startAt / endAt, and `exam` when an exam takes its place.
 
 const T = require('../../lib/time');
 const S = require('../schedule');
-const { dayInfo } = require('../semester');
-const { createCanvas, estimate } = require('../draw');
+const { dayInfo, termProgress } = require('../semester');
 const { describe, baseName } = require('../focus');
-const { hueOf } = require('./look');
-const { SIZE, header, message, countdown } = require('./parts');
+const { heroItem } = require('./agenda-model');
 
-const AXIS = { from: 8, to: 18, w: 270 }; // fits the narrowest iPhone; the bar itself runs on to the edge
-const BAR_H = 36;
-const GRID_H = 82; // both rows of the week together
+const HOUR = 3600000;
+const AXIS = { from: 8, to: 18, w: 270 }; // hours, and points: fits the narrowest iPhone
 const NAMES = ['一', '二', '三', '四', '五'];
-
-// ---------------------------------------------------------------- model
 
 const withTimes = (b, key) => ({ ...b, dateKey: key, startAt: T.at(key, b.startMin), endAt: T.at(key, b.endMin) });
 
 // "工EC 3009" → "EC 3009"
 const roomShort = (room) => String(room || '').replace(/^[\u4E00-\u9FFF](?=[A-Z])/, '').trim();
-const nameOf = (c, max = 7) => (baseName(c.name).length <= max ? baseName(c.name) : c.short || baseName(c.name));
 const shortOf = (c) => c.short || baseName(c.name);
+const nameOf = (c, max) => (baseName(c.name).length <= max ? baseName(c.name) : shortOf(c));
 
-// The exam that takes place in this class slot, if the calendar has one: { type, place, end }.
-function examIn(ctx, b) {
-  for (const e of ctx.countdown.items) {
-    if (e.kind !== 'exam' || e.uncertain || e.startKey > b.dateKey || e.lastKey < b.dateKey) continue;
-    const d = describe(e, ctx.courses);
-    if (e.allDay ? d.course && d.course.id === b.course.id : e.start < b.endAt && e.end > b.startAt) return { type: (d.type || '考試').replace(/（.*）$/, ''), place: d.place, start: e.allDay ? b.startAt : e.start, end: e.allDay ? b.endAt : e.end };
+// ---------------------------------------------------------------- exams
+
+// Exams with a fixed date on that day: { type, name, course, place, start, end, allDay }.
+function examsOn(ctx, key) {
+  return ctx.countdown.items
+    .filter((e) => e.kind === 'exam' && !e.uncertain && e.startKey <= key && e.lastKey >= key)
+    .map((e) => {
+      const d = describe(e, ctx.courses);
+      return { type: (d.type || '考試').replace(/（.*）$/, ''), name: d.name, course: d.course, place: d.place, start: e.start, end: e.end, allDay: e.allDay };
+    });
+}
+
+// The exam held in a class's slot. An exam of another subject keeps its own name; one that is only
+// called "期末考" is taken to be this class's.
+function examIn(b, exams) {
+  for (const x of exams) {
+    const own = x.course ? x.course.id === b.course.id : !x.name || x.name === x.type;
+    if (x.allDay ? own && !!x.course : x.start < b.endAt && x.end > b.startAt) {
+      return { ...x, own, start: x.allDay ? b.startAt : x.start, end: x.allDay ? b.endAt : x.end };
+    }
   }
   return null;
 }
 
-/** The day on the timeline: today until the last class is over, then the next day with classes. */
+// ---------------------------------------------------------------- the day
+
+// Classes of a day plus exams outside class hours, by time.
+function dayBlocks(ctx, key, classes) {
+  const exams = examsOn(ctx, key);
+  const blocks = classes.map((b) => ({ ...b, exam: examIn(b, exams) }));
+  for (const x of exams) {
+    if (x.allDay || T.dateKey(x.start) !== key || blocks.some((b) => x.start < b.endAt && x.end > b.startAt)) continue;
+    const startMin = T.parts(x.start).minutes;
+    const endMin = Math.min(24 * 60, Math.max(startMin + 30, startMin + Math.round((x.end - x.start) / 60000)));
+    blocks.push(withTimes({ course: x.course || { id: '', name: x.name, short: x.name, room: '' }, startMin, endMin, exam: { ...x, own: !!x.course } }, key));
+  }
+  return blocks.sort((a, b) => a.startMin - b.startMin || a.endMin - b.endMin);
+}
+
+/** The day on the timeline: today until everything is over, then the next day with classes. */
 function timelineDay(ctx) {
   const { today, status, now } = ctx;
-  const left = status.blocks.some((b) => b.endAt > now);
-  const key = left ? today : status.next && status.next.dateKey;
+  const own = status.blocks.length ? dayBlocks(ctx, today, status.blocks) : [];
+  const isToday = own.some((b) => b.endAt > now);
+  const key = isToday ? today : status.next && status.next.dateKey;
   if (!key) return null;
-  const blocks = (key === today ? status.blocks : S.blocksForDate(key, ctx.courses, ctx.cfg.semester || {}).map((b) => withTimes(b, key)))
-    .map((b) => ({ ...b, exam: examIn(ctx, b) }));
+  const blocks = isToday ? own : dayBlocks(ctx, key, S.blocksForDate(key, ctx.courses, ctx.cfg.semester || {}).map((b) => withTimes(b, key)));
+  if (!blocks.length) return null;
   const rel = T.relDayLabel(today, key);
-  const wd = T.weekdayName(key);
-  const title = key === today ? `今天的課・週${wd}` : /週/.test(rel) ? `${rel}的課・${T.md(key)}` : /^\d/.test(rel) ? `${rel}的課` : `${rel}的課・週${wd}`;
-  const done = status.blocks.length > 0 && !left;
-  return { key, today: key === today, blocks, title, note: key === today ? '' : done ? '今天上完了' : ctx.todayInfo.holiday ? '今天放假' : '' };
+  const extra = /週/.test(rel) ? T.md(key) : /^\d/.test(rel) ? '' : `週${T.weekdayName(key)}`;
+  const last = blocks.reduce((a, b) => Math.max(a, b.endMin), 0);
+  return {
+    key, blocks, today: isToday, title: `${rel}的課${extra ? `・${extra}` : ''}`,
+    note: isToday ? `到 ${T.minutesToHm(last)}` : status.blocks.length ? '今天上完了' : ctx.todayInfo.holiday ? '今天放假' : `到 ${T.minutesToHm(last)}`,
+  };
 }
 
 // Overlapping classes go on separate lanes, so both stay visible.
@@ -4459,7 +4602,7 @@ function lanesOf(blocks) {
   return lanes;
 }
 
-// The hours shown: 08–18, more if a class starts earlier or ends later.
+// The hours shown: 08–18, more if something starts earlier or ends later. x(minutes) → points.
 function axisOf(blocks) {
   const from = Math.min(AXIS.from, ...blocks.map((b) => Math.floor(b.startMin / 60)));
   const to = Math.max(AXIS.to, ...blocks.map((b) => Math.ceil(b.endMin / 60)));
@@ -4467,63 +4610,141 @@ function axisOf(blocks) {
   return { from, to, w: AXIS.w, x: (min) => Math.round((min - from * 60) * perMin * 2) / 2 };
 }
 
-/** One lane as pieces from left to right: { w } for a gap, { w, block } for a class. */
+/** One lane from left to right: { x, w } for a gap, { x, w, block } for a class. */
 function piecesOf(lane, axis) {
   const out = [];
   let x = 0;
-  for (const b of lane) {
-    const a = axis.x(b.startMin);
-    const z = axis.x(b.endMin);
+  for (const block of lane) {
+    const a = axis.x(block.startMin);
+    const z = axis.x(block.endMin);
     if (a > x) out.push({ x, w: a - x });
-    out.push({ x: a, w: z - a, block: b });
+    out.push({ x: a, w: z - a, block });
     x = z;
   }
   return out;
 }
 
-/** What to say under the timeline: { name, place, at, verb, time, exam } for the class now or next. */
+/** The line under the timeline: what is on or comes next. `at` is set when a countdown makes sense. */
 function nextLine(ctx, day) {
   const b = day.blocks.find((x) => x.endAt > ctx.now);
   if (!b) return null;
-  const on = b.startAt <= ctx.now;
   const e = b.exam;
-  const at = on ? (e ? e.end : b.endAt) : e ? e.start : b.startAt;
+  const start = e ? e.start : b.startAt;
+  const on = start <= ctx.now;
+  const at = on ? (e ? e.end : b.endAt) : start;
+  const place = e ? e.place || (e.own ? b.course.room : '') : b.course.room;
   return {
-    name: e ? `${nameOf(b.course)} ${e.type}` : nameOf(b.course, 9), place: (e && e.place) || b.course.room || '', changed: !!b.course.roomChanged, exam: !!e, course: b.course,
-    at: at - ctx.now < 36 * 3600000 && at > ctx.now ? at : null, verb: on ? (e ? '後考完' : '後下課') : e ? '後開始' : '後上課', time: T.hm(at), on,
+    name: !e ? nameOf(b.course, 9) : e.own ? `${nameOf(b.course, 7)} ${e.type}` : e.name, course: b.course, place: place || '', changed: !!b.course.roomChanged && !e, exam: !!e, on,
+    at: at > ctx.now && at - ctx.now < 36 * HOUR ? at : null, time: T.hm(at), verb: on ? (e ? '後考完' : '後下課') : e ? '後開始' : '後上課',
   };
 }
 
-/** Monday to Friday of the week around `key`: { days, rows, monday } with each day's blocks per row. */
+// ---------------------------------------------------------------- the week
+
+const PARTS = ['上午', '下午', '晚上'];
+const partOf = (b) => (b.startMin < 12 * 60 ? 0 : b.startMin < 18 * 60 ? 1 : 2);
+
+// Why there is no class on a weekday: { label, name }.
+function offOf(info) {
+  if (info.classDay) return null;
+  if (info.holiday) return { label: '放假', name: info.holiday.replace(/(?:補假|放假)$/, '') };
+  return { label: info.winterBreak ? '寒假' : info.beforeStart ? '還沒開學' : '', name: '' };
+}
+
+/**
+ * Monday to Friday of the week around `key`: { monday, examWeek, rows, days }. A row is a part of the day with
+ * its label (the start time when all its classes share it); day.cells holds the blocks per row.
+ */
 function weekModel(ctx, key) {
   const sem = ctx.cfg.semester || {};
   const monday = T.weekStart(key);
   const table = [1, 2, 3, 4, 5].map((wd) => S.blocksForWeekday(ctx.courses, wd));
-  const partOf = (b) => (b.startMin < 12 * 60 ? 0 : b.startMin < 18 * 60 ? 1 : 2);
-  const used = [0, 1, 2].filter((r) => table.some((bs) => bs.some((b) => partOf(b) === r)));
-  const rows = used.map((r) => {
-    const all = table.flat().filter((b) => partOf(b) === r);
-    const starts = [...new Set(all.map((b) => b.start))];
-    return { part: r, label: starts.length === 1 ? starts[0] : ['上午', '下午', '晚上'][r], most: Math.max(...table.map((bs) => bs.filter((b) => partOf(b) === r).length)) };
-  });
+  const rows = [0, 1, 2].map((part) => {
+    const perDay = table.map((bs) => bs.filter((b) => partOf(b) === part));
+    const starts = [...new Set(perDay.flat().map((b) => b.start))];
+    return { part, label: starts.length === 1 ? starts[0] : PARTS[part], most: Math.max(...perDay.map((l) => l.length)) };
+  }).filter((r) => r.most > 0);
+  const infos = table.map((bs, i) => dayInfo(T.addDays(monday, i), sem));
   const days = table.map((bs, i) => {
-    const k = T.addDays(monday, i);
-    const info = dayInfo(k, sem);
-    const off = info.classDay ? null : info.holiday ? { label: '放假', name: info.holiday.replace(/(?:補假|放假)$/, '') } : info.winterBreak ? { label: '寒假', name: '' } : info.beforeStart ? { label: '開學前', name: '' } : { label: '', name: '' };
-    return { key: k, name: NAMES[i], md: T.md(k), today: k === ctx.today, past: k < ctx.today, exam: !!info.exam, off, cells: rows.map((r) => (off ? [] : bs.filter((b) => partOf(b) === r.part).map((b) => ({ ...withTimes(b, k), exam: examIn(ctx, withTimes(b, k)) })))) };
+    const info = infos[i];
+    const k = info.dateKey;
+    const off = offOf(info);
+    const exams = examsOn(ctx, k);
+    const blocks = off ? [] : bs.map((b) => withTimes(b, k)).map((b) => { const x = examIn(b, exams); return { ...b, exam: x && x.own ? x : null }; });
+    return {
+      key: k, name: NAMES[i], md: T.md(k), today: k === ctx.today, past: k < ctx.today, off, cells: rows.map((r) => blocks.filter((b) => partOf(b) === r.part)),
+      mark: exams.length ? 'exam' : info.exam && !off ? 'week' : null, // a real exam that day, or just exam week
+    };
   });
-  return { monday, days, rows };
+  return { monday, days, rows, examWeek: infos.map((x) => x.exam && x.exam.label).find(Boolean) || null };
 }
 
-// A row with more classes in one half-day gets more of the height.
+// Rows with more classes in one half-day get more of the height.
 function rowHeights(rows, total, gap) {
   const free = total - gap * (rows.length - 1);
   const weight = rows.map((r) => 2 + Math.min(3, r.most));
   const sum = weight.reduce((a, b) => a + b, 0);
-  return rows.map((r, i) => Math.floor((free * weight[i]) / sum));
+  return weight.map((n) => Math.floor((free * n) / sum));
 }
 
-const termSegments = (term) => Array.from({ length: term.total }, (_, i) => ({ week: i + 1, state: i + 1 < term.week ? 'done' : i + 1 === term.week ? 'now' : 'next', exam: term.exams.includes(i + 1) }));
+// ---------------------------------------------------------------- term and winter break
+
+/** Term progress; before the term starts: { week: 0, total, exams, start, text }. */
+function termOf(ctx) {
+  const sem = ctx.cfg.semester || {};
+  if (ctx.term || !ctx.todayInfo.beforeStart) return ctx.term || null;
+  const first = termProgress(sem.classesStart, sem);
+  const days = T.diffDays(ctx.today, sem.classesStart);
+  return first && { ...first, week: 0, start: `${T.mdw(sem.classesStart)}開學`, text: days === 1 ? '明天' : `還有 ${days} 天` };
+}
+
+const termSegments = (t) => Array.from({ length: t.total }, (_, i) => ({ week: i + 1, state: i + 1 < t.week ? 'done' : i + 1 === t.week ? 'now' : 'next', exam: t.exams.includes(i + 1) }));
+
+/** Days until the next term, and the weeks of the break as segments like the term's. */
+function breakModel(ctx) {
+  const sem = ctx.cfg.semester || {};
+  if (!ctx.todayInfo.winterBreak || !sem.nextSemesterStart) return null;
+  const passed = T.diffDays(sem.winterBreakStart, ctx.today);
+  const total = Math.max(1, Math.ceil(T.diffDays(sem.winterBreakStart, sem.nextSemesterStart) / 7));
+  return { days: T.diffDays(ctx.today, sem.nextSemesterStart), day: passed + 1, when: T.mdw(sem.nextSemesterStart), term: { week: Math.floor(passed / 7) + 1, total, exams: [] } };
+}
+
+/** Key dates that are still ahead (course selection, train tickets…), soonest first, as list items. */
+function comingDates(ctx, max = 5) {
+  const own = heroItem(ctx.focus.hero, ctx);
+  const items = [...(own ? [own] : []), ...ctx.focus.items].filter((i) => i.kind === 'date' && i.id !== 'date:term' && i.id !== 'date:break');
+  return items.sort((a, b) => a.at - b.at).slice(0, max);
+}
+
+module.exports = { AXIS, roomShort, shortOf, nameOf, examsOn, examIn, dayBlocks, timelineDay, lanesOf, axisOf, piecesOf, nextLine, weekModel, rowHeights, termOf, termSegments, breakModel, comingDates };
+}, {"../../lib/time":"src/lib/time.js","../schedule":"src/widget/schedule.js","../semester":"src/widget/semester.js","../focus":"src/widget/focus.js","./agenda-model":"src/widget/pages/agenda-model.js"}],
+
+"src/widget/pages/timetable.js": [function (module, exports, require) {
+'use strict';
+// 課表: the day as a timeline (today, or the next day with classes), the whole week as a grid, and how
+// far the term is. In the winter break: days until the next term and the course selection dates.
+// What to show is worked out in timetable-model.js.
+
+const T = require('../../lib/time');
+const { createCanvas, estimate, fitSize } = require('../draw');
+const { hueOf } = require('./look');
+const M = require('./timetable-model');
+const { DIM } = require('./agenda-model');
+const { drawRow } = require('./agenda');
+const { SIZE, BODY, header, message, countdown } = require('./parts');
+
+const BAR_H = 34;
+const GRID_H = 78; // all rows of the week together
+const CELL_W = 45; // room for text in a day's column on the user's phone
+const NEW_TERM = '選完課把課號給 Claude，這裡就會換成新課表';
+
+// The longest form of a room that fits: "工EC 3009", "EC 3009" or just "3009". → { text, size }
+function fitRoom(room, width, size) {
+  const short = M.roomShort(room);
+  const forms = [String(room || ''), short, (/\d{3,}/.exec(short) || [short])[0]];
+  const text = forms.find((t) => estimate(t, size) <= width * 1.12) || forms[2];
+  return { text, size: fitSize(text, width, size, 8) };
+}
 
 // ---------------------------------------------------------------- timeline
 
@@ -4536,65 +4757,66 @@ function marker(ui, parent, color) {
 
 function drawBlock(ui, L, parent, piece, h, now) {
   const b = piece.block;
-  const hue = b.exam ? 'red' : b.hue;
+  const hue = b.exam ? 'red' : piece.hue;
   const past = b.endAt <= now;
   const on = b.startAt <= now && !past;
-  const p = L.tile(hue, past ? 0.2 : on ? 0.62 : 0.5);
-  const s = ui.col(parent, { w: piece.w, h, r: 7, bg: p.bg, pad: [0, 0, 0, piece.w < 34 ? 5 : 8] });
+  const p = L.tile(hue, past ? 0.2 : 0.78);
+  const s = ui.col(parent, { w: piece.w, h, r: Math.min(7, h / 2, piece.w / 2), bg: p.bg, pad: [0, 0, 0, piece.w < 34 ? 5 : 8] });
   if (on) {
-    // The part that is over is darker, with a line at "now".
-    const v = Math.min(0.985, Math.max(0.01, (now - b.startAt) / (b.endAt - b.startAt)));
-    const edge = Math.min(1, v + 1.6 / piece.w);
-    const old = L.tile(hue, 0.34).bg;
-    s.backgroundGradient = ui.gradient([[0, old], [v, old], [v, p.text], [edge, p.text], [edge, p.bg], [1, p.bg]], 'h');
+    // The part that is over is darker; the marker above points at the edge.
+    const v = Math.min(0.99, Math.max(0.01, (now - b.startAt) / (b.endAt - b.startAt)));
+    const old = L.tile(hue, p.light ? 0.6 : 0.5).bg; // dark text needs the darker part to stay fairly bright
+    s.backgroundGradient = ui.gradient([[0, old], [v, old], [v, p.bg], [1, p.bg]], 'h');
   }
   const color = past ? p.sec : p.text;
-  const room = b.exam && b.exam.place ? b.exam.place : b.course.room;
   const inner = piece.w - (piece.w < 34 ? 6 : 12);
-  const name = shortOf(b.course);
+  const name = b.exam && !b.exam.own ? b.exam.name : M.shortOf(b.course);
+  // A single period is only wide enough for the first character or two.
   const text = estimate(name, 12) * 0.72 <= inner ? name : [...name].slice(0, Math.max(1, Math.floor(inner / 12))).join('');
-  const two = h >= 30 && piece.w >= 48;
-  ui.space(s, two ? (h - 27) / 2 : (h - 15) / 2);
-  ui.text(s, text, 12, color, { weight: 'semibold', scale: 0.7 });
-  if (two) ui.text(s, b.exam ? b.exam.type : room || '', 10, b.exam ? p.text : p.sec, { weight: 'medium', scale: 0.7 });
+  const two = h >= 30 && piece.w >= 40;
+  const room = b.exam ? { text: b.exam.type, size: fitSize(b.exam.type, inner, 10, 8) } : fitRoom(b.course.room, inner, 10);
+  const size = fitSize(text, inner, Math.min(12, Math.floor(h / 1.25)), 8); // three lanes are only 10 pt high each
+  ui.space(s, two ? (h - 27) / 2 : Math.max(0, (h - size * 1.2) / 2));
+  ui.text(s, text, size, color, { weight: 'semibold', scale: 0.7 });
+  if (two) ui.text(s, room.text, room.size, b.exam || on ? p.text : p.sec, { weight: 'medium', scale: 0.7 });
 }
 
 function drawTimeline(ui, env, L, w, day) {
   const { ctx, now } = env;
   const p = L.card;
-  const c = L.box(w, p, { pad: [8, 11, 8, 11] });
+  const c = L.box(w, p, { pad: [7, 11, 7, 11] });
   ui.tap(c, { url: env.link('class') }, '課表');
   const a = ui.row(c, { h: 14 });
   ui.text(a, day.title, 11.5, p.sec, { weight: 'semibold' });
   ui.fill(a);
   if (day.note) ui.text(a, day.note, 11.5, p.ter);
 
-  const axis = axisOf(day.blocks);
+  const axis = M.axisOf(day.blocks);
   const min = T.parts(now).minutes;
   const showNow = day.today && min >= axis.from * 60 && min <= axis.to * 60;
-  const m = ui.row(c, { h: 9, align: 'bottom' });
+  const m = ui.row(c, { h: 8, align: 'bottom' });
   if (showNow) {
     ui.space(m, Math.max(0, axis.x(min) - 4.5));
     marker(ui, m, p.tone('red', 3));
   }
   ui.fill(m);
   ui.space(c, 1);
-  const lanes = lanesOf(day.blocks).slice(0, 3);
+  const lanes = M.lanesOf(day.blocks).slice(0, 3);
   const h = lanes.length > 1 ? (BAR_H - 2 * (lanes.length - 1)) / lanes.length : BAR_H;
   const bar = ui.col(c, { r: 9, bg: p.well, h: BAR_H, gap: lanes.length > 1 ? 2 : 0 });
   for (const lane of lanes) {
     const r = ui.row(bar, { h });
-    for (const q of piecesOf(lane, axis)) {
-      if (q.block) drawBlock(ui, L, r, { ...q, block: { ...q.block, hue: hueOf(q.block.course, ctx.courses) } }, h, now);
+    for (const q of M.piecesOf(lane, axis)) {
+      if (q.block) drawBlock(ui, L, r, { ...q, hue: hueOf(q.block.course, ctx.courses) }, h, now);
       else {
         const x = showNow ? axis.x(min) - q.x - 0.75 : -1;
-        if (x > 0 && x < q.w - 1.5) { ui.space(r, x); ui.row(r, { w: 1.5, h, bg: p.tone('red', 3) }); ui.space(r, q.w - x - 1.5); } else ui.space(r, q.w);
+        if (x > 0 && x < q.w - 1.5) { ui.space(r, x); ui.block(r, 1.5, h, p.tone('red', 3)); ui.space(r, q.w - x - 1.5); } else ui.space(r, q.w);
       }
     }
     ui.fill(r);
   }
   ui.space(c, 2);
-  const k = ui.row(c, { h: 12 });
+  const k = ui.row(c, { h: 11 });
   const step = axis.to - axis.from > 12 ? 3 : 2;
   for (let x = axis.from; x <= axis.to; x += step) {
     const last = x + step > axis.to;
@@ -4603,16 +4825,16 @@ function drawTimeline(ui, env, L, w, day) {
     if (!last) ui.fill(q);
   }
   ui.fill(k);
-  ui.space(c, 3);
-  drawNext(ui, env, L, c, nextLine(ctx, day), day);
+  ui.space(c, 2);
+  drawNext(ui, env, L, c, M.nextLine(ctx, day), day);
 }
 
 function drawNext(ui, env, L, c, n, day) {
   const p = L.card;
   const r = ui.row(c, { h: 20 });
-  if (!n) return ui.fill(r);
+  if (!n) { ui.fill(r); return; }
   const hue = n.exam ? 'red' : hueOf(n.course, env.ctx.courses);
-  ui.row(r, { w: 4, h: 15, r: 2, bg: p.tone(hue, 2) });
+  ui.block(r, 4, 15, p.tone(hue, 2), 2);
   ui.space(r, 7);
   ui.text(r, n.name, 15, p.text, { weight: 'semibold', scale: 0.7 });
   ui.space(r, 6);
@@ -4625,13 +4847,12 @@ function drawNext(ui, env, L, c, n, day) {
     ui.space(r, 2);
     ui.text(r, n.verb, 12, p.sec);
   } else ui.text(r, `${day.today ? '' : `${T.relDayLabel(env.ctx.today, day.key)} `}${n.time}`, 14, p.tone(L.accent), { weight: 'semibold', design: 'Rounded' });
-  return r;
 }
 
 // ---------------------------------------------------------------- week grid
 
 function drawCell(ui, L, parent, list, h, day, ctx) {
-  if (!list.length) return ui.fill(ui.row(parent, { h, r: 9, bg: L.dim(L.page).bg }));
+  if (!list.length) { ui.fill(ui.row(parent, { h, r: 9, bg: L.dim(L.page).bg })); return; }
   const gap = 2;
   const show = list.length > 3 ? list.slice(0, 2) : list;
   const parts = show.length + (list.length > 3 ? 1 : 0);
@@ -4639,47 +4860,49 @@ function drawCell(ui, L, parent, list, h, day, ctx) {
   const box = parts > 1 ? ui.col(parent, { h, gap }) : parent;
   for (const b of show) {
     const on = b.startAt <= ctx.now && ctx.now < b.endAt;
-    const p = L.tile(b.exam ? 'red' : hueOf(b.course, ctx.courses), on ? 0.6 : day.today ? 0.38 : day.past ? 0.13 : 0.22, L.page);
+    const p = L.tile(b.exam ? 'red' : hueOf(b.course, ctx.courses), on ? 0.62 : day.past ? 0.13 : b.exam ? 0.45 : day.today ? 0.38 : 0.22, L.page);
     const text = day.past && !day.today ? p.sec : p.text;
-    const q = ui.col(box, { h: each, r: parts > 1 ? 6 : 9, bg: p.bg, pad: [0, 5, 0, 6] });
-    const second = b.exam ? b.exam.type : roomShort(b.course.room);
+    const q = ui.col(box, { h: each, r: parts > 1 ? 6 : 9, bg: p.bg, pad: [0, 4, 0, 5] });
+    const second = b.exam ? b.exam.type : fitRoom(M.roomShort(b.course.room), CELL_W, 9.5).text;
     const two = each >= 30;
-    ui.space(q, two ? (each - 28) / 2 : Math.max(0, (each - (each < 15 ? 11 : 13)) / 2));
-    ui.text(q, shortOf(b.course), two ? 12 : each < 15 ? 9 : 10.5, text, { weight: 'semibold', scale: 0.7 });
-    if (two) { ui.space(q, 1); ui.text(q, second, 10, b.exam ? text : p.sec, { weight: 'medium', scale: 0.7 }); }
+    ui.space(q, two ? (each - 27) / 2 : Math.max(0, (each - (each < 15 ? 11 : 13)) / 2));
+    const name = M.shortOf(b.course);
+    ui.text(q, name, fitSize(name, CELL_W, two ? 11 : each < 15 ? 9 : 10.5, 8), text, { weight: 'semibold', scale: 0.7 });
+    if (two) { ui.space(q, 1.5); ui.text(q, second, fitSize(second, CELL_W, 9.5, 8), b.exam ? text : b.course.roomChanged ? p.tone('orange') : p.sec, { weight: 'medium', scale: 0.7 }); }
     ui.fill(ui.row(q)); // stretches the cell to the column
   }
   if (parts > show.length) {
     const p = L.dim(L.page);
-    const q = ui.row(box, { h: each, r: 6, bg: p.bg, pad: [0, 5, 0, 6] });
+    const q = ui.row(box, { h: each, r: 6, bg: p.bg, pad: [0, 4, 0, 5] });
     ui.text(q, `還有 ${list.length - show.length} 堂`, 9, p.sec, { scale: 0.7 });
     ui.fill(q);
   }
-  return box;
 }
 
-function drawWeek(ui, env, L, w, week, o = {}) {
+function drawWeek(ui, env, L, w, week) {
   const { ctx } = env;
   const p = L.page;
-  const heights = rowHeights(week.rows, GRID_H, 4);
+  const heights = M.rowHeights(week.rows, GRID_H, 4);
   const r = ui.row(w, { gap: 4, align: 'top' });
   ui.tap(r, { url: env.link('class') }, '課表');
   const lab = ui.col(r, { w: 30, gap: 4 });
   ui.space(lab, 16);
   week.rows.forEach((row, i) => {
     const q = ui.col(lab, { h: heights[i] });
-    ui.text(q, row.label, 9.5, p.ter, { weight: 'medium', design: 'Rounded', scale: 0.8 });
+    ui.space(q, 6);
+    ui.text(q, row.label, 9.5, p.sec, { weight: 'medium', design: 'Rounded', scale: 0.8 });
   });
   for (const d of week.days) {
     const c = ui.col(r, { gap: 4 });
-    const on = d.today && !o.plain;
+    const on = d.today;
     const t = on ? L.tile(L.accent, 1, L.page) : p;
     const hd = ui.row(c, { h: 16, r: 8, ...(on ? { bg: t.bg } : {}) });
     ui.fill(hd);
     ui.text(hd, d.name, 11.5, t.text, { weight: on ? 'bold' : 'semibold' });
     ui.space(hd, 3);
     ui.text(hd, d.md, 9.5, on ? t.text : p.sec, { design: 'Rounded', weight: 'medium' });
-    if (d.exam && !d.off) { ui.space(hd, 3); ui.row(hd, { w: 4, h: 4, r: 2, bg: on ? t.text : p.tone('orange', 3) }); }
+    // A red dot for a day with an exam, orange for the rest of an exam week.
+    if (d.mark) { ui.space(hd, 3); ui.block(hd, 4, 4, on ? t.text : p.tone(d.mark === 'exam' ? 'red' : 'orange', 3), 2); }
     ui.fill(hd);
     if (d.off) {
       const q = L.dim(L.page);
@@ -4704,116 +4927,112 @@ function segments(ui, L, parent, list, p, h = 8) {
 
 function drawTerm(ui, env, L, w, term) {
   const p = L.card;
-  const c = L.box(w, p, { pad: [7, 11, 8, 11] });
+  const c = L.box(w, p, { pad: [6, 11, 8, 11] });
   ui.tap(c, { url: env.link('class') }, '學期進度');
-  const a = ui.row(c, { h: 17 });
-  ui.text(a, `第 ${term.week} 週`, 13.5, p.text, { weight: 'semibold', design: 'Rounded' });
-  ui.text(a, `／共 ${term.total} 週`, 12, p.sec);
+  const a = ui.row(c, { h: 16 });
+  ui.text(a, term.week ? `第 ${term.week} 週` : term.start, 13.5, p.text, { weight: 'semibold', design: 'Rounded' });
+  if (term.week) {
+    ui.space(a, 5);
+    ui.text(a, `共 ${term.total} 週`, 12, p.sec);
+  }
   ui.fill(a);
   ui.text(a, term.text, 12, p.sec, { weight: 'medium' });
-  ui.space(c, 5);
-  segments(ui, L, c, termSegments(term), p);
+  ui.space(c, 4);
+  segments(ui, L, c, M.termSegments(term), p);
 }
 
 // ---------------------------------------------------------------- winter break and after
 
-// Weeks of the break as segments, like the term's.
-function breakModel(ctx) {
-  const sem = ctx.cfg.semester || {};
-  if (!sem.nextSemesterStart) return null;
-  const from = sem.winterBreakStart || ctx.today;
-  const total = Math.max(1, Math.ceil(T.diffDays(from, sem.nextSemesterStart) / 7));
-  const week = Math.floor(T.diffDays(from, ctx.today) / 7) + 1;
-  return { days: T.diffDays(ctx.today, sem.nextSemesterStart), day: T.diffDays(from, ctx.today) + 1, when: T.mdw(sem.nextSemesterStart), term: { week, total, exams: [] } };
-}
-
 function drawBreak(ui, env, L, w, b) {
   const p = L.card;
-  const c = L.box(w, p, { pad: [10, 14, 12, 14] });
+  const c = L.box(w, p, { pad: [4, 14, 12, 14] }); // BREAK_H high
   ui.tap(c, { url: env.link('agenda') }, '開學倒數');
-  const a = ui.row(c);
-  ui.text(a, String(b.days), 50, p.text, { weight: 'bold', design: 'Rounded' });
-  ui.space(a, 8);
+  const a = ui.row(c, { h: 58 });
+  ui.text(a, b.days === 1 ? '明天' : String(b.days), b.days === 1 ? 34 : 48, p.text, { weight: 'bold', design: 'Rounded' });
+  ui.space(a, 9);
   const t = ui.col(a, { gap: 2 });
-  ui.text(t, '天後開學', 17, p.text, { weight: 'semibold' });
+  ui.text(t, b.days === 1 ? '開學' : '天後開學', 17, p.text, { weight: 'semibold' });
   ui.text(t, b.when, 13, p.sec);
   ui.fill(a);
-  const r = ui.col(a, { gap: 2 });
-  ui.text(r, `寒假第 ${b.day} 天`, 13, p.tone(L.accent), { weight: 'semibold' });
-  ui.text(r, `第 ${b.term.week} 週／共 ${b.term.total} 週`, 11.5, p.sec);
-  ui.space(c, 9);
-  segments(ui, L, c, termSegments(b.term), p, 9);
+  const r = ui.col(a, { gap: 3 });
+  for (const [str, color] of [[`寒假第 ${b.day} 天`, p.tone(L.accent)], [`第 ${b.term.week} 週，共 ${b.term.total} 週`, p.sec]]) {
+    const q = ui.row(r, { w: 112 });
+    ui.fill(q);
+    ui.text(q, str, 12.5, color, { weight: 'medium', scale: 0.8 });
+  }
+  ui.space(c, 6);
+  segments(ui, L, c, M.termSegments(b.term), p, 9);
 }
 
-function drawDates(ui, env, L, w) {
-  const agenda = require('./agenda');
-  const f = env.ctx.focus;
-  const own = agenda.heroItem(f.hero, env.ctx);
-  const list = [...(own && own.kind === 'date' ? [own] : []), ...f.items.filter((i) => i.kind === 'date' && i.id !== 'date:term')].slice(0, 5);
+const BREAK_H = 89;
+
+// Key dates with the same circles as on 行程. `above` = height of the card on top of this one.
+function drawDates(ui, env, L, w, list, title, above) {
   const p = L.card;
-  if (!list.length) return false;
-  const c = L.box(w, p, { pad: [8, 11, 8, 11] });
+  const c = L.box(w, p, { pad: [8, DIM.side, 9, DIM.side] });
   const a = ui.row(c, { h: 16 });
-  ui.text(a, '這個寒假別忘了', 12, p.sec, { weight: 'semibold' });
+  ui.text(a, title, 12, p.sec, { weight: 'semibold' });
   ui.fill(a);
-  ui.text(a, '按圓圈就算完成', 11, p.ter);
+  if (list.some((i) => i.canDone)) ui.text(a, '按圓圈就算完成', 11, p.ter);
   ui.space(c, 2);
-  for (const i of list) agenda.drawRow(ui, env, L, c, i, 'dates', 27);
+  const hint = list.length < 5; // five dates need its place
+  const room = BODY - 3 * SIZE.gap - above - 35 - (hint ? 22 : 0);
+  for (const i of list) drawRow(ui, env, L, c, i, 'dates', Math.min(30, Math.floor(room / list.length)));
   ui.fill(c);
-  return true;
-}
-
-function drawHint(ui, env, L, w) {
-  const p = L.card;
-  const c = L.box(w, p, { v: false, h: 32, pad: [0, 11, 0, 11] });
-  ui.tap(c, { url: env.link('class') }, '新學期課表');
-  ui.icon(c, 'pencil.circle.fill', 16, p.tone(L.accent, 3));
-  ui.space(c, 7);
-  ui.text(c, '選完課把課號給 Claude，這裡就會換成新課表', 12.5, p.sec, { scale: 0.7 });
-  ui.fill(c);
+  if (!hint) return;
+  const r = ui.row(c, { h: 18 });
+  ui.icon(r, 'pencil.circle.fill', 15, p.tone(L.accent, 3));
+  ui.space(r, 6);
+  ui.text(r, NEW_TERM, 12, p.sec, { scale: 0.7 });
+  ui.fill(r);
 }
 
 function render(ui, env, L, w) {
   const { ctx } = env;
   const info = ctx.todayInfo;
   const head = (title, sub) => { header(ui, env, L, w, { icon: 'book.fill', title, sub }); ui.space(w, SIZE.gap); };
-  if (info.afterTerm) {
-    head('課表', ctx.focus.date);
-    message(ui, L, w, { icon: 'pencil.circle.fill', title: '新學期課表還沒設定', text: '選完課把課號給 Claude，這裡就會換成新課表', url: env.link('class') });
+  const missing = (o) => message(ui, L, w, { icon: 'pencil.circle.fill', title: '新學期課表還沒設定', text: NEW_TERM, url: env.link('class'), ...o });
+  const b = M.breakModel(ctx);
+  if (b || info.afterTerm) {
+    const dates = M.comingDates(ctx);
+    head('課表', b ? `${ctx.focus.date}・寒假` : ctx.focus.date);
+    if (b) { drawBreak(ui, env, L, w, b); ui.space(w, SIZE.gap); }
+    if (b && dates.length) drawDates(ui, env, L, w, dates, '這個寒假別忘了', BREAK_H);
+    else missing();
     ui.space(w, SIZE.gap);
     return;
   }
-  const b = info.winterBreak ? breakModel(ctx) : null;
-  if (b) {
-    head('課表', `${ctx.focus.date}・寒假`);
-    drawBreak(ui, env, L, w, b);
-    ui.space(w, SIZE.gap);
-    if (drawDates(ui, env, L, w)) ui.space(w, SIZE.gap);
-    else { drawWeek(ui, env, L, w, weekModel(ctx, T.addDays(ctx.cfg.semester.winterBreakStart || ctx.today, -14)), { plain: true }); ui.fill(w); }
-    drawHint(ui, env, L, w);
-    ui.space(w, SIZE.gap);
-    return;
-  }
-  const day = timelineDay(ctx);
+  const day = M.timelineDay(ctx);
   const key = day ? day.key : ctx.today;
-  const week = weekModel(ctx, key);
+  const week = M.weekModel(ctx, key);
   const weeks = Math.round(T.diffDays(T.weekStart(ctx.today), week.monday) / 7);
   const range = `${T.md(week.monday)}–${T.md(T.addDays(week.monday, 4))}`;
-  const exam = week.days.map((d) => dayInfo(d.key, ctx.cfg.semester || {}).exam).find(Boolean);
-  head(weeks === 1 ? '下週課表' : weeks > 1 ? '課表' : '本週課表', `${range}${exam ? `・${exam.label}` : ''}`);
+  head(weeks === 1 ? '下週課表' : weeks > 1 ? '課表' : '本週課表', `${range}${week.examWeek ? `・${week.examWeek}` : ''}`);
+  const term = M.termOf(ctx);
+  // Fixed cards share the spare height between them; the message takes all of it itself.
+  const gap = () => (day ? ui.fill(w) : ui.space(w, SIZE.gap));
   if (day) drawTimeline(ui, env, L, w, day);
-  else message(ui, L, w, { icon: 'checkmark.circle.fill', title: '這學期的課上完了', text: ctx.cfg.semester && ctx.cfg.semester.winterBreakStart ? `寒假 ${T.mdw(ctx.cfg.semester.winterBreakStart)}開始` : '' });
-  ui.fill(w);
-  drawWeek(ui, env, L, w, week);
-  ui.fill(w);
-  if (ctx.term) {
-    drawTerm(ui, env, L, w, ctx.term);
-    ui.fill(w);
+  else message(ui, L, w, noClasses(ctx, env));
+  gap();
+  if (week.rows.length) {
+    drawWeek(ui, env, L, w, week);
+    gap();
+  }
+  if (term) {
+    drawTerm(ui, env, L, w, term);
+    gap();
   }
 }
 
-module.exports = { render, timelineDay, lanesOf, axisOf, piecesOf, nextLine, weekModel, rowHeights, termSegments, breakModel, examIn, roomShort };
-}, {"../../lib/time":"src/lib/time.js","../schedule":"src/widget/schedule.js","../semester":"src/widget/semester.js","../draw":"src/widget/draw.js","../focus":"src/widget/focus.js","./look":"src/widget/pages/look.js","./parts":"src/widget/pages/parts.js","./agenda":"src/widget/pages/agenda.js"}],
+// No class in the next 30 days: the term is over, or there is no timetable at all.
+function noClasses(ctx, env) {
+  const sem = ctx.cfg.semester || {};
+  if (!((ctx.courses && ctx.courses.courses) || []).length) return { icon: 'book.fill', title: '還沒有課表', text: '把課號給 Claude，這裡就會有課表', url: env.link('class') };
+  return { icon: 'checkmark.circle.fill', title: '這學期的課上完了', text: sem.winterBreakStart && sem.winterBreakStart > ctx.today ? `寒假 ${T.mdw(sem.winterBreakStart)}開始` : '', url: env.link('class') };
+}
+
+module.exports = { render };
+}, {"../../lib/time":"src/lib/time.js","../draw":"src/widget/draw.js","./look":"src/widget/pages/look.js","./timetable-model":"src/widget/pages/timetable-model.js","./agenda-model":"src/widget/pages/agenda-model.js","./agenda":"src/widget/pages/agenda.js","./parts":"src/widget/pages/parts.js"}],
 
 "src/widget/reminders.js": [function (module, exports, require) {
 'use strict';

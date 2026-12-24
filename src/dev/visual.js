@@ -81,6 +81,9 @@ const sized = (n, k) => n._kind === 'stack' && n.size && n.size[k] > 0;
 const growH = (n) => (n._kind === 'date' && n._style === 'timer') || (isBox(n) && !sized(n, 'width') && (n._children.some(growH) || (layoutOf(n) === 'h' && n._children.some(flexSpacer))));
 const growV = (n) => isBox(n) && !sized(n, 'height') && (n._children.some(growV) || (layoutOf(n) === 'v' && n._children.some(flexSpacer)));
 
+// setPadding is top, leading, bottom, trailing; CSS wants top, right, bottom, left.
+const padCss = ([top, left, bottom, right]) => [top, right, bottom, left].map(px).join(' ');
+
 function backgroundCss(n, opts) {
   if (n.backgroundImage) {
     const s = n.backgroundImage._src || {};
@@ -139,7 +142,7 @@ function node(n, parent, opts) {
   let st = lay === 'v' ? 'flex-direction:column;' : '';
   if (lay === 'h' && p.align && p.align !== 'top') st += `align-items:${p.align === 'bottom' ? 'flex-end' : 'center'};`;
   if (n.spacing) st += `gap:${px(n.spacing)};`;
-  if (p.padding) st += `padding:${p.padding.map(px).join(' ')};`;
+  if (p.padding) st += `padding:${padCss(p.padding)};`;
   if (n.cornerRadius) st += `border-radius:${px(n.cornerRadius)};overflow:hidden;`;
   if (n.borderWidth) st += `box-shadow:inset 0 0 0 ${px(n.borderWidth)} ${css(n.borderColor)};`;
   st += backgroundCss(n, opts);
@@ -170,7 +173,7 @@ function widgetHtml(w, opts = {}) {
   const acc = /^accessory/.test(opts.family || '');
   const pad = w._props.padding || (acc ? [0, 0, 0, 0] : [16, 16, 16, 16]);
   const round = opts.family === 'accessoryCircular' ? 36 : acc ? 8 : opts.family === 'small' ? 26 : 34;
-  return `<div class="hw" style="width:${opts.width || dw}px;height:${opts.height || dh}px;padding:${pad.map(px).join(' ')};border-radius:${round}px;${w.addAccessoryWidgetBackground ? 'background:rgba(255,255,255,.14);' : ''}${w.spacing ? `gap:${px(w.spacing)};` : ''}${backgroundCss(w, opts)}${acc ? 'justify-content:center;' : ''}">${w._children.map((c) => node(c, w, opts)).join('')}</div>`;
+  return `<div class="hw" style="width:${opts.width || dw}px;height:${opts.height || dh}px;padding:${padCss(pad)};border-radius:${round}px;${w.addAccessoryWidgetBackground ? 'background:rgba(255,255,255,.14);' : ''}${w.spacing ? `gap:${px(w.spacing)};` : ''}${backgroundCss(w, opts)}${acc ? 'justify-content:center;' : ''}">${w._children.map((c) => node(c, w, opts)).join('')}</div>`;
 }
 
 const CSS = `

@@ -128,7 +128,9 @@ test('each row opens its own page; countdowns run by themselves', async () => {
   const w = draw(await ctxAt('2026-10-25T20:30'), 'agenda');
   const urls = tapTargets(w).map((t) => t.url).filter(Boolean);
   assert.ok(urls.includes('https://emieears-siwan.nsysu.edu.tw/events')); // the booking
-  assert.ok(['agenda', 'class', 'stocks', 'weather'].every((t) => urls.some((u) => u.endsWith(`tab=${t}`))));
+  // 10/26 is a holiday, so the chip with tomorrow's classes is only there a week earlier.
+  const all = [...urls, ...tapTargets(draw(await ctxAt('2026-10-18T20:30'), 'agenda')).map((t) => String(t.url))];
+  assert.ok(['agenda', 'class', 'stocks', 'weather'].every((t) => all.some((u) => u.endsWith(`tab=${t}`))));
   assert.equal(count(w, 'date'), 2); // booking opens, club
   assert.equal(count(draw(await ctxAt('2026-10-23T10:35'), 'class'), 'date'), 1);
 });
@@ -221,7 +223,8 @@ test('課表 timeline: today until the last class is over, then the next day wit
   assert.deepEqual([a.title, a.note, names(a)], ['今天的課・週五', '到 16:00', ['微積分', '普物']]);
   const b = await day('2026-10-21T16:30');
   assert.deepEqual([b.title, b.note, b.key], ['明天的課・週四', '今天上完了', '2026-10-22']);
-  assert.equal((await day('2026-10-23T17:00')).title, '下週一的課・10/26');
+  assert.equal((await day('2026-10-23T17:00')).title, '下週二的課・10/27'); // Monday 10/26 is off
+  assert.equal((await day('2026-10-16T17:00')).title, '下週一的課・10/19');
   assert.equal((await day('2026-10-25T20:30')).note, '今天放假');
   assert.equal(await day('2026-12-24T13:00'), null); // the term is over
   assert.equal(await day('2026-10-23T10:35', { courses: [] }), null);
