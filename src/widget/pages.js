@@ -8,6 +8,8 @@ const { SIZE } = require('./pages/parts');
 const PAGES = {
   agenda: require('./pages/agenda'),
   class: require('./pages/timetable'),
+  stocks: require('./pages/stocks'),
+  weather: require('./pages/weather'),
 };
 
 /** skin: { bg | gradient, card, text, sec, ter, accent, bar } and optionally { r, border, bw } for cards */
