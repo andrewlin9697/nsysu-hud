@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 'use strict';
-// npm run preview:app — writes the in-app dashboard with demo data into one HTML file. It is alive: the real
-// host code, state, calendar logic and parser run next to the page; what would reach the phone is logged.
+// Writes the in-app dashboard with demo data into one HTML file. It is alive: the real host code, state,
+// calendar logic and parser run next to the page; what would reach the phone is logged to the console.
 //   node scripts/preview-app.js --out app.html
 //   node scripts/preview-app.js --at 2026-10-23T10:35 --tab class
 //   --style neon   wear that style   --tab add   open the form   --long / --empty / --offline   odd data
@@ -27,7 +27,7 @@ function history(stocks, now) {
   return out;
 }
 
-const LONG = Array.from({ length: 30 }, (_, i) => ({ title: i % 3 ? `第 ${i + 1} 件事` : `計算機概論與程式設計第 ${i + 1} 次作業繳交截止（請上傳到網路大學，逾期每天扣十分，不接受紙本）`, day: 1 + Math.floor(i / 2), hour: 8 + (i % 12), location: i % 4 ? null : '國際研究大樓一樓光中廳旁邊的大教室' }));
+const LONG = Array.from({ length: 30 }, (_, i) => ({ title: i % 3 ? `第 ${i + 1} 份報告繳交截止` : `計算機概論與程式設計第 ${i + 1} 次作業繳交截止（請上傳到網路大學，逾期每天扣十分，不接受紙本）`, day: 1 + Math.floor(i / 2), hour: 8 + (i % 12), location: i % 4 ? null : '國際研究大樓一樓光中廳旁邊的大教室' }));
 
 function demoState(now) {
   const today = T.dateKey(now);
@@ -75,7 +75,7 @@ module.exports = { appHtml, payloadFor, modelOf };
 if (require.main === module) {
   const arg = (name) => { const i = process.argv.indexOf(`--${name}`); return i >= 0 ? process.argv[i + 1] : null; };
   const has = (name) => process.argv.includes(`--${name}`);
-  const out = arg('out') || path.join(ROOT, 'preview-app.html');
+  const out = arg('out') || path.join(ROOT, 'preview.html');
   appHtml({ at: arg('at'), style: arg('style'), tab: arg('tab'), long: has('long'), empty: has('empty'), offline: has('offline'), rides: has('rides') }).then((html) => {
     fs.writeFileSync(out, html);
     console.log(`App 內頁 → ${out}（${Math.round(html.length / 1024)} KB，用瀏覽器打開）`);

@@ -135,7 +135,7 @@ function tinyDom() {
   const timers = new Set();
   const window = {
     document, innerWidth: 390, innerHeight: 844, performance: { now: () => Date.now() }, addEventListener() {}, matchMedia: () => ({ matches: true }), cancelAnimationFrame() {},
-    setTimeout(f, ms) { const t = setTimeout(() => { timers.delete(t); f(); }, Math.min(ms, 5)); timers.add(t); return t; }, clearTimeout(t) { clearTimeout(t); timers.delete(t); },
+    setTimeout(f, ms) { const t = setTimeout(() => { timers.delete(t); f(); }, Math.min(ms, 5)); if (t.unref) t.unref(); timers.add(t); return t; }, clearTimeout(t) { clearTimeout(t); timers.delete(t); },
   };
   return { window, document, make, fire: (type, e) => (on[type] || []).forEach((f) => f(e)), stop: () => timers.forEach((t) => clearTimeout(t)) };
 }
@@ -173,7 +173,7 @@ function fakeWebViews(o = {}) {
     }
     present(full) {
       this.shown = full;
-      if (o.fail === 'present') return Promise.reject(new Error('不能顯示'));
+      if (o.fail === 'present') { this.dom.stop(); return Promise.reject(new Error('不能顯示')); }
       return new Promise((done) => { this.close = () => { this.closed = true; this.dom.stop(); done(); }; });
     }
     text(id) { return this.dom.document.getElementById(id).innerHTML; }

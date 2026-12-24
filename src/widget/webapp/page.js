@@ -29,7 +29,7 @@ function pageHtml(boot) {
 <header id="bar"><button id="back" data-a="back" aria-label="返回"><i>${ic('left', 21).html}</i></button><span id="bt"></span><button id="plus" data-a="add" aria-label="新增"><i>${ic('plus', 21).html}</i></button></header>
 <div id="tabs"><nav role="tablist"><i id="thumb"></i>${TABS.map(([id, name, icon]) => `<button id="t-${id}" role="tab" data-a="tab" data-to="${id}">${ic(icon, 28).html}${name}</button>`).join('')}</nav></div></div>
 <div id="dim"></div><div id="sheet" role="dialog" aria-modal="true"><div class="gr" id="grab"></div><div class="sb" id="body"></div></div><div id="toast" role="status"><div></div></div>
-<label style="position:absolute;left:-99px;opacity:0;pointer-events:none" aria-hidden="true"><input type="checkbox" switch id="hap" tabindex="-1"></label>
+<label id="hap" style="position:absolute;left:-99px;opacity:0;pointer-events:none" aria-hidden="true"><input type="checkbox" switch tabindex="-1"></label>
 <script>(function(){'use strict';var K=(${source(kit)})();var D=(${source(draw)})(K,${json(pixels)});var V=(${source(views)})(K,D);window.HUD=(${source(client)})(window,K,D,V,${json(boot)});})();</script></body></html>`;
 }
 

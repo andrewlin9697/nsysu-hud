@@ -82,8 +82,8 @@ function entries(ctx) {
 
 function rangeOf(e) {
   if (e.allDay) return `${T.mdw(e.startKey)}${e.lastKey !== e.startKey ? `–${T.mdw(e.lastKey)}` : ''} 全天`;
-  const end = T.dateKey(e.end) === e.startKey ? T.hm(e.end) : `${T.mdw(T.dateKey(e.end))} ${T.hm(e.end)}`;
-  return `${T.mdw(e.startKey)} ${T.hm(e.start)}${e.end > e.start ? `–${end}` : ''}`;
+  const end = T.dateKey(e.end) === e.startKey ? T.hm(e.end) : `${T.mdw(T.dateKey(e.end))}${T.hm(e.end)}`;
+  return `${T.mdw(e.startKey)}${T.hm(e.start)}${e.end > e.start ? `–${end}` : ''}`;
 }
 
 const placeText = (place, note) => (place ? `${place}${note === '平常教室' ? '（平常上課的教室）' : note === '教室有改' ? '（教室有改）' : ''}` : null);
@@ -102,7 +102,7 @@ function itemOf(i, ctx, raw) {
   else if (!i.time && i.kind === 'notice') main = '截止';
   else if (!i.time && (i.kind === 'todo' || i.kind === 'deadline')) main = group === 'today' ? '今天內' : '明天內';
   const date = i.dateText || T.mdw(i.key);
-  const when = group === 'later' && !running ? `${date}${i.time ? ` ${i.time}` : ''}` : null;
+  const when = group === 'later' && !running ? `${date}${i.time || ''}` : null;
   return {
     id: i.id, kind: i.kind, icon: iconOf(i.kind), tone: toneOf(i.color), title: i.title || '沒有標題', group,
     sub: join([when, i.place, usual ? '平常教室' : i.note, i.tentative && group !== 'later' ? '日期還沒確定' : null]),
@@ -110,7 +110,7 @@ function itemOf(i, ctx, raw) {
     tick: !!i.canDone, url: isWeb(i.url), go: i.tab === 'class' ? 'class' : i.tab === 'stocks' ? 'stocks' : null,
     course: i.kind === 'class' ? i.id.split(':').slice(2).join(':') : null,
     rows: [
-      ['時間', e ? rangeOf(e) : running ? i.until : `${date}${i.time ? ` ${i.time}` : ''}`],
+      ['時間', e ? rangeOf(e) : running ? i.until : `${date}${i.time || ''}`],
       ['地點', placeText(i.place, i.note)],
       ['補充', usual ? null : i.note],
       ['行事曆', e && e.calendar],
@@ -133,7 +133,7 @@ function heroModel(ctx, raw) {
     when: h.kind === 'now' || h.kind === 'free' ? null : T.mdw(day),
     at, verb: h.verb, from: at && p < 1 ? Math.round(at - (at - now) / (1 - p)) : null, p, bar: h.progressLabel || '',
     tick: !!h.id && !NO_TICK.has(h.kind) && !FIXED.has(h.id), url: isWeb(h.url), course: h.course && inClass ? h.course.id : null,
-    rows: [['時間', e ? rangeOf(e) : `${T.mdw(day)}${/^\d{1,2}:\d{2}$/.test(h.big) ? ` ${h.big}` : ''}`], ['地點', placeText(h.place, h.placeNote)], ['行事曆', e && e.calendar]].filter((r) => r[1]),
+    rows: [['時間', e ? rangeOf(e) : `${T.mdw(day)}${/^\d{1,2}:\d{2}$/.test(h.big) ? h.big : ''}`], ['地點', placeText(h.place, h.placeNote)], ['行事曆', e && e.calendar]].filter((r) => r[1]),
     notes: notesOf(e),
   };
 }
@@ -191,7 +191,7 @@ function courseMap(ctx, settings) {
       wd: c.weekday % 7, start: blocks[0] ? blocks[0].start : null, end: blocks[0] ? blocks[0].end : null,
       when: blocks.map((b) => `週${T.WEEKDAY_NAMES[c.weekday % 7]} ${b.start}–${b.end}`).join('、') || null, periods: blocks.map((b) => periodText(b.periods)).join('、'),
       walk: safe(() => walkOf(c.room, ctx, settings)),
-      exams: exams.filter(({ d }) => d.course && d.course.id === c.id).slice(0, 4).map(({ e, d }) => ({ title: d.title, when: `${T.mdw(e.startKey)}${e.allDay ? '' : ` ${T.hm(e.start)}`}`, left: e.days <= 0 ? '今天' : e.days === 1 ? '明天' : `${e.days} 天` })),
+      exams: exams.filter(({ d }) => d.course && d.course.id === c.id).slice(0, 4).map(({ e, d }) => ({ title: d.title, when: `${T.mdw(e.startKey)}${e.allDay ? '' : T.hm(e.start)}`, left: e.days <= 0 ? '今天' : e.days === 1 ? '明天' : `${e.days} 天` })),
     };
   }
   return out;
@@ -382,10 +382,10 @@ function activityModel(ctx) {
   const a = ctx.activities;
   const o = a.opening;
   return {
-    ok: !!a.feed, url: isWeb(a.booking), opening: o ? { name: o.name, at: ms(o.openAt), when: `${T.mdw(T.dateKey(o.openAt))} ${T.hm(o.openAt)}`, slot: `${T.mdw(o.dateKey)} ${o.start}` } : null,
+    ok: !!a.feed, url: isWeb(a.booking), opening: o ? { name: o.name, at: ms(o.openAt), when: `${T.mdw(T.dateKey(o.openAt))}${T.hm(o.openAt)}`, slot: `${T.mdw(o.dateKey)}${o.start}` } : null,
     list: (a.upcoming || []).slice(0, 60).map((s) => {
       const opened = !s.openAt || s.openAt <= ctx.now;
-      return { name: s.name, md: T.md(s.dateKey), wd: T.weekdayName(s.dateKey), time: `${s.start}${s.end ? `–${s.end}` : ''}`, place: s.location || '', clash: s.conflict || null, spots: opened ? A.spotsText(s) || null : null, full: s.avail === 0, few: s.avail != null && s.avail > 0 && s.avail <= 3, opens: opened ? null : `${T.mdw(T.dateKey(s.openAt))} ${T.hm(s.openAt)} 開放預約` };
+      return { name: s.name, md: T.md(s.dateKey), wd: T.weekdayName(s.dateKey), time: `${s.start}${s.end ? `–${s.end}` : ''}`, place: s.location || '', clash: s.conflict || null, spots: opened ? A.spotsText(s) || null : null, full: s.avail === 0, few: s.avail != null && s.avail > 0 && s.avail <= 3, opens: opened ? null : `${T.mdw(T.dateKey(s.openAt))}${T.hm(s.openAt)} 開放預約` };
     }),
   };
 }

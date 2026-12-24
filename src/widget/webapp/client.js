@@ -29,7 +29,7 @@ module.exports = function client(win, K, D, V, boot) {
   const call = (type, o) => new Promise((done) => { calls += 1; waits[calls] = done; send(type, { ...o, n: calls }); });
 
   // A light tap where iOS offers one to web pages (toggling a native switch). Elsewhere nothing happens.
-  const haptic = () => { try { $('hap').click(); } catch (e) { /* only a nicety */ } };
+  const haptic = () => { try { if ('switch' in win.HTMLInputElement.prototype) $('hap').click(); } catch (e) { /* only a nicety */ } };
 
   // ------------------------------------------------------------ painting
 
@@ -103,11 +103,12 @@ module.exports = function client(win, K, D, V, boot) {
     return () => win.cancelAnimationFrame(id);
   }
 
-  // A drag along one axis that hands over its speed. o: { axis, ok(e), start(), move(d), end(d, v) }
+  // A drag along one axis that hands over its speed. o: { axis, ok(e), start(), move(d), end(d, v), hold: nothing
+  // in it can be tapped }
   function pan(el, o) {
     let at = null;
     const pos = (e) => (o.axis === 'x' ? e.clientX : e.clientY);
-    el.addEventListener('pointerdown', (e) => { if (at || (o.ok && !o.ok(e))) return; at = { id: e.pointerId, from: pos(e), log: [[e.timeStamp, pos(e)]], on: false }; });
+    el.addEventListener('pointerdown', (e) => { if (at || (o.ok && !o.ok(e))) return; at = { id: e.pointerId, from: pos(e), log: [[e.timeStamp, pos(e)]], on: false }; if (o.hold) try { el.setPointerCapture(e.pointerId); } catch (x) { /* already gone */ } });
     el.addEventListener('pointermove', (e) => {
       if (!at || e.pointerId !== at.id) return;
       const d = pos(e) - at.from;
@@ -492,7 +493,7 @@ module.exports = function client(win, K, D, V, boot) {
     end: (d, v) => { if (d + v * 0.18 > H * 0.42 || v > 900) close(Math.max(v, 0)); else stop = spring(Y, 0, v, setY, null, { response: 0.36, damping: 0.86 }); },
   });
   pan($('edge'), {
-    axis: 'x', ok: () => !!S.page && S.tab === 'more',
+    axis: 'x', hold: true, ok: () => !!S.page && S.tab === 'more',
     start: () => { slide(); paint('more'); },
     move: (d) => shift(Math.max(0, d), win.innerWidth),
     end: (d, v) => { const w = win.innerWidth; if (d + v * 0.18 > w * 0.42) pop(Math.max(0, d), v); else slide = spring(Math.max(0, d), 0, v, (x) => S.page && shift(x, w), () => { $('p-more').style.transform = ''; }); },
@@ -546,11 +547,12 @@ module.exports = function client(win, K, D, V, boot) {
     const fit = () => {
       const kb = Math.max(0, Math.round(win.innerHeight - vv.height - vv.offsetTop));
       doc.documentElement.style.setProperty('--kb', `${kb > 80 ? kb : 0}px`);
-      if (kb > 80) { win.scrollTo(0, 0); const a = doc.activeElement; if (a && a.scrollIntoView && $('body').contains(a)) a.scrollIntoView({ block: 'nearest' }); }
+      $('sheet').classList.toggle('kb', kb > 80);
+      if (kb > 80) { win.scrollTo(0, 0); const a = doc.activeElement; if (a && a.scrollIntoView && $('body').contains(a)) a.scrollIntoView({ block: 'center' }); }
     };
     vv.addEventListener('resize', fit);
   }
-  win.addEventListener('resize', () => { const w = Math.min(win.innerWidth, 640); if (w !== S.w) { S.w = w; render(); } });
+  win.addEventListener('resize', () => { const w = Math.min(win.innerWidth, 640); if (w && w !== S.w) { S.w = w; render(); } fx.kind = '-'; sky(); }); // the page is loaded before it has a size
 
   // ------------------------------------------------------------ the sky behind the weather page
 
