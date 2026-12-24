@@ -55,23 +55,38 @@ function sunOn(ctx, key) {
   return Number.isFinite(lat) && Number.isFinite(lng) && Math.abs(lat) < 60 ? sunTimes(key, lat, lng) : sunTimes(key);
 }
 
-// Is the Taiwan stock market open that day? Weekends, holidays, announced closures, and — once
-// today's quotes should be moving — a day the exchange itself skipped (typhoon).
-function marketOpen(ctx, key, info) {
-  const wd = T.weekdayOf(key);
-  if (wd === 0 || wd === 6 || info.holiday) return false;
-  const events = (ctx.market && Array.isArray(ctx.market.events) && ctx.market.events) || [];
-  if (events.some((e) => e && /休市/.test(String(e.title)) && String(e.key) <= key && String(e.endKey || e.key) >= key)) return false;
-  const s = ctx.stocks || {};
-  const asked = s.fetchedAt && T.parts(s.fetchedAt);
-  return !(key === ctx.today && s.ok && s.status && !s.status.todayTraded && asked && asked.dateKey === key && asked.minutes > 9 * HOUR + 10);
+// Last day of a closure from ctx.market.events: its note says "2/4–2/10", or just one date.
+function closureEnd(e) {
+  const m = /[–-]\s*(\d{1,2})\/(\d{1,2})\s*$/.exec(String(e.note || ''));
+  if (!m) return e.key;
+  const [y, month] = e.key.split('-').map(Number);
+  return `${Number(m[1]) < month ? y + 1 : y}-${T.pad2(m[1])}-${T.pad2(m[2])}`;
 }
 
-// "開盤", or how the index did once there are quotes from that day.
+/**
+ * null when the Taiwan stock market trades that day, else { why, id: of the list item saying so }:
+ * weekends, holidays, announced closures and — once today's quotes should be moving — a day the
+ * exchange itself skipped (typhoon).
+ */
+function marketClosed(ctx, key, info) {
+  const wd = T.weekdayOf(key);
+  if (wd === 0 || wd === 6) return { why: '週末休市', id: null };
+  const list = (ctx.market && Array.isArray(ctx.market.events) && ctx.market.events) || [];
+  const hit = list.find((e) => e && e.kind === 'holiday' && e.key <= key && closureEnd(e) >= key);
+  if (hit) return { why: String(hit.title || '').replace(/^台股/, '') || '休市', id: `market:${hit.key}:${hit.title}` };
+  if (info.holiday) return { why: '休市', id: null };
+  const s = ctx.stocks || {};
+  const asked = s.fetchedAt && T.parts(s.fetchedAt);
+  const skipped = key === ctx.today && s.ok && s.status && !s.status.todayTraded && asked && asked.dateKey === key && asked.minutes > 9 * HOUR + 10;
+  return skipped ? { why: '今天休市', id: null } : null;
+}
+
+// "開盤", or how the index did once there are quotes from that day: "+1.28%". No ▲▼ as elsewhere, as
+// triangles mark edges in this picture.
 function marketLabel(ctx, key) {
   const s = ctx.stocks || {};
   const pct = key === ctx.today && !s.stale && s.status && s.status.todayTraded && s.index ? s.index.changePct : null;
-  return Number.isFinite(pct) ? K.formatPct(pct) : '開盤';
+  return Number.isFinite(pct) ? K.formatPct(pct).replace('▲', '+').replace('▼', '−') : '開盤';
 }
 
 // ---------------------------------------------------------------- one function per signal
@@ -84,10 +99,10 @@ function examPulses(ctx, key) {
   });
 }
 
-function classPulses(blocks, exams) {
+function classPulses(blocks, exams, key) {
   const same = (b, e) => !e.allDay && e.a < b.endMin && e.b > b.startMin && (e.course === b.course.id || (Math.abs(e.a - b.startMin) <= 15 && !e.course));
   return blocks.filter((b) => !exams.some((e) => same(b, e))) // the exam takes the class's place
-    .map((b) => ({ a: b.startMin, b: b.endMin, label: b.course.short || baseName(b.course.name), course: b.course.id, room: b.course.room }));
+    .map((b) => ({ a: b.startMin, b: b.endMin, label: b.course.short || baseName(b.course.name), course: b.course.id, id: `class:${key}:${b.course.id}` }));
 }
 
 function eventPulses(ctx, key, list, session) {
@@ -142,7 +157,7 @@ function freeOn(busy, from) {
   if (!out.length) return [];
   const long = out.reduce((x, y) => (y.b - y.a > x.b - x.a ? y : x));
   const hours = Math.floor((long.b - long.a) / HOUR);
-  return out.map((p) => ({ ...p, goesOn: p.b === TO, label: p !== long ? '' : !busy.length && from <= 8 * HOUR ? '整天有空' : `空 ${hours} 小時` }));
+  return out.map((p) => ({ ...p, goesOn: p.b === TO, label: p !== long ? '' : !busy.length && from <= 8 * HOUR ? '整天有空' : `${hours} 小時` }));
 }
 
 // ---------------------------------------------------------------- the diagram
@@ -151,7 +166,7 @@ function freeOn(busy, from) {
 function lanes(pulses) {
   const first = [];
   const second = [];
-  let end = -1;
+  let end = -Infinity; // things that began yesterday start before 0
   for (const p of [...pulses].sort((x, y) => x.a - y.a || (y.b - y.a) - (x.b - x.a))) {
     if (p.a >= end) { first.push(p); end = Math.max(p.b, p.a); } else second.push(p);
   }
@@ -181,28 +196,32 @@ function rowsFor(ctx, key) {
   const hero = ctx.focus.hero;
   const agenda = today ? ctx.agenda.today : ctx.agenda.tomorrow;
   const exams = examPulses(ctx, key);
-  const classes = classPulses(today ? ctx.status.blocks : ctx.tomorrowBlocks, exams);
+  const classes = classPulses(today ? ctx.status.blocks : ctx.tomorrowBlocks, exams, key);
   const events = eventPulses(ctx, key, agenda, today ? ctx.activities.today : ctx.activities.tomorrow);
   const timed = events.filter((e) => !e.allDay);
   const allDay = events.filter((e) => e.allDay);
   const points = pointPulses(ctx, key);
   const rain = rainOn(ctx, key);
   const day = today ? ctx.weather.today : ctx.weather.tomorrow;
-  const open = marketOpen(ctx, key, info);
+  const closed = marketClosed(ctx, key, info);
   const rows = [];
   const add = (id, name, tab, rank, pulses, o = {}) => rows.push({ id, name, tab, rank, pulses, note: null, aside: null, ...o });
 
   if (exams.length) add('exam', '考試', 'agenda', 100, exams);
   if (classes.length) add('class', '上課', 'class', 90, classes);
-  const [first, clash] = lanes([...timed, ...points]);
+  // The new term has begun but its timetable isn't in the config: the signal exists, its value doesn't.
+  if (info.afterTerm && !info.weekend && !info.holiday) add('class', '上課', 'class', 62, [{ a: 0, b: 24 * HOUR, label: '課表還沒設定', allDay: true, unknown: true }]);
+  const [first, second] = lanes([...timed, ...points]);
   if (first.length) add('event', '行程', 'agenda', first.every((p) => p.weak) ? 48 : 80, first);
-  if (clash.length) add('clash', '撞期', 'agenda', 78, clash);
-  if (!classes.length && !exams.length && !info.classDay && info.offLabel) {
-    const why = info.holiday || (info.winterBreak ? `寒假第 ${T.diffDays(ctx.cfg.semester.winterBreakStart, key) + 1} 天` : info.weekend ? '週末' : null);
+  if (second.some((p) => !p.point)) add('clash', '撞期', 'agenda', 78, second);
+  else if (second.length) add('point', '提醒', 'agenda', second.every((p) => p.weak) ? 47 : 76, second);
+  if (!classes.length && !exams.length && !info.classDay) {
+    const why = info.holiday || (info.winterBreak ? `寒假第 ${T.diffDays(ctx.cfg.semester.winterBreakStart, key) + 1} 天` : info.weekend ? '週末' : info.beforeStart ? '還沒開學' : null);
     if (why) add('off', '放假', 'agenda', 60, [{ a: 0, b: 24 * HOUR, label: why, allDay: true }]);
   }
-  if (allDay.length) add('allday', '全天', 'agenda', 58, [{ a: 0, b: 24 * HOUR, label: allDay.map((e) => e.label).join('、'), allDay: true }]);
-  if (open) add('stock', '台股', 'stocks', 45, [{ a: 9 * HOUR, b: 13 * HOUR + 30, label: marketLabel(ctx, key) }]);
+  if (allDay.length) add('allday', '全天', 'agenda', 58, [{ a: 0, b: 24 * HOUR, label: allDay.map((e) => e.label).join('、'), allDay: true, ids: allDay.map((e) => e.id) }]);
+  if (!closed) add('stock', '台股', 'stocks', 45, [{ a: 9 * HOUR, b: 13 * HOUR + 30, label: marketLabel(ctx, key) }]);
+  else if (!info.weekend) add('stock', '台股', 'stocks', 28, [], { note: closed.why, ids: [closed.id] });
   const sun = sunOn(ctx, key);
   add('sun', '太陽', 'weather', 50, [{ ...sun, label: day && day.max != null ? `日照 ${Math.round(day.max)}°` : '日照', ends: [T.minutesToHm(sun.a), T.minutesToHm(sun.b)] }]);
   const umbrella = today ? ctx.weather.umbrellaToday : ctx.weather.umbrellaTomorrow;
@@ -220,19 +239,21 @@ function rowsFor(ctx, key) {
   return rows;
 }
 
-const ORDER = ['exam', 'class', 'event', 'clash', 'off', 'allday', 'stock', 'sun', 'rain', 'free', 'uv'];
+const ORDER = ['exam', 'class', 'event', 'clash', 'point', 'off', 'allday', 'stock', 'sun', 'rain', 'free', 'uv'];
+const PLANS = ['exam', 'class', 'event', 'clash', 'point'];
 
 /**
  * → { key, tomorrow, from, to, cursor: { min, now, row }, edge, rows }
- * rows: [{ id, name, tab, pulses: [{ a, b, label, hero, point, allDay, ends }], note, aside }], CLK not
- * included; note: words on a line that stays low, aside: words next to the first pulse still to come.
+ * rows: [{ id, name, tab, pulses: [{ a, b, label, hero, point, allDay, unknown, ends }], note, aside }],
+ * CLK not included; note: words on a line that stays low, aside: words next to the first pulse still
+ * to come.
  * cursor: where the dashed line goes (now, or the hero's edge on tomorrow's diagram); edge: the hero's
  * moment on today's diagram, for the Δt between the two.
  */
 function signals(ctx) {
   const hero = ctx.focus.hero;
   let rows = rowsFor(ctx, ctx.today);
-  const left = rows.some((r) => ['exam', 'class', 'event', 'clash', 'stock'].includes(r.id) && r.pulses.some((p) => p.b > ctx.p.minutes || p.a > ctx.p.minutes)) || rows.some((r) => r.id === 'rain' && r.pulses.some((p) => p.b > ctx.p.minutes));
+  const left = rows.some((r) => [...PLANS, 'stock', 'rain'].includes(r.id) && r.pulses.some((p) => !p.unknown && Math.max(p.a, p.b) > ctx.p.minutes));
   const key = pickDay(ctx, left);
   const tomorrow = key === ctx.tomorrow;
   if (tomorrow) rows = rowsFor(ctx, key);
@@ -241,7 +262,7 @@ function signals(ctx) {
   // The axis runs 06–22 and stretches for anything important outside it.
   let from = FROM;
   let to = TO;
-  const main = rows.filter((r) => ['exam', 'class', 'event', 'clash'].includes(r.id)).flatMap((r) => r.pulses).filter((p) => !p.allDay && !p.weak);
+  const main = rows.filter((r) => PLANS.includes(r.id)).flatMap((r) => r.pulses).filter((p) => !p.allDay && !p.weak);
   for (const p of main) {
     if (p.a >= 0 && p.a < from) from = Math.floor(p.a / HOUR) * HOUR;
     if (p.b > to || (p.point && p.a >= to)) to = 24 * HOUR;
@@ -262,7 +283,7 @@ function signals(ctx) {
   };
   rows = rows.map((r) => ({ ...r, pulses: r.pulses.filter((p) => (p.point || p.a === p.b ? p.a >= from && p.a <= to : p.b > from && p.a < to)).map(clip) }))
     .filter((r) => r.pulses.length || r.note);
-  // Two rain warnings of 40 characters don't help: keep the most telling rows, in a fixed order.
+  // Keep the most telling rows, always in the same order.
   const byRank = [...rows].sort((x, y) => y.rank - x.rank);
   const must = byRank.filter((r) => r.rank > 28).slice(0, MAX_ROWS - 1);
   for (const r of byRank) if (must.length < MIN_ROWS - 1 && !must.includes(r)) must.push(r);
@@ -281,9 +302,13 @@ function signals(ctx) {
   return { key, tomorrow, from, to, cursor, edge, rows };
 }
 
-// 1 or 0 at a minute, the way an analyser lists each signal's value at the cursor.
+// 1, 0 or X (unknown) at a minute, the way an analyser lists each signal's value at the cursor.
 function valueAt(row, min) {
-  return row.pulses.some((p) => (p.point ? Math.abs(p.a - min) < 1 : p.a <= min && min < p.b)) ? 1 : 0;
+  const p = row.pulses.find((q) => (q.point ? Math.abs(q.a - min) < 1 : q.a <= min && min < q.b));
+  return !p ? '0' : p.unknown ? 'X' : '1';
 }
 
-module.exports = { signals, valueAt, lanes, union, sunTimes, freeOn, marketOpen, HOUR, FROM, TO, MAX_ROWS, MIN_ROWS };
+// Ids of the list items the diagram names, so the line below it can tell something else.
+const drawnIds = (s) => new Set(s.rows.flatMap((r) => [...(r.ids || []), ...r.pulses.flatMap((p) => p.ids || [p.id])]).filter(Boolean));
+
+module.exports = { signals, valueAt, drawnIds, lanes, union, sunTimes, freeOn, marketClosed, closureEnd, HOUR, FROM, TO, MAX_ROWS, MIN_ROWS };
