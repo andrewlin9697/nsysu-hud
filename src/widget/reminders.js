@@ -34,7 +34,7 @@ function reminderPlan(ctx, opts = {}) {
       for (const b of S.blocksForDate(key, courses, sem)) {
         const start = T.at(key, b.startMin);
         // An exam in that slot gets its own reminder instead of "上課".
-        const exam = exams.find((x) => !x.e.allDay && x.e.start >= T.addMinutes(start, -30) && x.e.start < T.at(key, b.endMin));
+        const exam = exams.find((x) => !x.e.allDay && x.e.start <= T.addMinutes(start, lead) && x.e.end > start);
         if (exam) continue;
         plan.push({ id: `${PREFIX}class-${key}-${b.start.replace(':', '')}`, at: T.addMinutes(start, -lead), title: `${lead} 分鐘後上課：${courseTitle(b.course)}`, body: `${b.start}　${b.course.room || ''}${b.course.roomChanged ? '（教室有改）' : ''}`.trim(), tab: 'class' });
       }
@@ -51,7 +51,7 @@ function reminderPlan(ctx, opts = {}) {
       const days = T.diffDays(ctx.today, x.e.startKey);
       if (days < 1 || days > EXAM_DAYS) continue;
       if (!byDay.has(x.e.startKey)) byDay.set(x.e.startKey, []);
-      byDay.get(x.e.startKey).push(x);
+      if (!byDay.get(x.e.startKey).some((y) => +y.e.start === +x.e.start && y.d.title === x.d.title)) byDay.get(x.e.startKey).push(x);
     }
     for (const [key, list] of byDay) {
       const sure = list.filter((x) => !x.e.uncertain);

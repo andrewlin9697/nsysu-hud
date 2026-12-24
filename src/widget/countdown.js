@@ -3,9 +3,10 @@
 
 const T = require('../lib/time');
 
-const EXAM_RE = /考試|期中|期末|小考|\b(?:quiz|exam|midterm|final)s?\b/i;
+const EXAM_RE = /考試|期中|期末|小考|段考|測驗|隨堂考|上機考|實作考|補考|^考\s*\S|\S考$|\b(?:quiz|exam|midterm|final)s?\b/i;
 const DEADLINE_RE = /截止|繳交|報名|\b(?:deadline|due)\b/i;
 // "期末考閱卷": looking at marked papers. Worth a countdown, but it is not an exam.
+const NOT_EXAM_RE = /範圍|考古題|考慮|考完|考前|考後|備考|思考|聚餐|停考|停止|停課|取消|報告|專題|project|補考申請|說明會|講解|檢討|參考|考(?:試)?週|\bfinals\b/i;
 const REVIEW_RE = /閱卷|看考卷|看卷|領考卷|發考卷|考卷檢討|成績(?:公布|公告|查詢)/;
 const UNCERTAIN_RE = /^\s*留意公告\s*[:：]\s*/;
 // Holiday / birthday calendars are skipped entirely.
@@ -17,7 +18,9 @@ function classifyTitle(title) {
   const display = raw.replace(UNCERTAIN_RE, '').trim();
   let kind = null;
   if (REVIEW_RE.test(display)) kind = 'review';
-  else if (EXAM_RE.test(display)) kind = 'exam';
+  else if (EXAM_RE.test(display) && !NOT_EXAM_RE.test(display)) kind = 'exam';
+  // 期末報告, 期末專題: worth counting down to, but nothing to sit an exam for.
+  else if (/期中|期末|midterm|\bfinal\b/i.test(display) && /報告|專題|project/i.test(display)) kind = 'review';
   else if (DEADLINE_RE.test(display)) kind = 'deadline';
   return { kind, uncertain, display };
 }
@@ -42,7 +45,7 @@ function normalizeEvent(ev) {
   return {
     title: String(ev.title || ''),
     display: c.display,
-    kind: c.kind,
+    kind: c.kind === 'exam' && allDay && lastKey > startKey ? null : c.kind,
     uncertain: c.uncertain,
     allDay,
     start,
@@ -74,6 +77,9 @@ function labelFor(item, now) {
   return `${prefix}D-${days}`;
 }
 
+// Nobody sits an all-day exam in the evening: after 18:00 it is over.
+const examOver = (e, now) => e.kind === 'exam' && e.allDay && now >= T.at(e.lastKey, '18:00');
+
 // Classified, future (or ongoing) events sorted by start; unrelated events are dropped.
 function countdownItems(events, now, opts = {}) {
   const today = T.dateKey(now);
@@ -81,9 +87,9 @@ function countdownItems(events, now, opts = {}) {
   return (events || [])
     .filter((e) => !isSkippedCalendar(e.calendar))
     .map(normalizeEvent)
-    .filter((e) => e && e.kind && e.end > now)
+    .filter((e) => e && e.kind && e.end > now && !examOver(e, now))
     .map((e) => {
-      const days = Math.max(0, T.diffDays(today, e.startKey));
+      const days = Math.max(0, T.diffDays(today, e.kind === 'deadline' && e.allDay ? e.lastKey : e.startKey));
       return { ...e, days, label: labelFor(e, now), color: urgency(days, e.uncertain, e.kind) };
     })
     .filter((e) => e.days <= horizon)
@@ -105,6 +111,7 @@ function examsInWeek(items, key) {
 
 module.exports = {
   EXAM_RE,
+  examOver,
   DEADLINE_RE,
   REVIEW_RE,
   classifyTitle,

@@ -12,7 +12,7 @@ function shortPlace(text) {
 
 // A calendar entry that just repeats a class from courses.json (many people import their timetable).
 function isClassCopy(ev, blocks) {
-  if (ev.allDay) return false;
+  if (ev.allDay || C.classifyTitle(ev.title).kind || /停課|調課|補課|報告|作業|討論|demo/i.test(ev.title)) return false;
   return (blocks || []).some((b) => {
     const c = b.course;
     const names = [c.name, c.short, c.nameEn, c.id].filter(Boolean);

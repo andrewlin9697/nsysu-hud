@@ -208,5 +208,65 @@ test('course selection: opening hour, still running, last day with its closing h
   assert.deepEqual([last.hero.title, last.hero.big, last.hero.verb, last.hero.kind], ['選課初選一截止', '17:00', '後到', 'deadline']);
   assert.ok(!shown(at('2027-02-01 17:30')).some((t) => /初選一/.test(t)));
   assert.ok(shown(at('2027-02-02 09:00')).includes('初選一結果公布'));
-  assert.ok(!shown(at('2027-02-02 14:30')).some((t) => /初選一/.test(t)));
+  assert.ok(shown(at('2027-02-02 14:30')).includes('初選一結果公布')); // just out: stays for an hour
+  assert.ok(!shown(at('2027-02-02 15:05')).some((t) => /初選一/.test(t)));
+});
+
+// --- found by the second review (2026-12-24)
+
+const one = (title, start, end, extra = {}) => ({ title, start, end, allDay: !/T/.test(start), ...extra });
+const at8 = (d, h) => `${d}T${h}:00+08:00`;
+
+test('a room typed in the title is the place; the usual room is only a guess for exams without one', () => {
+  const f = focus('2026-10-22 20:00', [one('微積分 期中考 SC1005', at8('2026-10-23', '09:10'), at8('2026-10-23', '12:00'))]);
+  assert.deepEqual([f.hero.title, f.hero.place, f.hero.placeNote], ['微積分 期中考', 'SC1005', null]);
+  assert.equal(focus('2026-10-24 20:00', [one('繳交 C++', at8('2026-10-25', '09:00'), at8('2026-10-25', '10:00'))]).hero.title, '繳交 C++');
+});
+
+test('an exam period on the calendar does not hide the real exam', () => {
+  const list = [one('期末考試', '2026-12-21', '2026-12-25'), one('微積分 期末考', at8('2026-12-22', '18:30'), at8('2026-12-22', '20:00'), { location: '理SC 1005' })];
+  const f = focus('2026-12-22 18:15', list);
+  assert.deepEqual([f.hero.title, f.hero.place], ['微積分 期末考', '理SC 1005']);
+});
+
+test('exams in other words count, dinners and exam talk do not', () => {
+  const plan = (title, h = '09:10') => { const ctx = ctxAt('2026-12-23 20:00', [one(title, at8('2026-12-24', h), at8('2026-12-24', '21:00'), { location: '理SC 1005' })]); return { hero: ctx.focus.hero, push: reminderPlan(ctx).map((n) => n.title) }; };
+  for (const t of ['考 C++', '計算機程式 段考', 'C++ 測驗', '上機考', '補考']) {
+    const r = plan(t);
+    assert.equal(r.hero.kind, 'exam', t);
+    assert.equal(r.hero.place, '理SC 1005', t);
+    assert.ok(r.push.some((x) => x.startsWith('明天考')), t);
+  }
+  for (const t of ['期末聚餐', '期末考完聚餐', '期末考範圍', '期中考檢討', '停止期中考', 'NBA Finals', '考古題整理', '備考', '考前複習', 'Final project 討論']) {
+    const r = plan(t, '18:30');
+    assert.notEqual(r.hero.kind, 'exam', t);
+    assert.ok(!r.push.some((x) => /考/.test(x.split('：')[0])), `${t}: ${r.push}`);
+  }
+});
+
+test('one exam in two calendars is one exam; a quiz in the middle of class keeps the class reminder', () => {
+  const twice = [one('微積分 期末考', at8('2026-12-24', '13:10'), at8('2026-12-24', '15:00')), one('微積分 期末考', at8('2026-12-24', '13:10'), at8('2026-12-24', '15:00'), { calendar: '學校' })];
+  assert.deepEqual(reminderPlan(ctxAt('2026-12-23 20:00', twice)).filter((n) => n.at.getTime() === tp('2026-12-23 21:00').getTime()).map((n) => n.title), ['明天考：微積分 期末考']);
+  const quiz = reminderPlan(ctxAt('2026-10-23 07:00', [one('微積分 小考', at8('2026-10-23', '11:10'), at8('2026-10-23', '12:00'))])).map((n) => `${T.hm(n.at)} ${n.title}`);
+  assert.ok(quiz.includes('09:00 10 分鐘後上課：微積分') && quiz.includes('11:00 10 分鐘後考試：微積分 小考'), quiz.join());
+});
+
+test('days off: timetable copies stay out; trips that began earlier show their end, not an old start', () => {
+  const copy = [one('微積分（一）', at8('2026-12-25', '09:10'), at8('2026-12-25', '12:00'))];
+  assert.ok(!shown(focus('2026-12-25 08:30', copy)).some((t) => /微積分/.test(t)));
+  const camp = focus('2026-11-21 10:00', [one('電機營', at8('2026-11-20', '18:00'), at8('2026-11-22', '12:00'))]);
+  const row = [camp.hero, ...camp.items].find((i) => /電機營/.test(i.title));
+  assert.match(row.title, /到 11\/22 12:00/);
+  assert.ok(!/18:00/.test(`${row.when}${row.big || ''}`));
+});
+
+test('periods say until when; tickets stay for an hour after they go on sale; same title twice a day', () => {
+  const run = focus('2027-01-30 10:00', []).items.find((i) => /初選一/.test(i.title));
+  assert.equal(run.when, '到 2/1');
+  assert.equal(focus('2027-02-01 09:00', []).hero.title, '選課初選一截止');
+  const sale = [focus('2027-01-05 00:20', [])].flatMap((f) => [f.hero, ...f.items]).find((i) => /高鐵春節/.test(i.title));
+  assert.equal(sale.when, '現在');
+  assert.ok(!shown(focus('2027-01-05 01:05', [])).some((t) => /高鐵春節/.test(t)));
+  const tutor = focus('2027-01-06 08:00', [one('家教', at8('2027-01-06', '10:00'), at8('2027-01-06', '11:00')), one('家教', at8('2027-01-06', '19:00'), at8('2027-01-06', '20:00'))]);
+  assert.deepEqual([tutor.hero, ...tutor.items].filter((i) => i.title === '家教').map((i) => i.time || i.big).sort(), ['10:00', '19:00']);
 });
