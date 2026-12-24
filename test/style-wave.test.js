@@ -188,8 +188,8 @@ test('台股: open on weekdays, closed on holidays and during 春節, and on a t
   // Quotes fetched at 10:00 that are still yesterday's: the exchange didn't open.
   assert.equal(marketClosed(ctxAt('2026-10-22 10:00', { stocks: { keepDate: true } }), '2026-10-22', info).why, '今天休市');
   assert.equal(marketClosed(ctxAt('2026-10-22 10:00', { stocks: {} }), '2026-10-22', info), null);
-  assert.equal(closureEnd({ key: '2026-12-31', note: '12/31–1/2' }), '2027-01-02');
-  assert.equal(closureEnd({ key: '2026-12-25', note: '12/25（五）' }), '2026-12-25');
+  assert.equal(closureEnd({ key: '2026-12-31', endKey: '2027-01-02' }), '2027-01-02');
+  assert.equal(closureEnd({ key: '2026-12-25' }), '2026-12-25');
 });
 
 test('台股 shows how the index did once today has quotes', () => {

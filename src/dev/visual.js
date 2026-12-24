@@ -85,7 +85,8 @@ function backgroundCss(n, opts) {
   if (n.backgroundImage) {
     const s = n.backgroundImage._src || {};
     const url = s.type === 'draw' ? `data:image/svg+xml;utf8,${encodeURIComponent(svgOf(s, opts).replace(/<use href="#sf-([^"]+)"\/>/g, (m, id) => icons[Object.keys(icons).find((k) => k.replace(/\./g, '-') === id)] || ''))}` : fileUrl(s, opts);
-    return `background:#000 url("${url.replace(/"/g, "'")}") center/cover;`;
+    // This ends up inside style="…", so the quotes have to be escaped.
+    return `background:#000 url(&quot;${url.replace(/"/g, "'")}&quot;) center/cover;`;
   }
   if (n.backgroundGradient) {
     const g = n.backgroundGradient;
@@ -175,13 +176,14 @@ function widgetHtml(w, opts = {}) {
 const CSS = `
 .hw{position:relative;display:flex;flex-direction:column;align-items:flex-start;overflow:hidden;flex:none;box-sizing:border-box;text-align:left}
 .hk{display:flex;min-width:0;min-height:0;box-sizing:border-box;align-items:flex-start;flex:0 1 auto}
-.ht{display:block;white-space:pre;overflow:hidden;text-overflow:ellipsis;min-width:0;flex:0 1 auto}
+.ht{display:block;white-space:pre;overflow:hidden;text-overflow:ellipsis;min-width:0;max-width:100%;flex:0 1 auto}
 .hs{flex:1 1 0;min-width:0;min-height:0}.hg{flex:none;display:block}.hg>svg{display:block}
 .hr{position:relative;flex:none}.hr>svg{position:absolute;inset:0}.hr>.hc{position:absolute;inset:0;align-items:center;justify-content:center}
 .hb{background:#555;color:#fff;border-radius:12px;padding:3px 9px;font:13px sans-serif}`;
 
 // Shrinks lines that don't fit, down to their minimumScaleFactor; whatever is still cut gets data-cut.
-const FIT = `for(const t of document.querySelectorAll('.ht')){const f=parseFloat(getComputedStyle(t).fontSize),m=+(t.dataset.s||1);let k=1;while(t.scrollWidth>t.clientWidth+.5&&k>m+.001){k=Math.max(m,k-.04);t.style.fontSize=f*k+'px'}if(t.scrollWidth>t.clientWidth+1)t.dataset.cut=1}`;
+// Text that fits may paint outside its box, so glows (shadows) aren't clipped.
+const FIT = `for(const t of document.querySelectorAll('.ht')){const f=parseFloat(getComputedStyle(t).fontSize),m=+(t.dataset.s||1);let k=1;while(t.scrollWidth>t.clientWidth+.5&&k>m+.001){k=Math.max(m,k-.04);t.style.fontSize=f*k+'px'}if(t.scrollWidth>t.clientWidth+1)t.dataset.cut=1;else if(!t.style.webkitLineClamp)t.style.overflow='visible'}`;
 
 const sprite = () => `<svg width="0" height="0" style="position:absolute" aria-hidden="true">${[...used].map((n) => `<symbol id="${iconId(n)}" viewBox="0 0 56 56">${icons[n] || '<circle cx="28" cy="28" r="20" fill="none" stroke="red" stroke-width="4"/>'}</symbol>`).join('')}</svg>`;
 

@@ -55,13 +55,8 @@ function sunOn(ctx, key) {
   return Number.isFinite(lat) && Number.isFinite(lng) && Math.abs(lat) < 60 ? sunTimes(key, lat, lng) : sunTimes(key);
 }
 
-// Last day of a closure from ctx.market.events: its note says "2/4–2/10", or just one date.
-function closureEnd(e) {
-  const m = /[–-]\s*(\d{1,2})\/(\d{1,2})\s*$/.exec(String(e.note || ''));
-  if (!m) return e.key;
-  const [y, month] = e.key.split('-').map(Number);
-  return `${Number(m[1]) < month ? y + 1 : y}-${T.pad2(m[1])}-${T.pad2(m[2])}`;
-}
+// Last day of a closure from ctx.market.events.
+const closureEnd = (e) => e.endKey || e.key;
 
 /**
  * null when the Taiwan stock market trades that day, else { why, id: of the list item saying so }:

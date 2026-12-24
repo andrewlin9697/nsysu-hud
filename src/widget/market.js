@@ -190,6 +190,7 @@ function marketEvents(data, now, days = 14) {
       short: `${h.name || '台股'}休市`,
       note: h.start === h.end ? T.mdw(h.start) : `${T.md(h.start)}–${T.md(h.end)}`,
       kind: 'holiday',
+      endKey: h.end,
     });
   }
   for (const e of objects(data && data.ex)) {

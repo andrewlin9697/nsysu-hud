@@ -170,12 +170,12 @@ const holidays = M.parseHolidays(openData);
 test('event wording', () => {
   const ex = [{ code: '2308', name: '台達電', key: '2027-01-06', type: '除息', cash: 7 }, { code: '2344', name: '華邦電', key: '2027-01-07', type: '除權', cash: null }];
   assert.deepEqual(events('2027-01-01 08:00', { ex, holidays }), [
-    { key: '2027-01-01', title: '台股休市（元旦）', short: '元旦休市', note: '1/1（五）', kind: 'holiday' },
+    { key: '2027-01-01', title: '台股休市（元旦）', short: '元旦休市', note: '1/1（五）', kind: 'holiday', endKey: '2027-01-01' },
     { key: '2027-01-06', title: '台達電 除息', short: '台達電除息', note: '每股 7 元', kind: 'ex' },
     { key: '2027-01-07', title: '華邦電 除權', short: '華邦電除權', note: null, kind: 'ex' },
     { key: '2027-01-11', title: '12 月營收公布期限', short: '12 月營收', note: '觀察清單的公司 1/11 前公布', kind: 'revenue' },
   ]);
-  assert.deepEqual(events('2027-01-25 08:00', { holidays })[0], { key: '2027-02-02', title: '台股休市（春節）', short: '春節休市', note: '2/2–2/10', kind: 'holiday' });
+  assert.deepEqual(events('2027-01-25 08:00', { holidays })[0], { key: '2027-02-02', title: '台股休市（春節）', short: '春節休市', note: '2/2–2/10', kind: 'holiday', endKey: '2027-02-10' });
   assert.equal(events('2027-02-01 08:00', { holidays: [{ start: '2027-02-02', end: '2027-02-02', name: null, days: 1 }] })[0].title, '台股休市');
 });
 
@@ -256,7 +256,7 @@ test('information only: no advice, signals or 填息 talk in any text', () => {
   const all = events('2026-12-23 08:00', { ex, holidays: M.parseHolidays(openData, website) }, 366);
   assert.ok(all.length > 20);
   for (const e of all) {
-    assert.deepEqual(Object.keys(e), ['key', 'title', 'short', 'note', 'kind']);
+    assert.deepEqual(Object.keys(e), ['key', 'title', 'short', 'note', 'kind', ...(e.kind === 'holiday' ? ['endKey'] : [])]);
     assert.ok(!/undefined|NaN|null|買|賣|建議|訊號|評分|填息|填權|進場|出場|看好|看壞/.test(`${e.title}${e.short}${e.note || ''}`), e.title);
   }
 });
