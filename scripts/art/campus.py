@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """校園夜景地圖: the real campus of NSYSU as a lit model at night, seen from above the bay.
 
-    python3 scripts/art/campus.py render pos moon dusk city EC CM IL --spp 96   # linear light, one file per group
-    python3 scripts/art/campus.py render moon city EC CM IL --spp 80 --wet      # the same on a rainy evening
+    python3 scripts/art/campus.py render pos moon dusk windows lamps EC CM IL --spp 80   # linear light, one file per group
+    python3 scripts/art/campus.py render moon windows lamps EC CM IL --wet      # the same on a rainy evening
     python3 scripts/art/campus.py ships                                         # → art/campus-ship-*.png
     python3 scripts/art/campus.py finish                                        # → art/campus-*.jpg, campus-map.json
 
@@ -87,7 +87,7 @@ def build(o, view, group):
     B.reset()
     R = random.Random(7)
     ground = G.Ground()
-    city = group == 'city'
+    windows, city = group == 'windows', group == 'lamps'
     hot = group if group in ('EC', 'CM', 'IL') else None
 
     # --- materials
@@ -95,9 +95,9 @@ def build(o, view, group):
     slab, roof = B.mat('slab', '#cfc7bb', 0.75), B.mat('roof', '#575c64', 0.9)
     steel, dark, rock = B.mat('steel', '#c9d2da', 0.3, 0.9), B.mat('dark', '#1a1c20', 0.6), B.mat('rock', '#6f7378', 0.9)
     glass = B.mat('glass', '#0b121d', 0.15, spec=0.7)
-    light = {k: B.emission(k, c, p, sampled=k == 'arcade') if city else glass for k, (c, p) in {'warm': ('#ffb765', 2.6), 'warm2': ('#ff9a45', 2.2), 'cool': ('#c6dbff', 1.7), 'arcade': ('#ffa54f', 2.2)}.items()}
+    light = {k: B.emission(k, c, p, sampled=k == 'arcade') if windows else glass for k, (c, p) in {'warm': ('#ffb765', 2.6), 'warm2': ('#ff9a45', 2.2), 'cool': ('#c6dbff', 1.7), 'arcade': ('#ffa54f', 2.2)}.items()}
     light['dark'] = glass
-    bulb = B.emission('bulb', '#ffc98a', 55, sampled=False) if city else dark
+    bulb = B.emission('bulb', '#ffb877', 34, sampled=False) if city else dark
     blaze = B.emission('blaze', '#ffb45c', 7.0)
 
     # --- ground and sea
@@ -235,7 +235,7 @@ def build(o, view, group):
             lz = ground.at(lx, ly)
             if view.sees(lx, ly, lz, 60): lamps.append((lx, ly, lz, 5.2 if kind in ('footway', 'steps') else 7.5))
     for lx, ly, lz, h in lamps:
-        posts.box(lx * U, ly * U, lz * U, 0.022, 0.022, h * U); bulbs.ball(lx * U, ly * U, (lz + h) * U, 0.060)
+        posts.box(lx * U, ly * U, lz * U, 0.022, 0.022, h * U); bulbs.ball(lx * U, ly * U, (lz + h) * U, 0.055)
         if city: B.lamp('POINT', (lx * U, ly * U, (lz + h - 0.8) * U), 15 if h > 6 else 9, '#ffb566', 0.05)
     print('trees', int(ok.sum()), 'lamps', len(lamps), flush=True)
 
@@ -274,7 +274,7 @@ def build(o, view, group):
             h = R.uniform(8, 26); far['dark'].box(x * U, y * U, 0.3, R.uniform(14, 24) * U, R.uniform(12, 20) * U, h * U, -0.62)
             for _ in range(5): far['warm' if R.random() < 0.72 else 'cool'].box((x + R.uniform(-13, 13)) * U, (y + R.uniform(-12, 12)) * U, R.uniform(4, h + 3) * U, 0.16, 0.16, 0.16)
     far['dark'].build('far', roof)
-    if city: far['warm'].build('far-warm', B.emission('far-warm', '#ffb565', 7, False)); far['cool'].build('far-cool', B.emission('far-cool', '#d5e4ff', 6, False))
+    if windows: far['warm'].build('far-warm', B.emission('far-warm', '#ffb565', 7, False)); far['cool'].build('far-cool', B.emission('far-cool', '#d5e4ff', 6, False))
 
     # --- cars on the shore road
     cars, front, back = B.Batch(), B.Batch(), B.Batch()
@@ -350,9 +350,9 @@ def smooth(a, b, x):
 
 
 MOODS = {  # name → light groups, gains, colour of the air, colour of the water
-    'night': {'sky': 'moon', 'wet': '', 'gain': 1.0, 'city': 1.0, 'air': (0.0045, 0.0095, 0.022), 'sea': (0.0016, 0.0062, 0.0165), 'path': 2.6, 'expose': 1.35},
-    'dusk': {'sky': 'dusk', 'wet': '', 'gain': 0.80, 'city': 0.92, 'air': (0.050, 0.070, 0.135), 'sea': (0.004, 0.014, 0.036), 'path': 0.6, 'expose': 1.25},
-    'rain': {'sky': 'moon', 'wet': '-wet', 'gain': 1.0, 'city': 1.05, 'air': (0.012, 0.019, 0.027), 'sea': (0.0030, 0.0072, 0.0125), 'path': 0.4, 'expose': 1.35},
+    'night': {'sky': 'moon', 'wet': '', 'gain': 1.0, 'windows': 1.0, 'lamps': 0.80, 'air': (0.0045, 0.0095, 0.022), 'sea': (0.0016, 0.0062, 0.0165), 'path': 2.6, 'expose': 1.35},
+    'dusk': {'sky': 'dusk', 'wet': '', 'gain': 0.80, 'windows': 0.95, 'lamps': 0.70, 'air': (0.050, 0.070, 0.135), 'sea': (0.004, 0.014, 0.036), 'path': 0.6, 'expose': 1.25},
+    'rain': {'sky': 'moon', 'wet': '-wet', 'gain': 1.0, 'windows': 1.05, 'lamps': 1.0, 'air': (0.012, 0.019, 0.027), 'sea': (0.0030, 0.0072, 0.0125), 'path': 0.4, 'expose': 1.35},
 }
 
 
@@ -370,7 +370,7 @@ class Finish:
         self.yy, self.xx = np.mgrid[0:self.H, 0:self.W] / (self.k * 2.6)  # widget points
         self.away = (self.pos[..., :2] - view.target[:2]) @ -view.flat
         self.water = gaussian_filter((self.pos[..., 2] < 0.05).astype(float), 0.8 * self.k)[..., None]
-        self.sky, self.city = self.load(self.m['sky'] + self.m['wet']), self.load('city' + self.m['wet'])
+        self.sky, self.city = self.load(self.m['sky'] + self.m['wet']), self.load('windows' + self.m['wet']) * self.m['windows'] + self.load('lamps' + self.m['wet']) * self.m['lamps']
 
     def air(self, v):
         """A little haze between here and the far side; the rain brings the clouds down on the hill."""
@@ -382,11 +382,11 @@ class Finish:
         m = self.sky.copy()
         path = np.exp(-((self.xx - 268 - (self.yy - 230) * 0.05) / 55) ** 2)[..., None]  # moonlight on the water, beside the words
         wave = m.mean(axis=-1, keepdims=True); wave = wave / (self.blur(wave, 24 * self.k) + 1e-4)
-        sea = m * (0.35 + self.m['path'] * path) + np.array(self.m['sea']) * (0.45 + 0.55 * np.clip(wave, 0, 3)) * (1 + 0.5 * path)
+        sea = m * (0.35 + self.m['path'] * path) + np.array(self.m['sea']) * (0.45 + 0.55 * np.clip(wave, 0, 1.9)) * (1 + 0.5 * path)
         m = m * (1 - self.water) + sea * self.water
         c = self.city; grey = c.mean(axis=-1, keepdims=True)
         c = c * (1 - self.water) + (c * 0.45 + grey * np.array([0.10, 0.16, 0.24])) * self.water  # no brown water
-        return m * self.m['gain'] + c * self.m['city']
+        return m * self.m['gain'] + c
 
     def shade(self, v):
         """Darker corners, and a quiet place for the words."""
@@ -446,7 +446,7 @@ class Finish:
 
     def picture(self, lit=None):
         v = self.base()
-        if lit: v = v * 0.86 + self.load(lit + self.m['wet'])
+        if lit: v = v * 0.86 + self.load(lit + self.m['wet']) * 1.3
         v = self.lens(self.air(v))
         if lit: v = v + self.beam(lit)
         out = grade(agx(self.bloom(self.shade(v)) * self.m['expose']))

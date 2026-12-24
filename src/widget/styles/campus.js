@@ -8,7 +8,7 @@ const T = require('../../lib/time');
 const MAP = require('./campus-map.json'); // tenths of a point; made together with the pictures
 const { createCanvas, estimate, fitSize } = require('../draw');
 const { buildingOf, dormOf } = require('../leave');
-const { brief, itemName, em } = require('./shorten');
+const { brief, itemName } = require('./shorten');
 
 const VERSION = 1; // same number as in campus.py; the phone keeps a picture for ever under its name
 const W = 352;
@@ -74,9 +74,10 @@ function chips(trip) {
 
 // ---------------------------------------------------------------- ships
 
-const LANES = [246, 270, 294]; // the water line of the first, second and third ship
+const LANES = [247, 271, 295]; // the water line of the first, second and third ship
 const LEFT = 197; // the words end here
-const SHIP = { w: 43, h: 29, half: 16.5, up: 14 }; // picture, half a hull, height above the water line
+const SHIP = { w: 43, h: 29, half: 17 }; // the picture, half a hull
+const GAP = 6; // between a ship and its words
 
 // The water's edge right of the words, at a height.
 function shoreX(y) {
@@ -101,30 +102,45 @@ function pickShips(f, ctx) {
   return list.sort((a, b) => a.days - b.days || a.at - b.at);
 }
 
-/** → [{ item, name, when, ship: x, y, label: { x, w, align }, size }] */
+// Names from long to short; a shorter one only counts when it says less.
+function namesOf(item, courses) {
+  const out = [];
+  for (const max of [6.4, 5.3, 4.3, 3.3, 2.3]) {
+    const name = itemName(item, max, courses).replace(/^(寒假|暑假)開始$/, '$1');
+    if (name && !out.includes(name)) out.push(name);
+  }
+  return out.length ? out : ['？'];
+}
+
+/**
+ * Ships on their lanes: [{ item, text, size, w, y, ship, label, align }] (ship: middle of the hull, label: where the words
+ * begin or end). Today lies at the beach, six weeks are far out; the words go to the side with room, and
+ * a later ship is never nearer to the shore than an earlier one.
+ */
 function fleet(items, courses) {
+  const near = [];
   return items.map((item, n) => {
     const y = LANES[n];
-    const shore = Math.min(shoreX(y), W - 12);
-    const when = whenOf(item);
-    const room = shore - 4 - LEFT - SHIP.half * 2 - 4;
-    let name = '';
-    for (const max of [5.2, 4.2, 3.2, 2.2]) { // the longest name that fits beside the ship
-      name = itemName(item, max, courses).replace(/^(寒假|暑假)開始$/, '$1');
-      if (estimate(`${name} ${when}`, 12, 'bold') <= room) break;
-    }
-    const text = `${name} ${when}`;
-    const size = fitSize(text, room, 12, 9.5, 'bold');
-    const w = Math.min(room, estimate(text, size, 'bold'));
-    // Today it lies at the beach, in six weeks it is far out.
+    const shore = Math.min(shoreX(y), W - 11);
+    const first = shore - 4 - SHIP.half; // closest to the sand, furthest out
+    const last = LEFT + SHIP.half;
     const out = Math.min(1, Math.log(1 + Math.max(0, item.days)) / Math.log(43));
-    const near = shore - 5 - SHIP.half;
-    const x = near - out * (near - LEFT - SHIP.half);
-    const right = x + SHIP.half + 4 + w <= shore - 2; // the label goes to the side with room, the ship makes way if it must
-    const left = x - SHIP.half - 4 - w >= LEFT;
-    if (right) return { item, name, when, size, w, y, ship: x, label: x + SHIP.half + 4, align: 'left' };
-    if (left) return { item, name, when, size, w, y, ship: x, label: x - SHIP.half - 4, align: 'right' };
-    return out > 0.5 ? { item, name, when, size, w, y, ship: LEFT + SHIP.half, label: LEFT + SHIP.half * 2 + 4, align: 'left' } : { item, name, when, size, w, y, ship: near, label: near - SHIP.half - 4, align: 'right' };
+    const want = Math.min(first - out * (first - last), n ? shore - near[n - 1] : first);
+    const when = whenOf(item);
+    let best = null;
+    namesOf(item, courses).forEach((name, short) => {
+      const text = `${name} ${when}`;
+      const full = first - SHIP.half - GAP - LEFT;
+      const size = fitSize(text, full, 12, 9.5, 'bold');
+      const w = Math.min(full, estimate(text, size, 'bold'));
+      for (const align of ['left', 'right']) {
+        const ship = align === 'left' ? Math.min(want, shore - 2 - w - GAP - SHIP.half) : Math.min(first, Math.max(want, LEFT + w + GAP + SHIP.half));
+        const cost = Math.abs(ship - want) * 0.4 + (12 - size) * 9 + short * 13 + (ship > want + 0.5 && n && shore - ship < near[n - 1] - 4 ? 45 : 0) + (align === 'left' ? 0 : 3);
+        if (!best || cost < best.cost - 0.01) best = { cost, item, text, size, w, y, ship, align, label: align === 'left' ? ship + SHIP.half + GAP : ship - SHIP.half - GAP };
+      }
+    });
+    near.push(Math.max(shore - best.ship, n ? near[n - 1] : 0));
+    return best;
   });
 }
 
@@ -135,7 +151,7 @@ function sketch(ui, cv, mood, spot) {
   const { c } = ui;
   const mix = (a, b, t) => `#${[1, 3, 5].map((i) => Math.round(parseInt(a.slice(i, i + 2), 16) * (1 - t) + parseInt(b.slice(i, i + 2), 16) * t).toString(16).padStart(2, '0')).join('')}`;
   const bands = (y0, y1, a, b, n) => { for (let i = 0; i < n; i++) cv.rect(0, y0 + ((y1 - y0) * i) / n, W, (y1 - y0) / n + 0.5, c(mix(a, b, i / (n - 1)))); };
-  bands(0, 200, mood.hill[0], mood.hill[1], 20);
+  bands(0, H, mood.hill[0], mood.hill[1], 24);
   const coast = MAP.coast.slice(0, -1).map(at);
   const line = coast.map(([x, y], i) => [i ? 'L' : 'M', x, y]);
   cv.fill([...line, ['L', 420, 420], ['L', -60, 420], ['Z']], c(mood.sea[0]));
@@ -163,10 +179,12 @@ function route(ui, cv, dots) {
   if (!dots || dots.length < 2) return;
   const seen = [];
   for (const [x, y, hidden] of dots) { if (hidden) seen.push([]); else { if (!seen.length) seen.push([]); seen[seen.length - 1].push([x / 10, y / 10]); } }
-  for (const s of seen) if (s.length > 1) { const p = s.map(([x, y], i) => [i ? 'L' : 'M', x, y]); cv.line(p, c('#FF9F3D', 0.16), 7); cv.line(p, c('#FFB14A', 0.26), 3.6); }
+  const all = dots.map(([x, y], i) => [i ? 'L' : 'M', x / 10, y / 10]);
+  cv.line(all, c('#FF8A1F', 0.13), 9);
+  for (const s of seen) if (s.length > 1) cv.line(s.map(([x, y], i) => [i ? 'L' : 'M', x, y]), c('#FFA53A', 0.42), 4.4);
   for (const [x, y, hidden] of dots) {
-    if (hidden) cv.circle(x / 10, y / 10, 0.85, c('#FFDDA3', 0.55)); // behind a building
-    else { cv.circle(x / 10, y / 10, 1.9, c('#3A1E00', 0.45)); cv.circle(x / 10, y / 10, 1.4, c('#FFF0CF')); }
+    cv.circle(x / 10, y / 10, hidden ? 1.7 : 2.3, c('#2A1400', hidden ? 0.35 : 0.6));
+    cv.circle(x / 10, y / 10, hidden ? 1.15 : 1.65, c(hidden ? '#FFCF85' : '#FFF8E6', hidden ? 0.8 : 1)); // paler behind a building
   }
 }
 
@@ -213,8 +231,8 @@ function paint(ui, f, env, trip, ships) {
     if (img) cv.image(img, s.ship - SHIP.w / 2, s.y - SHIP.h / 2 - 5, SHIP.w, SHIP.h);
     else boat(ui, cv, s.ship, s.y);
     const o = { size: s.size, weight: 'bold', align: s.align, w: s.w + 8 };
-    for (const [dx, dy, a] of [[0, 1, 0.75], [0.7, 0.3, 0.35], [-0.7, 0.3, 0.35]]) cv.text(`${s.name} ${s.when}`, s.label + dx, s.y - s.size + dy, { ...o, color: c('#000C18', a) });
-    cv.text(`${s.name} ${s.when}`, s.label, s.y - s.size, { ...o, color: c(s.item.color === 'red' || s.item.overdue ? '#FFB3A6' : '#FFFFFF') });
+    for (const [dx, dy, a] of [[0, 1, 0.75], [0.7, 0.3, 0.35], [-0.7, 0.3, 0.35]]) cv.text(s.text, s.label + dx, s.y - s.size + dy, { ...o, color: c('#000C18', a) });
+    cv.text(s.text, s.label, s.y - s.size, { ...o, color: c(s.item.color === 'red' || s.item.overdue ? '#FFB3A6' : '#FFFFFF') });
   });
   if (trip) {
     const b = chips(trip);
@@ -294,7 +312,7 @@ function words(ui, w, env, o) {
     ui.timer(count, o.target, env.now, 12.5, amber, { ...s, w: clock });
     ui.text(count, verb, 12.5, amber, s);
   } else ui.text(line, [o.label, o.when].filter(Boolean).join('　'), 12.5, amber, s);
-  const size = o.sub ? 52 : 60;
+  const size = o.sub ? 48 : 57;
   const big = ui.row(left, { align: 'bottom', gap: 4 });
   ui.text(big, o.big, size, o.bigColor || c('#FFFFFF'), { weight: 'bold', scale: 0.5, shadow: shadow(9, 0.7) });
   if (o.unit) ui.text(ui.col(big, { pad: [0, 0, 9, 0] }), o.unit, 20, o.bigColor || c('#FFFFFF'), { weight: 'bold', shadow: shadow(6, 0.7) });
@@ -311,7 +329,7 @@ function frame(ui, f, env, trip, ships, body) {
   w.backgroundImage = paint(ui, f, env, trip, ships);
   w.setPadding(15, 16, 12, 16);
   body(w);
-  ui.space(w, 8);
+  ui.space(w, 6);
   env.bar(w, barLook(m));
   return w;
 }
@@ -366,7 +384,7 @@ const leave = {
       topRow(ui, w, { ...f, weather: wx && wx.need ? { ...wx, need: false } : wx }, env);
       sky(ui, w, open, l.title);
       words(ui, w, env, {
-        icon: 'figure.walk', label: l.late ? '該出門了' : soon ? '快出門' : '出門時間', target: l.late ? l.startAt : l.at, verb: l.late ? (l.kind === 'exam' ? '後考試' : '後上課') : '後出門',
+        icon: 'figure.walk', label: l.late ? '該出門了' : soon ? '快出門' : '下次出門', target: l.late ? l.startAt : l.at, verb: l.late ? (l.kind === 'exam' ? '後考試' : '後上課') : soon ? '後出門' : '後',
         big: T.hm(l.at), bigColor: c(AMBER), title: `走到${trip.name} ${l.minutes} 分鐘`, sub: `${l.start} ${brief(l.title, 7.4, courses, 'medium')}　${trip.room}`, open, name: l.title,
         side: wx && wx.need ? (row) => {
           ui.fill(row);
@@ -382,4 +400,4 @@ const leave = {
   },
 };
 
-module.exports = { art: (f, env) => art(f, env), skin, render, leave, tripOf, chips, fleet, pickShips, whenOf, shoreX, moodOf, pictureOf, shipOf, MOODS, ORDER, LIT, LEFT, SHIP, LANES };
+module.exports = { art: (f, env) => art(f, env), skin, render, leave, tripOf, chips, fleet, namesOf, pickShips, whenOf, shoreX, moodOf, pictureOf, shipOf, MOODS, ORDER, LIT, LEFT, SHIP, LANES };
