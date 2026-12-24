@@ -21,16 +21,21 @@ function dayNumber(dateKey) {
  * → { name, index, day } — `day` counts how often the rotation has gone round, so it is one higher
  * every time a style returns and `day % variants` walks through all of its variants.
  * state.style = { date, n }: taps on 換風格 today; state.badStyles = { name: until } for ones that crashed.
+ * first: a style that goes before today's (rain, exam, festival); 換風格 then continues with the usual ones.
  */
-function styleFor(dateKey, cfg, state = {}) {
-  const list = rotationOf(cfg);
+function styleFor(dateKey, cfg, state = {}, first = null) {
   const bad = state.badStyles || {};
-  const usable = list.filter((k) => !(bad[k] && bad[k] >= dateKey));
-  if (!usable.length) return { name: 'classic', index: 0, day: 0 };
+  const fine = (k) => !(bad[k] && bad[k] >= dateKey);
+  const usable = rotationOf(cfg).filter(fine);
   const n = dayNumber(dateKey);
+  const len = usable.length;
+  const today = usable.map((_, k) => ({ name: usable[(((n + k) % len) + len) % len], day: Math.floor((n + k) / len) }));
+  const order = first && NAMES[first] && fine(first) ? [{ name: first, day: Math.abs(n), first: true }, ...today.filter((s) => s.name !== first)] : today;
+  if (!order.length) return { name: 'classic', index: 0, day: 0 };
   const taps = state.style && state.style.date === dateKey ? state.style.n || 0 : 0;
-  const i = (((n + taps) % usable.length) + usable.length) % usable.length;
-  return { name: usable[i], index: i, day: Math.floor((n + taps) / usable.length) };
+  const i = ((taps % order.length) + order.length) % order.length;
+  const s = order[i];
+  return { name: s.name, index: usable.indexOf(s.name), day: s.day + (s.first ? 0 : Math.floor(taps / order.length)), ...(s.first ? { first: true } : {}) };
 }
 
 module.exports = { DEFAULT_ROTATION, NAMES, rotationOf, styleFor };

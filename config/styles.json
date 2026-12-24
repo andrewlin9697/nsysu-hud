@@ -1,4 +1,12 @@
 {
   "_note": "大尺寸小工具的風格輪替：照順序每天換一套。想拿掉哪一套就刪掉那一行；全部刪掉會用預設的 11 套。可用的名稱：aurora 極光、wave 邏輯波形、orbit 星球軌道、campus 校園夜景、metro 捷運路線、neon 雨夜霓虹、bay 西子灣、rpg 打王、play 正在播放、poster 大字海報、bento 資訊磚。",
+  "_rules": "rules：考試前一天到考完用 exam 的風格，下雨天用 rain 的風格，刪掉那一行就不換。special：只有那一天才出現的畫面，date 寫 12-31（每年）或 2027-02-06（只有那一年）；可用 xmas 聖誕節、fire 跨年、spring 春節、school 開學。農曆年和開學日每年不同，要自己加。整個功能也可以在 App 的設定關掉。",
+  "rules": { "exam": "rpg", "rain": "neon" },
+  "special": [
+    { "date": "12-25", "style": "xmas" },
+    { "date": "12-31", "style": "fire" },
+    { "date": "2027-02-06", "style": "spring" },
+    { "date": "2027-02-22", "style": "school" }
+  ],
   "rotation": ["aurora", "wave", "orbit", "campus", "metro", "neon", "bay", "rpg", "play", "poster", "bento"]
 }

@@ -457,9 +457,15 @@ function createScriptableEnv(opts = {}) {
   const Device = { screenSize: () => new Size(390, 844), screenScale: () => 3, isUsingDarkAppearance: () => true, systemVersion: () => '27.2' };
 
   const calendars = (opts.calendars || ['個人', '台灣節日']).map((title) => ({ title, identifier: title }));
-  const Calendar = { forEvents: async () => calendars };
-  const CalendarEvent = {
-    between: async (start, end, cals) => {
+  const Calendar = { forEvents: async () => calendars, defaultForEvents: async () => calendars.find((c) => c.title === '個人') || calendars[0] };
+  class CalendarEvent {
+    save() {
+      if (opts.calendarDenied) throw new Error('Calendar access denied');
+      if (!this.title || !isDate(this.startDate) || !isDate(this.endDate) || this.endDate < this.startDate) throw new Error('CalendarEvent.save: 標題或時間不對');
+      opts.events.push({ title: this.title, start: this.startDate, end: this.endDate, allDay: !!this.isAllDay, location: this.location || null, calendar: this.calendar ? this.calendar.title : '個人' });
+    }
+
+    static async between(start, end, cals) {
       if (!isDate(start) || !isDate(end)) throw new Error('CalendarEvent.between 需要 Date');
       if (opts.calendarDenied) throw new Error('Calendar access denied');
       const names = new Set((cals || []).map((c) => c.title));
@@ -467,8 +473,8 @@ function createScriptableEnv(opts = {}) {
         .filter((e) => names.size === 0 || names.has(e.calendar || '個人'))
         .filter((e) => e.end > start && e.start < end)
         .map((e) => ({ title: e.title, startDate: e.start, endDate: e.end, isAllDay: !!e.allDay, location: e.location || null, notes: e.notes || null, calendar: { title: e.calendar || '個人' } }));
-    },
-  };
+    }
+  }
 
   const pending = opts.pendingNotifications || new Map();
   class Notification {
@@ -501,6 +507,7 @@ function createScriptableEnv(opts = {}) {
   const Script = {
     setWidget(w) { record.widget = w; },
     complete() { record.completed = true; },
+    setShortcutOutput(x) { record.shortcutOutput = x; },
     name: () => 'NSYSU HUD',
   };
 
@@ -512,7 +519,7 @@ function createScriptableEnv(opts = {}) {
       runsInApp: !opts.runsInWidget,
       widgetFamily: opts.runsInWidget ? opts.family || 'large' : null,
     },
-    args: { widgetParameter: opts.widgetParameter || null, queryParameters: opts.queryParameters || {}, widgetAction: opts.widgetAction || null },
+    args: { widgetParameter: opts.widgetParameter || null, queryParameters: opts.queryParameters || {}, widgetAction: opts.widgetAction || null, shortcutParameter: opts.shortcutParameter == null ? null : opts.shortcutParameter, plainTexts: [] },
   };
   return { globals, record, files };
 }

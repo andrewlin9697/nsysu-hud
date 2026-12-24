@@ -6,6 +6,7 @@ const T = require('../lib/time');
 const { createUi } = require('./ui');
 const { addBar } = require('./bar');
 const { styleFor } = require('./rotation');
+const { autoStyle, specialView } = require('./special');
 const pages = require('./pages');
 
 const STYLES = {
@@ -29,12 +30,21 @@ const STYLES = {
   school: require('./styles/festival').scene('school'),
 };
 
-// Which style is on: the dim night view from midnight to 06:00 (until 換風格 is tapped), otherwise
-// the rotation.
+// Which style is on: the dim night view from midnight to 06:00 (until 換風格 is tapped), a special view
+// (time to go, train ticket), the look of a special day, otherwise the rotation.
+// → { name, index, day, base?: the style underneath, view?: id of a special view, reason? }
 function currentStyle(ctx, state, forced) {
-  if (!forced && state && state.classicLarge) return { name: 'classic', index: 0, day: 0 };
-  const s = forced ? { name: forced, day: 0 } : styleFor(ctx.today, ctx.cfg.styles, state);
-  if (!forced && s.name !== 'classic' && ctx.focus.night && !(state && (state.awake === ctx.today || ((state.badStyles || {}).night || '') >= ctx.today))) return { ...s, name: 'night', base: s.name, day: Math.abs(T.diffDays('2026-12-23', ctx.today)) }; // another tint every night
+  if (forced) return { name: forced, day: 0 };
+  if (state && state.classicLarge) return { name: 'classic', index: 0, day: 0 };
+  const auto = autoStyle(ctx, state);
+  const s = styleFor(ctx.today, ctx.cfg.styles, state, auto && auto.name);
+  if (s.first) s.reason = auto.reason;
+  if (s.name === 'classic') return s;
+  const fine = (name) => !(state && ((state.badStyles || {})[name] || '') >= ctx.today);
+  const day = Math.abs(T.diffDays('2026-12-23', ctx.today)); // another tint every night
+  if (ctx.focus.night && !(state && state.awake === ctx.today) && fine('night')) return { ...s, name: 'night', base: s.name, day };
+  const v = specialView(ctx, state);
+  if (v && fine(v.name)) return { ...s, name: v.name, base: s.name, view: v.id, day };
   return s;
 }
 

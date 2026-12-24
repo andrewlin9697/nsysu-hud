@@ -256,7 +256,7 @@ test('without quotes the page says so and still lists the dates', async () => {
 const hoursOf = (s) => s.hours.map((h) => `${h.key.slice(8)}/${h.hour}`);
 
 test('the strip: the next twelve hours by day, tomorrow from the evening on, today in the small hours', () => {
-  const wx = parseForecast(makeForecast('2026-10-23'));
+  const wx = parseForecast(makeForecast('2026-10-23', { days: 2 }));
   const at = (time) => M.pickHours(wx, T.parseTime(time));
   assert.deepEqual([at('2026-10-23T10:35').kind, hoursOf(at('2026-10-23T10:35'))[0], hoursOf(at('2026-10-23T10:35'))[11]], ['next', '23/11', '23/22']);
   assert.equal(hoursOf(at('2026-10-23T11:00'))[0], '23/12');
@@ -338,7 +338,7 @@ test('air: the level by colour and name, the worst hour to come, a note that it 
 test('without a forecast the page says so and keeps the air quality', async () => {
   const texts = widgetTexts(draw(await ctxAt('2026-12-23T19:50', VARIANTS['no weather']), 'weather'));
   assert.ok(texts.includes('抓不到天氣') && texts.includes('空氣品質'), texts.join('|'));
-  const left = await ctxAt('2026-10-24T20:20', { data: (d) => { d.weather.json = makeForecast('2026-10-23', { currentHour: 20 }); } });
+  const left = await ctxAt('2026-10-24T20:20', { data: (d) => { d.weather.json = makeForecast('2026-10-23', { currentHour: 20, days: 2 }); } });
   const rest = widgetTexts(draw(left, 'weather'));
   assert.ok(rest.includes('沒有接下來幾小時的預報') && rest.includes('今晚不用帶傘'), rest.join('|'));
 });

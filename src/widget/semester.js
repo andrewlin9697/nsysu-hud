@@ -79,6 +79,7 @@ function keyDates(key, sem) {
       tentative: !!d.tentative,
       note: d.note || null,
       url: d.url || null,
+      remind: d.remind === true, // a notification before it opens and before it closes
     }));
   // "result": when the outcome is announced; listed once the period itself is over.
   for (const d of Array.isArray(sem.keyDates) ? sem.keyDates : []) {

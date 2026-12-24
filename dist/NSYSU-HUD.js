@@ -1,9 +1,9 @@
-// NSYSU-HUD 主程式 v1.0.0（build b073abf06c）
+// NSYSU-HUD 主程式 v1.0.0（build 1e4de2ca66）
 // 這個檔案是 `npm run build` 自動產生的，請不要直接修改；原始碼在 src/。
 // 安裝：只要把 install/HUD-Loader.js 貼到 Scriptable，它會自動下載並每天更新這個檔案。
 // https://github.com/andrewlin9697/nsysu-hud
 'use strict';
-const __HUD_BUILD__ = {"version":"1.0.0","hash":"b073abf06c"};
+const __HUD_BUILD__ = {"version":"1.0.0","hash":"1e4de2ca66"};
 const __HUD_MODULES__ = {
 "config/campus.json": [function (module, exports, require) {
 module.exports = {"_source":"大樓代號：教務處「各學院教室平面圖」https://oaa.nsysu.edu.tw/p/412-1003-27076.php（2026-12-25 查證：西SW 在圖資 10 樓、醫IL 在圖資 3 樓和 9 樓）。走路距離：Overture Maps 2026-12-16 的校園人行道與階梯（內含 OpenStreetMap，ODbL），以每分鐘 75 公尺、階梯加倍計算，再加進出大樓的時間。例如武嶺到電資大樓約 620 公尺，其中階梯 106 公尺。","_note":"walk 是走路分鐘數的預設值，在 App 的「設定」可以選宿舍、逐棟調整。spareMinutes 是提早多久叫你出門。翠亨各棟離電資大樓從 200 到 780 公尺都有，先取中間值。","dorms":{"wuling":"武嶺山莊","cuiheng":"翠亨山莊"},"defaultDorm":"wuling","spareMinutes":3,"buildings":{"EC":{"name":"電資大樓","codes":["工EC"],"walk":{"wuling":9,"cuiheng":6}},"CM":{"name":"管理學院","codes":["管CM"],"walk":{"wuling":8,"cuiheng":9}},"SS":{"name":"社科院","codes":["社SS"],"walk":{"wuling":8,"cuiheng":9}},"IL":{"name":"圖資大樓","codes":["醫IL","圖IL","圖資"],"walk":{"wuling":7,"cuiheng":8}},"SW":{"name":"圖資 10 樓","codes":["西SW"],"walk":{"wuling":10,"cuiheng":11}},"SC":{"name":"理學院","codes":["理SC","理PH","理CH","理BI","工MS"],"walk":{"wuling":9,"cuiheng":7}},"EN":{"name":"機電大樓","codes":["工EN","工EV"],"walk":{"wuling":8,"cuiheng":8}},"GE":{"name":"通識中心","codes":["通GE"],"walk":{"wuling":5,"cuiheng":11}},"MA":{"name":"海科院","codes":["海MA","海MB","海ME"],"walk":{"wuling":7,"cuiheng":14}},"IR":{"name":"國研大樓","codes":["國IR"],"walk":{"wuling":12,"cuiheng":10}},"LA":{"name":"文學院","codes":["文LA"],"walk":{"wuling":13,"cuiheng":19}},"FA":{"name":"藝術大樓","codes":["文FA"],"walk":{"wuling":10,"cuiheng":18}},"GM":{"name":"體育館","codes":["體GM","體育館"],"walk":{"wuling":11,"cuiheng":10}}}};
@@ -18,7 +18,7 @@ module.exports = {"_source":"起始清單：Overture Maps 2026-12-16 公開資�
 }, {}],
 
 "config/location.json": [function (module, exports, require) {
-module.exports = {"name":"中山大學（西子灣）","lat":22.627,"lng":120.266,"timezone":"Asia/Taipei","weather":{"provider":"open-meteo","forecastUrl":"https://api.open-meteo.com/v1/forecast?latitude=22.627&longitude=120.266&hourly=temperature_2m,apparent_temperature,precipitation_probability,precipitation,weather_code,uv_index,is_day,cloud_cover&daily=sunrise,sunset,uv_index_max,precipitation_probability_max,temperature_2m_max,temperature_2m_min&current=temperature_2m,apparent_temperature,weather_code,is_day&timezone=Asia%2FTaipei&forecast_days=2","_note":"Open-Meteo 免費、免金鑰，但限制是「每個 IP 每天」。由手機直接呼叫（手機 IP 用量很小）；不要從 GitHub Actions 或雲端開發環境大量呼叫，共用 IP 很容易被擋（2026-10-22 測試時雲端 IP 已被擋）。"},"air":{"provider":"open-meteo","url":"https://air-quality-api.open-meteo.com/v1/air-quality?latitude=22.627&longitude=120.266&hourly=us_aqi,pm2_5&current=us_aqi,pm2_5&timezone=Asia%2FTaipei&forecast_days=2","_note":"空氣品質，跟天氣一樣免費、免金鑰，只由手機直接呼叫，不要從 GitHub Actions 呼叫。數值是模型推估的美國 AQI（us_aqi），不是環境部測站的實測值，數字和等級都可能跟環境部公布的不同。等級名稱用台灣的六級，只顯示等級，不寫健康或醫療建議。"}};
+module.exports = {"name":"中山大學（西子灣）","lat":22.627,"lng":120.266,"timezone":"Asia/Taipei","weather":{"provider":"open-meteo","forecastUrl":"https://api.open-meteo.com/v1/forecast?latitude=22.627&longitude=120.266&hourly=temperature_2m,apparent_temperature,precipitation_probability,precipitation,weather_code,uv_index,is_day,cloud_cover,cloud_cover_low,cloud_cover_mid,cloud_cover_high&daily=sunrise,sunset,uv_index_max,precipitation_probability_max,temperature_2m_max,temperature_2m_min&current=temperature_2m,apparent_temperature,weather_code,is_day&timezone=Asia%2FTaipei&forecast_days=6","_note":"Open-Meteo 免費、免金鑰，但限制是「每個 IP 每天」。由手機直接呼叫（手機 IP 用量很小）；不要從 GitHub Actions 或雲端開發環境大量呼叫，共用 IP 很容易被擋（2026-10-22 測試時雲端 IP 已被擋）。"},"air":{"provider":"open-meteo","url":"https://air-quality-api.open-meteo.com/v1/air-quality?latitude=22.627&longitude=120.266&hourly=us_aqi,pm2_5&current=us_aqi,pm2_5&timezone=Asia%2FTaipei&forecast_days=2","_note":"空氣品質，跟天氣一樣免費、免金鑰，只由手機直接呼叫，不要從 GitHub Actions 呼叫。數值是模型推估的美國 AQI（us_aqi），不是環境部測站的實測值，數字和等級都可能跟環境部公布的不同。等級名稱用台灣的六級，只顯示等級，不寫健康或醫療建議。"}};
 }, {}],
 
 "config/macro-events.json": [function (module, exports, require) {
@@ -26,11 +26,11 @@ module.exports = {"_note":"美股大事。at 為台北時間（+08:00），已�
 }, {}],
 
 "config/semester.json": [function (module, exports, require) {
-module.exports = {"_source":"中山大學教務處 115 學年度行事曆中文版 ICAL（115.11.12 更新），https://oaa.nsysu.edu.tw/p/406-1003-386121,r1896.php","semester":"1151","classesStart":"2026-09-07","midtermWeek":{"start":"2026-10-27","end":"2026-10-30","note":"期中考試（授課教師另有規定者依其規定）"},"finalWeek":{"start":"2026-12-21","end":"2026-12-24","note":"期末考試"},"winterBreakStart":"2026-12-28","semesterEnd":"2027-01-31","noClassDays":[{"date":"2026-09-25","name":"中秋節放假"},{"date":"2026-09-28","name":"教師節放假"},{"date":"2026-10-09","name":"國慶紀念日補假"},{"date":"2026-10-10","name":"國慶紀念日放假"},{"date":"2026-10-25","name":"臺灣光復節放假"},{"date":"2026-10-26","name":"臺灣光復節補假"},{"date":"2026-12-25","name":"行憲紀念日放假"},{"date":"2027-01-01","name":"元旦放假"}],"events":[{"start":"2026-11-02","end":"2026-11-13","name":"校慶系列活動（照常上課）"}],"nextSemesterStart":"2027-02-22","_keyDatesSource":"2026-12-24 查證。繳學雜費（1/15 開放列印繳費單、2/22 截止）：上面那份 115.11.12 更新的行事曆。選課四個階段的日期、起訖時間和結果公布時間：教務處 12/24 公布的 115-2 學生選課須知（https://oaa.nsysu.edu.tw/p/406-1003-388390,r701.php 的 PDF，115.12.8 教務會議通過），行事曆上「暫訂」的日期已經過時（初選二、加退選一各晚一天，加退選二多一天）；初選一只有學士班選通識。繳費單網址取自 115 新生手冊（https://selcrs.nsysu.edu.tw/stu_enroll/115newstu_note.pdf）。高鐵：官網疏運日程表（https://www.thsrc.com.tw/ArticleContent/60dbfb79-ac20-4280-8ffb-b09e7c94f043）寫 1/5 開放預售 2/2–2/11 的車票；官網沒寫幾點，0 點是媒體報導（三立新聞）。宿舍寒假不清宿、過年不關宿，續住不用申請（https://housing-osa.nsysu.edu.tw/p/406-1092-385966,r3512.php），所以沒有列。","keyDates":[{"start":"2027-01-05","time":"00:00","name":"高鐵春節車票開賣","note":"1/4 晚上 12 點開搶","url":"https://irs.thsrc.com.tw/IMINT/?locale=tw"},{"start":"2027-01-15","end":"2027-02-22","name":"繳學雜費","url":"https://tfstu.nsysu.edu.tw/tfstu/tfstu_login2.asp"},{"start":"2027-01-29","time":"00:00","name":"高鐵 228 車票開賣","note":"1/28 晚上 12 點","url":"https://irs.thsrc.com.tw/IMINT/?locale=tw"},{"start":"2027-01-29","time":"09:00","end":"2027-02-01","endTime":"17:00","result":"2027-02-02 14:00","name":"選課 初選一","url":"https://selcrs.nsysu.edu.tw/"},{"start":"2027-02-11","time":"09:00","end":"2027-02-12","endTime":"17:00","result":"2027-02-15 14:00","name":"選課 初選二","url":"https://selcrs.nsysu.edu.tw/"},{"start":"2027-02-16","time":"09:00","end":"2027-02-17","endTime":"17:00","result":"2027-02-18 14:00","name":"選課 加退選一","url":"https://selcrs.nsysu.edu.tw/"},{"start":"2027-02-24","time":"09:00","end":"2027-02-26","endTime":"22:00","result":"2027-03-02 14:00","name":"選課 加退選二","url":"https://selcrs.nsysu.edu.tw/"}]};
+module.exports = {"_source":"中山大學教務處 115 學年度行事曆中文版 ICAL（115.11.12 更新），https://oaa.nsysu.edu.tw/p/406-1003-386121,r1896.php","semester":"1151","classesStart":"2026-09-07","midtermWeek":{"start":"2026-10-27","end":"2026-10-30","note":"期中考試（授課教師另有規定者依其規定）"},"finalWeek":{"start":"2026-12-21","end":"2026-12-24","note":"期末考試"},"winterBreakStart":"2026-12-28","semesterEnd":"2027-01-31","noClassDays":[{"date":"2026-09-25","name":"中秋節放假"},{"date":"2026-09-28","name":"教師節放假"},{"date":"2026-10-09","name":"國慶紀念日補假"},{"date":"2026-10-10","name":"國慶紀念日放假"},{"date":"2026-10-25","name":"臺灣光復節放假"},{"date":"2026-10-26","name":"臺灣光復節補假"},{"date":"2026-12-25","name":"行憲紀念日放假"},{"date":"2027-01-01","name":"元旦放假"}],"events":[{"start":"2026-11-02","end":"2026-11-13","name":"校慶系列活動（照常上課）"}],"nextSemesterStart":"2027-02-22","_keyDatesSource":"2026-12-24 查證。繳學雜費（1/15 開放列印繳費單、2/22 截止）：上面那份 115.11.12 更新的行事曆。選課四個階段的日期、起訖時間和結果公布時間：教務處 12/24 公布的 115-2 學生選課須知（https://oaa.nsysu.edu.tw/p/406-1003-388390,r701.php 的 PDF，115.12.8 教務會議通過），行事曆上「暫訂」的日期已經過時（初選二、加退選一各晚一天，加退選二多一天）；初選一只有學士班選通識。繳費單網址取自 115 新生手冊（https://selcrs.nsysu.edu.tw/stu_enroll/115newstu_note.pdf）。高鐵：官網疏運日程表（https://www.thsrc.com.tw/ArticleContent/60dbfb79-ac20-4280-8ffb-b09e7c94f043）寫 1/5 開放預售 2/2–2/11 的車票；官網沒寫幾點，0 點是媒體報導（三立新聞）。宿舍寒假不清宿、過年不關宿，續住不用申請（https://housing-osa.nsysu.edu.tw/p/406-1092-385966,r3512.php），所以沒有列。","keyDates":[{"start":"2027-01-05","time":"00:00","name":"高鐵春節車票開賣","note":"1/4 晚上 12 點開搶","url":"https://irs.thsrc.com.tw/IMINT/?locale=tw"},{"start":"2027-01-15","end":"2027-02-22","name":"繳學雜費","url":"https://tfstu.nsysu.edu.tw/tfstu/tfstu_login2.asp"},{"start":"2027-01-29","time":"00:00","name":"高鐵 228 車票開賣","note":"1/28 晚上 12 點","url":"https://irs.thsrc.com.tw/IMINT/?locale=tw"},{"start":"2027-01-29","time":"09:00","end":"2027-02-01","endTime":"17:00","result":"2027-02-02 14:00","name":"選課 初選一","remind":true,"url":"https://selcrs.nsysu.edu.tw/"},{"start":"2027-02-11","time":"09:00","end":"2027-02-12","endTime":"17:00","result":"2027-02-15 14:00","name":"選課 初選二","remind":true,"url":"https://selcrs.nsysu.edu.tw/"},{"start":"2027-02-16","time":"09:00","end":"2027-02-17","endTime":"17:00","result":"2027-02-18 14:00","name":"選課 加退選一","remind":true,"url":"https://selcrs.nsysu.edu.tw/"},{"start":"2027-02-24","time":"09:00","end":"2027-02-26","endTime":"22:00","result":"2027-03-02 14:00","name":"選課 加退選二","remind":true,"url":"https://selcrs.nsysu.edu.tw/"}]};
 }, {}],
 
 "config/styles.json": [function (module, exports, require) {
-module.exports = {"_note":"大尺寸小工具的風格輪替：照順序每天換一套。想拿掉哪一套就刪掉那一行；全部刪掉會用預設的 11 套。可用的名稱：aurora 極光、wave 邏輯波形、orbit 星球軌道、campus 校園夜景、metro 捷運路線、neon 雨夜霓虹、bay 西子灣、rpg 打王、play 正在播放、poster 大字海報、bento 資訊磚。","rotation":["aurora","wave","orbit","campus","metro","neon","bay","rpg","play","poster","bento"]};
+module.exports = {"_note":"大尺寸小工具的風格輪替：照順序每天換一套。想拿掉哪一套就刪掉那一行；全部刪掉會用預設的 11 套。可用的名稱：aurora 極光、wave 邏輯波形、orbit 星球軌道、campus 校園夜景、metro 捷運路線、neon 雨夜霓虹、bay 西子灣、rpg 打王、play 正在播放、poster 大字海報、bento 資訊磚。","_rules":"rules：考試前一天到考完用 exam 的風格，下雨天用 rain 的風格，刪掉那一行就不換。special：只有那一天才出現的畫面，date 寫 12-31（每年）或 2027-02-06（只有那一年）；可用 xmas 聖誕節、fire 跨年、spring 春節、school 開學。農曆年和開學日每年不同，要自己加。整個功能也可以在 App 的設定關掉。","rules":{"exam":"rpg","rain":"neon"},"special":[{"date":"12-25","style":"xmas"},{"date":"12-31","style":"fire"},{"date":"2027-02-06","style":"spring"},{"date":"2027-02-22","style":"school"}],"rotation":["aurora","wave","orbit","campus","metro","neon","bay","rpg","play","poster","bento"]};
 }, {}],
 
 "config/watchlist.json": [function (module, exports, require) {
@@ -435,6 +435,27 @@ function createScriptableAdapter(sc) {
       }
       fm.remove(p);
       return null;
+    },
+
+    // A picture that is already on the phone, as a data URI for the in-app page.
+    pictureUri(name) {
+      const p = fm.joinPath(artDir, name);
+      if (!sc.Data || !fm.fileExists(p)) return null;
+      const data = sc.Data.fromFile(p);
+      return data ? `data:image/${/png$/.test(name) ? 'png' : 'jpeg'};base64,${data.toBase64String()}` : null;
+    },
+
+    // Writes one event into the iPhone's default calendar (synced with Google like the rest of it).
+    async addCalendarEvent(e) {
+      const ev = new sc.CalendarEvent();
+      ev.title = e.title;
+      ev.startDate = e.start;
+      ev.endDate = e.end;
+      ev.isAllDay = !!e.allDay;
+      if (e.location) ev.location = e.location;
+      ev.calendar = await sc.Calendar.defaultForEvents();
+      ev.save();
+      return ev.calendar ? ev.calendar.title : null;
     },
 
     // Unfinished iPhone reminders due from a month ago until the end of tomorrow.
@@ -1195,6 +1216,36 @@ function addBar(ui, w, env, look = {}) {
 module.exports = { addBar, TABS, HEIGHT };
 }, {}],
 
+"src/widget/close-card.js": [function (module, exports, require) {
+'use strict';
+// 收盤小卡: one notification after the market closes, with the index, 台積電 and the five themes.
+// Numbers only: no advice, no judgement. Pure.
+
+const T = require('../lib/time');
+const K = require('./stocks');
+
+const FROM = 13 * 60 + 33; // the index has its last value a few minutes after 13:30
+const UNTIL = 16 * 60; // later than this it would be old news
+
+const signed = (p) => (p == null ? '—' : K.formatPct(p));
+
+function closeCard(ctx) {
+  const s = ctx.stocks;
+  const m = T.parts(ctx.now).minutes;
+  if (!s || !s.ok || !s.status.todayTraded || s.status.open || m < FROM || m > UNTIL) return null;
+  const main = [s.index, ...s.pinned].filter(Boolean);
+  // Quotes fetched while the closing auction was still running are not the close.
+  if (!main.length || main.some((q) => q.price == null || String(q.time || '') < '13:30')) return null;
+  const line = (q) => `${q === s.index ? '加權' : q.name}　${K.formatPrice(q === s.index ? Math.round(q.price) : q.price)}　${signed(q.changePct)}`;
+  const themes = s.themes.filter((t) => t.avg != null).map((t) => `${t.name.replace('高壓', '')} ${signed(t.avg)}`);
+  const pairs = [];
+  for (let i = 0; i < themes.length; i += 2) pairs.push(themes.slice(i, i + 2).join('　'));
+  return { id: 'nsysu-hud-close', key: ctx.today, title: `收盤　${T.mdw(ctx.today)}`, body: [...main.map(line), ...pairs].join('\n'), tab: 'stocks' };
+}
+
+module.exports = { closeCard, FROM, UNTIL };
+}, {"../lib/time":"src/lib/time.js","./stocks":"src/widget/stocks.js"}],
+
 "src/widget/config-defaults.js": [function (module, exports, require) {
 'use strict';
 // Build-time snapshot of config/*.json, used only when the phone has never downloaded the configs.
@@ -1252,6 +1303,7 @@ const { buildFocus, describe } = require('./focus');
 const { leaveInfo } = require('./leave');
 const { ticketInfo } = require('./ticket');
 const { gameView } = require('./game');
+const { sunsetInfo } = require('./sunset');
 const { studyView, foodView, foodsOf } = require('./tools');
 
 const WEATHER_STALE_MIN = 180;
@@ -1344,8 +1396,7 @@ function buildActivities(feed, now, today, tomorrow) {
 }
 
 // { aqi, pm25, level, index, peak } for the current hour, or null. A model estimate, not a station.
-function airInfo(src, now) {
-  const air = src && src.json ? Q.parseAir(src.json) : null;
+function airInfo(air, now) {
   const cur = air && Q.airNow(air, now);
   return cur ? { ...cur, peak: Q.airPeak(air, now) } : null;
 }
@@ -1378,6 +1429,7 @@ function buildContext(now, cfg, data = {}) {
 
   const tomorrowBlocks = S.blocksForDate(tomorrow, courses, sem).map((b) => ({ ...b, dateKey: tomorrow, startAt: T.at(tomorrow, b.startMin), endAt: T.at(tomorrow, b.endMin) }));
   const events = Array.isArray(calendar.events) ? calendar.events : [];
+  const air = safe(() => (data.air && data.air.json ? Q.parseAir(data.air.json) : null), null);
   // Copies of the timetable are copies on days off too (holidays, winter break).
   const usual = (key) => (dayInfo(key, sem).afterTerm ? [] : S.blocksForWeekday(courses, T.weekdayOf(key)).map((b) => ({ ...b, startAt: T.at(key, b.startMin) })));
 
@@ -1422,12 +1474,16 @@ function buildContext(now, cfg, data = {}) {
     term: safe(() => termProgress(today, sem), null),
     done: (data.state && data.state.done) || {},
     settings: (data.state && data.state.settings) || {},
-    airNow: safe(() => airInfo(data.air, now), null),
+    located: !!(data.state && data.state.locationOn),
+    air,
+    airNow: safe(() => airInfo(air, now), null),
+    sunset: null,
     sun: null,
     market: { events: safe(() => marketDates(data.market, cfg.watchlist || {}, now), []) },
     place: data.place || null,
   };
   ctx.sun = safe(() => W.sunTimes(ctx.weather.wx, now), null);
+  ctx.sunset = safe(() => (ctx.place ? null : sunsetInfo(ctx.weather.wx, air, now)), null); // 西子灣 only
   ctx.stocks.history = data.stockHistory && typeof data.stockHistory === 'object' ? data.stockHistory : {};
   ctx.examList = safe(() => items.filter((e) => e.kind === 'exam').map((e) => ({ e, d: describe(e, courses) })), []);
   ctx.leave = safe(() => leaveInfo(ctx, ctx.examList), null);
@@ -1441,7 +1497,7 @@ function buildContext(now, cfg, data = {}) {
 }
 
 module.exports = { buildContext, ageMin, noticesStale };
-}, {"../lib/time":"src/lib/time.js","../lib/macro":"src/lib/macro.js","./semester":"src/widget/semester.js","./schedule":"src/widget/schedule.js","./countdown":"src/widget/countdown.js","./weather":"src/widget/weather.js","./stocks":"src/widget/stocks.js","./feeds":"src/widget/feeds.js","./mode":"src/widget/mode.js","./activities-view":"src/widget/activities-view.js","./agenda":"src/widget/agenda.js","./notice-view":"src/widget/notice-view.js","./air":"src/widget/air.js","./market":"src/widget/market.js","./focus":"src/widget/focus.js","./leave":"src/widget/leave.js","./ticket":"src/widget/ticket.js","./game":"src/widget/game.js","./tools":"src/widget/tools.js"}],
+}, {"../lib/time":"src/lib/time.js","../lib/macro":"src/lib/macro.js","./semester":"src/widget/semester.js","./schedule":"src/widget/schedule.js","./countdown":"src/widget/countdown.js","./weather":"src/widget/weather.js","./stocks":"src/widget/stocks.js","./feeds":"src/widget/feeds.js","./mode":"src/widget/mode.js","./activities-view":"src/widget/activities-view.js","./agenda":"src/widget/agenda.js","./notice-view":"src/widget/notice-view.js","./air":"src/widget/air.js","./market":"src/widget/market.js","./focus":"src/widget/focus.js","./leave":"src/widget/leave.js","./ticket":"src/widget/ticket.js","./game":"src/widget/game.js","./sunset":"src/widget/sunset.js","./tools":"src/widget/tools.js"}],
 
 "src/widget/countdown.js": [function (module, exports, require) {
 'use strict';
@@ -1466,7 +1522,7 @@ function classifyTitle(title) {
   if (REVIEW_RE.test(display)) kind = 'review';
   else if (EXAM_RE.test(display) && !NOT_EXAM_RE.test(display)) kind = 'exam';
   // 期末報告, 期末專題: worth counting down to, but nothing to sit an exam for.
-  else if (/期中|期末|midterm|\bfinal\b/i.test(display) && /報告|專題|project/i.test(display)) kind = 'review';
+  else if ((/期中|期末|midterm|\bfinal\b/i.test(display) && /報告|專題|project/i.test(display)) || /\S\s(?:分組|口頭|書面|上台)?報告$/.test(display)) kind = 'review';
   else if (DEADLINE_RE.test(display)) kind = 'deadline';
   return { kind, uncertain, display };
 }
@@ -2540,6 +2596,7 @@ const T = require('../lib/time');
 const { createUi } = require('./ui');
 const { addBar } = require('./bar');
 const { styleFor } = require('./rotation');
+const { autoStyle, specialView } = require('./special');
 const pages = require('./pages');
 
 const STYLES = {
@@ -2563,12 +2620,21 @@ const STYLES = {
   school: require('./styles/festival').scene('school'),
 };
 
-// Which style is on: the dim night view from midnight to 06:00 (until 換風格 is tapped), otherwise
-// the rotation.
+// Which style is on: the dim night view from midnight to 06:00 (until 換風格 is tapped), a special view
+// (time to go, train ticket), the look of a special day, otherwise the rotation.
+// → { name, index, day, base?: the style underneath, view?: id of a special view, reason? }
 function currentStyle(ctx, state, forced) {
-  if (!forced && state && state.classicLarge) return { name: 'classic', index: 0, day: 0 };
-  const s = forced ? { name: forced, day: 0 } : styleFor(ctx.today, ctx.cfg.styles, state);
-  if (!forced && s.name !== 'classic' && ctx.focus.night && !(state && (state.awake === ctx.today || ((state.badStyles || {}).night || '') >= ctx.today))) return { ...s, name: 'night', base: s.name, day: Math.abs(T.diffDays('2026-12-23', ctx.today)) }; // another tint every night
+  if (forced) return { name: forced, day: 0 };
+  if (state && state.classicLarge) return { name: 'classic', index: 0, day: 0 };
+  const auto = autoStyle(ctx, state);
+  const s = styleFor(ctx.today, ctx.cfg.styles, state, auto && auto.name);
+  if (s.first) s.reason = auto.reason;
+  if (s.name === 'classic') return s;
+  const fine = (name) => !(state && ((state.badStyles || {})[name] || '') >= ctx.today);
+  const day = Math.abs(T.diffDays('2026-12-23', ctx.today)); // another tint every night
+  if (ctx.focus.night && !(state && state.awake === ctx.today) && fine('night')) return { ...s, name: 'night', base: s.name, day };
+  const v = specialView(ctx, state);
+  if (v && fine(v.name)) return { ...s, name: v.name, base: s.name, view: v.id, day };
   return s;
 }
 
@@ -2606,7 +2672,7 @@ function renderLarge(sc, ctx, opts = {}) {
 }
 
 module.exports = { STYLES, currentStyle, makeEnv, neededArt, renderLarge };
-}, {"../lib/time":"src/lib/time.js","./ui":"src/widget/ui.js","./bar":"src/widget/bar.js","./rotation":"src/widget/rotation.js","./pages":"src/widget/pages.js","./styles/aurora":"src/widget/styles/aurora.js","./styles/wave":"src/widget/styles/wave.js","./styles/orbit":"src/widget/styles/orbit.js","./styles/bay":"src/widget/styles/bay.js","./styles/rpg":"src/widget/styles/rpg.js","./styles/play":"src/widget/styles/play.js","./styles/poster":"src/widget/styles/poster.js","./styles/bento":"src/widget/styles/bento.js","./styles/night":"src/widget/styles/night.js","./styles/campus":"src/widget/styles/campus.js","./styles/metro":"src/widget/styles/metro.js","./styles/neon":"src/widget/styles/neon.js","./styles/ticket":"src/widget/styles/ticket.js","./styles/festival":"src/widget/styles/festival.js"}],
+}, {"../lib/time":"src/lib/time.js","./ui":"src/widget/ui.js","./bar":"src/widget/bar.js","./rotation":"src/widget/rotation.js","./special":"src/widget/special.js","./pages":"src/widget/pages.js","./styles/aurora":"src/widget/styles/aurora.js","./styles/wave":"src/widget/styles/wave.js","./styles/orbit":"src/widget/styles/orbit.js","./styles/bay":"src/widget/styles/bay.js","./styles/rpg":"src/widget/styles/rpg.js","./styles/play":"src/widget/styles/play.js","./styles/poster":"src/widget/styles/poster.js","./styles/bento":"src/widget/styles/bento.js","./styles/night":"src/widget/styles/night.js","./styles/campus":"src/widget/styles/campus.js","./styles/metro":"src/widget/styles/metro.js","./styles/neon":"src/widget/styles/neon.js","./styles/ticket":"src/widget/styles/ticket.js","./styles/festival":"src/widget/styles/festival.js"}],
 
 "src/widget/layout.js": [function (module, exports, require) {
 'use strict';
@@ -3358,7 +3424,8 @@ function departures(ctx, exams, days = 7) {
     const sit = exams.filter(({ e }) => !e.allDay && !e.uncertain && e.startKey === key);
     const list = S.blocksForDate(key, ctx.courses, ctx.cfg.semester || {})
       .map((b) => ({ kind: 'class', title: b.course.short || b.course.name, room: b.course.room, start: b.start, startAt: T.at(key, b.startMin), endAt: T.at(key, b.endMin), course: b.course }))
-      .filter((b) => !sit.some(({ e }) => e.start < b.endAt && e.end > b.startAt))
+      // A quiz in the middle of a class doesn't change when that class begins.
+      .filter((b) => !sit.some(({ e }) => e.start <= T.addMinutes(b.startAt, 10) && e.end > b.startAt))
       .concat(sit.map(({ e, d }) => ({ kind: 'exam', title: d.title, room: d.place, usualRoom: d.usualRoom, start: T.hm(e.start), startAt: e.start, endAt: e.end, course: d.course })))
       .sort((a, b) => a.startAt - b.startAt);
     let busyUntil = null;
@@ -3525,8 +3592,17 @@ const { loadArt } = require('./art');
 const { renderLock } = require('./lock');
 const { cleanState, applyAction } = require('./state');
 const { PREFIX, reminderPlan, planSignature } = require('./reminders');
+const DEFAULTS = require('./config-defaults');
 const { nextBoundary } = require('./mode');
+const { SHOW_BEFORE_MIN } = require('./leave');
 const { NAMES: STYLE_NAMES } = require('./rotation');
+const { createWebApp } = require('./webapp');
+const { STUDY_ID, foodsOf } = require('./tools');
+const { settle, gameView } = require('./game');
+const { closeCard, FROM: CLOSE_FROM } = require('./close-card');
+const { normalizeEvent, isSkippedCalendar } = require('./countdown');
+const { describe } = require('./focus');
+const { parseAdd, makeAdd, toEvent } = require('./quick-add');
 
 /* global __HUD_BUILD__ */
 const BUILD = typeof __HUD_BUILD__ !== 'undefined' ? __HUD_BUILD__ : { version: 'dev', hash: 'dev' };
@@ -3567,6 +3643,9 @@ function scriptableGlobals() {
     UITableCell: pick(() => UITableCell),
     Alert: pick(() => Alert),
     Safari: pick(() => Safari),
+    WebView: pick(() => WebView),
+    Data: pick(() => Data),
+    Speech: pick(() => Speech),
     config: pick(() => config),
     args: pick(() => args),
   };
@@ -3600,7 +3679,7 @@ async function applyReminders(adapter, ctx, link) {
   if (ctx.countdown.error) return;
   try {
     // Only what changed is touched, so a reminder that is about to go off is never taken away.
-    const plan = reminderPlan(ctx).map((n) => ({ ...n, url: link(n.tab) }));
+    const plan = reminderPlan(ctx).map((n) => ({ ...n, url: n.url || link(n.tab) }));
     const want = Object.fromEntries(plan.map((n) => [n.id, planSignature([n])]));
     const last = adapter.readCache('reminder-plan');
     const had = last && last.json && typeof last.json === 'object' ? last.json : {};
@@ -3631,10 +3710,30 @@ async function completeReminder(adapter, id, done = true) {
   }
 }
 
+// The end of a study session rings on the phone and the watch.
+async function ringStudy(adapter, end, link) {
+  try {
+    if (!end) return await adapter.cancelNotification(STUDY_ID);
+    return await adapter.scheduleNotification({ id: STUDY_ID, at: end, title: '時間到，休息一下', body: '離開椅子動一動，回來再按一次就開始下一輪。', url: link ? link('tools') : null, sound: 'complete' });
+  } catch (e) {
+    if (adapter.log) adapter.log(`讀書計時的提醒設定失敗：${e.message}`);
+    return undefined;
+  }
+}
+
+// What a tap needs to know but can't load in time: the food list, and which special view was drawn.
+function tapContext(adapter) {
+  const cfg = adapter.readCache('config-foods');
+  const view = adapter.readCache('special-view');
+  const fresh = view && T.dateKey(T.parseTime(view.savedAt) || new Date(0)) === T.dateKey(adapter.now());
+  return { foods: foodsOf({ foods: (cfg && cfg.json) || DEFAULTS.foods }, readState(adapter).settings), view: fresh ? view.json : null };
+}
+
 // Ticks an item off (or takes that back). A reminder the iPhone refuses to complete stays in the list.
-async function act(adapter, action) {
-  const r = applyAction(readState(adapter), action, adapter.now());
+async function act(adapter, action, link) {
+  const r = applyAction(readState(adapter), action, adapter.now(), tapContext(adapter));
   writeState(adapter, { ...r.state, tappedAt: adapter.now().toISOString() });
+  if (r.study !== undefined) await ringStudy(adapter, r.study, link);
   if (r.complete && !(await completeReminder(adapter, r.complete))) {
     const s = readState(adapter);
     const done = { ...s.done };
@@ -3682,6 +3781,68 @@ async function load(adapter, opts = {}) {
   return { cfg, data, state, ctx: buildContext(adapter.now(), cfg, data) };
 }
 
+// 打王記分: exams that are over turn into treasure. The first time, this term's earlier ones count too.
+async function settleGame(adapter, loaded) {
+  const { ctx, cfg } = loaded;
+  try {
+    const now = adapter.now();
+    const s = readState(adapter);
+    const name = (d) => (d.course && d.type ? `${d.course.short || d.name} ${d.type}` : d.title);
+    const entry = (e, d) => ({ id: `cal:${e.title}|${e.startKey}`, name: name(d), end: e.allDay ? T.at(e.lastKey, '18:00') : e.end });
+    let past = null;
+    const from = cfg.semester && cfg.semester.classesStart;
+    if (!s.game.seeded && from && !ctx.countdown.error) {
+      const events = await adapter.calendarEvents(T.at(from), now);
+      past = (events || []).filter((e) => !isSkippedCalendar(e.calendar)).map(normalizeEvent).filter((e) => e && e.kind === 'exam' && !e.uncertain && e.end <= now).map((e) => entry(e, describe(e, ctx.courses)));
+    }
+    const ahead = ctx.countdown.error ? null : ctx.examList.filter(({ e }) => !e.uncertain).map(({ e, d }) => entry(e, d));
+    const { game } = settle(s.game, ahead, now, past);
+    if (game === s.game) return;
+    writeState(adapter, { ...s, game });
+    ctx.game = gameView(game, now, ctx.game.chest);
+  } catch (e) {
+    if (adapter.log) adapter.log(`寶物結算失敗：${e.message}`);
+  }
+}
+
+// 收盤小卡: sent by the first refresh after the close, once a day.
+async function sendCloseCard(adapter, ctx, link) {
+  if (ctx.settings.off && ctx.settings.off.close) return;
+  const card = closeCard(ctx);
+  const last = card && adapter.readCache('close-card');
+  if (!card || (last && last.json === card.key)) return;
+  try {
+    await adapter.scheduleNotification({ ...card, at: new Date(adapter.now().getTime() + 3000), url: link(card.tab), sound: 'default' });
+    adapter.writeCache('close-card', { savedAt: ctx.now.toISOString(), json: card.key });
+  } catch (e) {
+    if (adapter.log) adapter.log(`收盤小卡送不出去：${e.message}`);
+  }
+}
+
+// 快速新增: writes a draft into the calendar. → { ok, message }
+async function addToCalendar(adapter, draft) {
+  if (!draft || !draft.ok) return { ok: false, message: draft && draft.missing.includes('date') ? '聽不出是哪一天，請說「微積分小考 下週三早上十點」' : '聽不懂要加什麼，請說「微積分小考 下週三早上十點」' };
+  const e = toEvent(draft);
+  try {
+    const same = (await adapter.calendarEvents(e.start, new Date(Math.max(+e.end, +e.start + 60000)))).some((x) => x.title === e.title && Math.abs(new Date(x.start) - e.start) < 60000);
+    if (same) return { ok: true, message: `行事曆裡已經有了：${draft.say}` };
+    await adapter.addCalendarEvent(e);
+    return { ok: true, message: `已加進行事曆：${draft.say}` };
+  } catch (x) {
+    return { ok: false, message: `沒有加成功：${x.message}。請到 iPhone 設定 → Scriptable，打開「行事曆」的完整取用權限` };
+  }
+}
+
+// 捷徑 / Siri: the text it hands over is what to add. → what Siri says back
+async function runShortcut(sc, adapter, text, config) {
+  const cfg = await loadConfig(adapter, { quick: true });
+  const r = await addToCalendar(adapter, parseAdd(text, adapter.now(), cfg.courses));
+  if (config.runsWithSiri && sc.Speech) sc.Speech.speak(r.message);
+  sc.Script.setShortcutOutput(r.message);
+  sc.Script.complete();
+  return { shortcut: r.message, ok: r.ok };
+}
+
 // Opens this script in the app, on a given tab.
 function linkMaker(sc) {
   let base = null;
@@ -3701,8 +3862,10 @@ function refreshAt(ctx) {
   const soon = new Date(ctx.now.getTime() + 15 * 60000);
   const boundary = nextBoundary(ctx.now, ctx.courses, ctx.cfg.semester || {});
   // Also redraw right after the hero's moment has passed ("下課", "開放預約"…).
-  const target = ctx.focus.hero.target;
-  const times = [soon, boundary, target && target > ctx.now ? target : soon].map((d) => d.getTime());
+  const { leave, ticket, study, stocks } = ctx;
+  const close = T.at(ctx.today, CLOSE_FROM + 1);
+  const marks = [ctx.focus.hero.target, leave && T.addMinutes(leave.at, -SHOW_BEFORE_MIN), leave && leave.at, leave && leave.startAt, ticket && ticket.departAt, study.endsAt, stocks.status && stocks.status.open ? close : null];
+  const times = [soon, boundary, ...marks.filter((d) => d && d > ctx.now)].map((d) => d.getTime());
   return new Date(Math.max(Math.min(...times), ctx.now.getTime() + 60000));
 }
 
@@ -3730,6 +3893,12 @@ async function drawLarge(sc, adapter, loaded, opts = {}) {
   const state = opts.forced ? loaded.state : checkGuard(adapter, loaded.state);
   const link = linkMaker(sc);
   const style = currentStyle(ctx, state, opts.forced);
+  if (!opts.forced) {
+    // 換風格 has to know which special view it puts away; a rainy day stays one until midnight.
+    const seen = adapter.readCache('special-view');
+    if (((seen && seen.json) || null) !== (style.view || null)) adapter.writeCache('special-view', { savedAt: ctx.now.toISOString(), json: style.view || null });
+    if (style.reason === '下雨' && !state.auto) writeState(adapter, { ...readState(adapter), auto: { date: ctx.today, name: style.name } });
+  }
   let problem = null;
   if (style.name !== 'classic') {
     try {
@@ -3803,14 +3972,18 @@ async function run(opts = {}) {
   try {
     // A tapped button runs the script once just to handle it; iOS then runs it again to redraw.
     if (inWidget && args.widgetAction) {
-      const r = await act(adapter, args.widgetAction);
+      const r = await act(adapter, args.widgetAction, linkMaker(sc));
       if (r.refresh) await load(adapter, { forceRefresh: true });
       sc.Script.complete();
       return { action: String(args.widgetAction.id || '') };
     }
+    const said = !inWidget && [args.shortcutParameter, ...(Array.isArray(args.plainTexts) ? args.plainTexts : [])].find((x) => typeof x === 'string' && x.trim());
+    if (said) return await runShortcut(sc, adapter, said, config);
     const applyAll = async (s) => {
+      await settleGame(adapter, s);
       await applyNotification(adapter, s.ctx);
       await applyReminders(adapter, s.ctx, linkMaker(sc));
+      await sendCloseCard(adapter, s.ctx, linkMaker(sc));
     };
     // The dashboard opens with what is cached and fetches fresh data right after; widget refreshes respect
     // the cache times, and the redraw after a tap doesn't wait for the network at all.
@@ -3833,68 +4006,105 @@ async function run(opts = {}) {
       return { mode: state.ctx.mode.mode, family, style };
     }
 
+    let app = null;
     const save = async (patch, opt = {}) => {
       writeState(adapter, { ...readState(adapter), ...patch });
       state = await load(adapter, opt);
       app.render();
     };
-    const app = createApp({
+    const after = async (id) => {
+      await act(adapter, { id }, linkMaker(sc));
+      await save({});
+    };
+    // What both versions of the dashboard can do. Results come back as { ok, message }.
+    const deps = {
       sc,
       theme,
       initialTab: args.queryParameters && args.queryParameters.tab,
-      styleName: () => currentStyle(state.ctx, state.state).name,
-      nextStyle: async () => {
-        writeState(adapter, applyAction(readState(adapter), { id: 'style:next' }, adapter.now()).state);
-        await save({});
-      },
-      markDone: async (id) => {
-        await act(adapter, { id: `done:${id}` });
-        await save({});
-      },
-      clearDone: () => save({ done: {} }),
-      lastRun: () => adapter.readCache('last-run'),
-      flags: () => state.state,
-      toggleFlag: async (key) => {
-        const on = !state.state[key];
-        const ok = on ? await askPermission(adapter, key) : true;
-        if (ok) return save({ [key]: on });
-        const a = new sc.Alert();
-        a.title = '還沒有權限';
-        a.message = `到 iPhone 設定 → Scriptable，打開「${key === 'remindersOn' ? '提醒事項' : '位置'}」後再試一次。`;
-        a.addAction('好');
-        await a.presentAlert();
-        return undefined;
-      },
       version: `${BUILD.version}（${BUILD.hash}）`,
       getContext: () => state.ctx,
-      loadLiveYoubike: (o) => loadLiveYoubike(adapter, state.cfg, o),
+      styleName: () => currentStyle(state.ctx, state.state).name,
+      styleReason: () => currentStyle(state.ctx, state.state).reason || null,
+      nextStyle: () => after('style:next'),
       previewWidget: async (family) => {
         const w = STYLE_NAMES[family] || family === 'large' ? (await drawLarge(sc, adapter, state, { forced: STYLE_NAMES[family] ? family : null })).widget : renderWidget(buildLayout(state.ctx, family), sc);
         if (family === 'large' || STYLE_NAMES[family]) await w.presentLarge();
         else if (family === 'medium') await w.presentMedium();
         else await w.presentSmall();
       },
+      markDone: (id) => after(`done:${id}`),
+      undo: () => after('undo'),
+      clearDone: () => save({ done: {} }),
+      act: after,
+      lastRun: () => adapter.readCache('last-run'),
+      flags: () => state.state,
+      setFlag: async (key) => {
+        const on = !state.state[key];
+        const ok = on && /^(?:reminders|location)On$/.test(key) ? await askPermission(adapter, key) : true;
+        if (!ok) return { ok: false, message: `到 iPhone 設定 → Scriptable，打開「${key === 'remindersOn' ? '提醒事項' : '位置'}」後再試一次。` };
+        await save({ [key]: on });
+        return { ok: true, message: '' };
+      },
+      settings: () => state.state.settings,
+      saveSettings: (patch) => save({ settings: { ...readState(adapter).settings, ...patch } }),
+      parseAdd: (text) => parseAdd(text, adapter.now(), state.cfg.courses),
+      makeAdd: (o) => makeAdd(o, state.cfg.courses),
+      addEvent: async (draft) => {
+        const r = await addToCalendar(adapter, draft);
+        if (r.ok) await save({});
+        return r;
+      },
+      picture: async (name) => {
+        if (!adapter.pictureUri || !/^[a-z0-9-]+\.(?:jpg|png)$/.test(String(name))) return null;
+        await loadArt(adapter, [name], { timeout: 15 });
+        return adapter.pictureUri(name);
+      },
+      loadLiveYoubike: (o) => loadLiveYoubike(adapter, state.cfg, o),
       refresh: async () => {
         state = await load(adapter, { forceRefresh: true });
         app.render();
       },
-      updateScript: async () => {
-        const a = new sc.Alert();
+      update: async () => {
         try {
           await downloadBundle(sc, adapter, opts.path);
           state = await load(adapter, { forceRefresh: true, forceConfig: true });
           app.render();
-          a.title = '更新完成';
-          a.message = '設定已重新下載；主程式會在下次執行時使用新版。';
+          return { ok: true, message: '設定已重新下載；主程式會在下次執行時使用新版。' };
         } catch (e) {
-          a.title = '更新失敗';
-          a.message = `${e.message}\n會繼續使用目前的版本。`;
+          return { ok: false, message: `${e.message}。會繼續使用目前的版本。` };
         }
-        a.addAction('好');
-        await a.presentAlert();
       },
-    });
-    const closed = app.present();
+    };
+    const tell = async (title, message) => {
+      const a = new sc.Alert();
+      a.title = title;
+      a.message = message;
+      a.addAction('好');
+      await a.presentAlert();
+    };
+    // The page in a web view; the native list stays for the switch in the settings, and in case the page
+    // can't be shown.
+    let closed = null;
+    if (!state.state.classicApp && sc.WebView) {
+      try {
+        app = createWebApp({ ...deps, toggleFlag: deps.setFlag, updateScript: deps.update });
+        const done = app.present();
+        done.catch(() => {});
+        await app.loaded;
+        closed = { done };
+      } catch (e) {
+        app = null;
+        if (adapter.log) adapter.log(`新版 App 內頁打不開，先用清單：${(e && e.message) || e}`);
+      }
+    }
+    if (!app) {
+      app = createApp({
+        ...deps,
+        toggleFlag: async (key) => { const r = await deps.setFlag(key); if (!r.ok) await tell('還沒有權限', r.message); },
+        updateScript: async () => { const r = await deps.update(); await tell(r.ok ? '更新完成' : '更新失敗', r.message); },
+      });
+      closed = { done: app.present() };
+    }
     try {
       state = await load(adapter, { forceRefresh: true });
       app.render();
@@ -3903,7 +4113,7 @@ async function run(opts = {}) {
     } catch (e) {
       if (adapter.log) adapter.log(`更新資料時出錯：${e.message}`);
     }
-    await closed;
+    await closed.done;
     sc.Script.complete();
     return { mode: state.ctx.mode.mode, family: 'app' };
   } catch (e) {
@@ -3917,7 +4127,7 @@ async function run(opts = {}) {
 }
 
 module.exports = { run, version: BUILD.version, build: BUILD, familyOf, scriptableGlobals };
-}, {"../lib/time":"src/lib/time.js","./constants":"src/widget/constants.js","./data":"src/widget/data.js","./context":"src/widget/context.js","./layout":"src/widget/layout.js","./render-widget":"src/widget/render-widget.js","./app":"src/widget/app.js","./adapter-scriptable":"src/widget/adapter-scriptable.js","./large":"src/widget/large.js","./art":"src/widget/art.js","./lock":"src/widget/lock.js","./state":"src/widget/state.js","./reminders":"src/widget/reminders.js","./mode":"src/widget/mode.js","./rotation":"src/widget/rotation.js"}],
+}, {"../lib/time":"src/lib/time.js","./constants":"src/widget/constants.js","./data":"src/widget/data.js","./context":"src/widget/context.js","./layout":"src/widget/layout.js","./render-widget":"src/widget/render-widget.js","./app":"src/widget/app.js","./adapter-scriptable":"src/widget/adapter-scriptable.js","./large":"src/widget/large.js","./art":"src/widget/art.js","./lock":"src/widget/lock.js","./state":"src/widget/state.js","./reminders":"src/widget/reminders.js","./config-defaults":"src/widget/config-defaults.js","./mode":"src/widget/mode.js","./leave":"src/widget/leave.js","./rotation":"src/widget/rotation.js","./webapp":"src/widget/webapp.js","./tools":"src/widget/tools.js","./game":"src/widget/game.js","./close-card":"src/widget/close-card.js","./countdown":"src/widget/countdown.js","./focus":"src/widget/focus.js","./quick-add":"src/widget/quick-add.js"}],
 
 "src/widget/market.js": [function (module, exports, require) {
 'use strict';
@@ -6214,15 +6424,216 @@ function render(ui, env, L, w) {
 module.exports = { render };
 }, {"../../lib/time":"src/lib/time.js","../air":"src/widget/air.js","../draw":"src/widget/draw.js","./weather-model":"src/widget/pages/weather-model.js","./charts":"src/widget/pages/charts.js","./look":"src/widget/pages/look.js","./parts":"src/widget/pages/parts.js"}],
 
-"src/widget/reminders.js": [function (module, exports, require) {
+"src/widget/quick-add.js": [function (module, exports, require) {
 'use strict';
-// Local notifications planned on the phone: 10 minutes before each class, and at 21:00 the evening
-// before an exam. The iPhone shows them on Apple Watch too. Pure: returns the full wanted set and
-// main.js swaps it for whatever was scheduled before.
+// 快速新增: 「微積分小考 下週三早上十點」 → a calendar event. Used by the form in the app and by Siri
+// (through a shortcut that hands over the dictated text). Pure.
 
 const T = require('../lib/time');
 const S = require('./schedule');
+const { matchCourses, baseName } = require('./focus');
+
+const NUM = { 零: 0, 〇: 0, 一: 1, 二: 2, 兩: 2, 三: 3, 四: 4, 五: 5, 六: 6, 七: 7, 八: 8, 九: 9 };
+const WEEKDAY = { 一: 1, 二: 2, 三: 3, 四: 4, 五: 5, 六: 6, 日: 7, 天: 7 };
+
+// "十二" → 12, "二十五" → 25, "三十" → 30
+function chineseNumber(s) {
+  if (/^\d+$/.test(s)) return Number(s);
+  const m = /^([一二兩三四五六七八九])?十([一二三四五六七八九])?$/.exec(s);
+  if (m) return (m[1] ? NUM[m[1]] : 1) * 10 + (m[2] ? NUM[m[2]] : 0);
+  return s.length === 1 && s in NUM ? NUM[s] : null;
+}
+
+function normalize(text) {
+  return String(text || '')
+    .replace(/[０-９Ａ-Ｚａ-ｚ：／]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xfee0))
+    .replace(/[，。、；！？]/g, ' ')
+    .replace(/禮拜|星期|周(?=[一二三四五六日天])/g, '週')
+    .replace(/[Cc]\s*(?:加加|plus\s*plus)|西加加/g, 'C++')
+    // Chinese numbers only where a date or a time follows, so names keep theirs.
+    .replace(/[零〇一二兩三四五六七八九十]{1,3}(?=\s*(?:月|號|日(?!曆|常)|點|分(?!析|子|鐘)|天後|週後|節))/g, (s) => { const n = chineseNumber(s); return n == null ? s : String(n); })
+    .replace(/(\d+\s*月\s*)([一二三四五六七八九十]{1,3})(?![一二三四五六七八九十])/g, (all, m, s) => { const n = chineseNumber(s); return n == null ? all : `${m}${n}日`; })
+    .replace(/(\d+\s*點\s*)([一二三四五六七八九十]{2,3})(?!\s*分)/g, (all, m, s) => { const n = chineseNumber(s); return n == null ? all : `${m}${n}分`; });
+}
+
+// A number right behind ("作業五", "小考 3") belongs to it, unless it starts a date or a time.
+const NTH = '(?:\\s*(?:\\d{1,2}(?![\\d\\s]*[\\/月日號點:.天週節])(?!\\d)|[一二三四五六七八九十]{1,2}(?![月日號點天週節])))?';
+const TYPES = [
+  ['期中考', /期中考試?|期中(?!報告|專題|書面|口頭)|midterm/i], ['期末考', /期末考試?|期末(?!報告|專題|書面|口頭)|\bfinal\b/i], ['小考', new RegExp(`(?:小考|隨堂考|\\bquiz\\b)${NTH}`, 'i')],
+  ['報告', /(?:期[中末])?(?:專題|口頭|書面|上台|分組)?(?:報告|簡報)|期[中末]專題|presentation/i], ['作業', new RegExp(`(?:作業|習題|功課|homework|\\bhw\\b|assignment)${NTH}`, 'i')],
+  ['考試', /考試|測驗|段考|補考|\bexam\b|\btest\b|考(?![慮古])/i],
+];
+
+// Words a title doesn't need. "要", "有" and the like come from dictation.
+const FILLER = /^(?:我|幫我|請|新增|加入|加上|加|提醒我?|記得|要|有|的|在|是|交|繳|寫|到|於|一個|一場|\s)+|(?:要|有|的|在|是|到|於|\s)+$/g;
+
+function findCourse(text, courses) {
+  const hit = matchCourses(text, courses);
+  if (hit.length) return { course: hit[0], word: [hit[0].id, hit[0].name, baseName(hit[0].name), hit[0].short].filter((k) => k && text.includes(k)).sort((a, b) => b.length - a.length)[0] };
+  // The first two characters, as people say them ("數位", "普物", "商務"), when only one course has them.
+  const cut = (k) => String(k || '').slice(0, 2);
+  const found = [];
+  for (const c of courses) {
+    const words = [...new Set([cut(c.short), cut(baseName(c.name)), ...(/物理/.test(c.name) ? ['物理'] : []), ...(/程式/.test(c.name) ? ['程式'] : []), ...(/化學/.test(c.name) ? ['化學'] : [])])].filter((w) => w.length === 2 && w !== '普通');
+    const word = words.find((w) => text.includes(w));
+    if (word) found.push({ course: c, word });
+  }
+  return found.length === 1 ? found[0] : { course: null, word: null };
+}
+
+// → { key, rest } — rest is the text without the words used up
+function findDate(text, today) {
+  const take = (m, key) => ({ key, rest: text.replace(m[0], ' ') });
+  let m = /(20\d\d)\s*[-\/.年]\s*(\d{1,2})\s*[-\/.月]\s*(\d{1,2})\s*[日號]?/.exec(text);
+  const build = (y, mo, d) => { const key = `${y}-${T.pad2(mo)}-${T.pad2(d)}`; return mo >= 1 && mo <= 12 && d >= 1 && d <= 31 && T.md(key) === `${mo}/${d}` && T.dateKey(T.at(key)) === key ? key : null; };
+  const year = Number(today.slice(0, 4));
+  if (m && build(+m[1], +m[2], +m[3])) return take(m, build(+m[1], +m[2], +m[3]));
+  m = /(\d{1,2})\s*(?:[\/]|月)\s*(\d{1,2})\s*[日號]?/.exec(text);
+  if (m) {
+    const key = build(year, +m[1], +m[2]);
+    const next = build(year + 1, +m[1], +m[2]);
+    if (key && key >= today) return take(m, key);
+    if (next) return take(m, next);
+  }
+  m = /大後天|後天|明天|明早|明晚|今天|今早|今晚|今日|明日/.exec(text);
+  if (m) {
+    const n = m[0] === '大後天' ? 3 : m[0] === '後天' ? 2 : /明/.test(m[0]) ? 1 : 0;
+    return { key: T.addDays(today, n), rest: text.replace(m[0], /早$/.test(m[0]) ? ' 早上' : /晚$/.test(m[0]) ? ' 晚上' : ' ') };
+  }
+  m = /(下+個?|這個?|本)?\s*週\s*([一二三四五六日天])/.exec(text);
+  if (m) {
+    const day = WEEKDAY[m[2]] - 1;
+    const weeks = m[1] && /^下/.test(m[1]) ? (m[1].match(/下/g) || []).length : 0;
+    let key = T.addDays(T.weekStart(today), day + weeks * 7);
+    if (!m[1] && key < today) key = T.addDays(key, 7);
+    if (key >= today) return take(m, key);
+  }
+  m = /(\d{1,2})\s*(天|週)後/.exec(text);
+  if (m) return take(m, T.addDays(today, +m[1] * (m[2] === '週' ? 7 : 1)));
+  m = /(?<![\d\/])(\d{1,2})\s*[號日]/.exec(text);
+  if (m) {
+    const mo = Number(today.slice(5, 7));
+    const now = build(year, mo, +m[1]);
+    const next = mo === 12 ? build(year + 1, 1, +m[1]) : build(year, mo + 1, +m[1]);
+    const key = now && now >= today ? now : next;
+    if (key) return take(m, key);
+  }
+  return { key: null, rest: text };
+}
+
+const PART = '(凌晨|清晨|早上|上午|中午|下午|傍晚|晚上|晚間)?';
+const CLOCK = new RegExp(`${PART}\\s*(\\d{1,2})\\s*(?::\\s*(\\d{2})|點\\s*(?:(半)|(\\d{1,2})\\s*分?|(\\d)刻)?)(?:\\s*(?:到|至|[-–~～])\\s*${PART}\\s*(\\d{1,2})\\s*(?::\\s*(\\d{2})|點\\s*(?:(半)|(\\d{1,2})\\s*分?)?))?`);
+
+function toMinutesOf(part, h, min, before) {
+  let hour = Number(h);
+  if (hour > 24 || min > 59) return null;
+  if (/下午|傍晚|晚/.test(part || '') && hour < 12) hour += 12;
+  else if (/中午/.test(part || '') && hour < 6) hour += 12;
+  else if (/凌晨/.test(part || '') && hour === 12) hour = 0;
+  else if (!part && hour >= 1 && hour < 8) hour += 12; // "三點", "7 點": nobody sits an exam at three in the morning
+  if (!part && before != null && hour * 60 + min <= before && hour < 12) hour += 12;
+  return hour * 60 + min;
+}
+
+// → { start, end: minutes | null, rest }
+function findTime(text, table) {
+  let m = /第?\s*([1-9Cc])\s*(?:[-–~～到至、]\s*([1-9Cc]))?\s*節/.exec(text);
+  if (m) {
+    const at = (k) => table.find((p) => p.key === String(k).toUpperCase());
+    const [a, b] = [at(m[1]), at(m[2] || m[1])];
+    if (a && b) return { start: a.startMin, end: b.endMin, rest: text.replace(m[0], ' ') };
+  }
+  m = CLOCK.exec(text);
+  if (m) {
+    const mins = (colon, half, plain, quarter) => (colon != null ? +colon : half ? 30 : plain != null ? +plain : quarter ? 15 * +quarter : 0);
+    const start = toMinutesOf(m[1], m[2], mins(m[3], m[4], m[5], m[6]), null);
+    const end = m[8] != null ? toMinutesOf(m[7], m[8], mins(m[9], m[10], m[11]), start) : null;
+    if (start != null) return { start, end: end != null && end > start ? end : null, rest: text.replace(m[0], ' ') };
+  }
+  return { start: null, end: null, rest: text };
+}
+
+const LENGTH = { 期中考: 120, 期末考: 120, 考試: 120, 小考: 50, 報告: 60, 作業: 0 };
+
+/**
+ * From the form or the parser: { course: id | null, name, type, key, time, endTime, place } → draft:
+ * { ok, title, type, course, key, time, endTime, allDay, place, missing: ['date' | 'title'], say }
+ */
+function makeAdd(o, coursesCfg) {
+  const courses = (coursesCfg && coursesCfg.courses) || [];
+  const course = courses.find((c) => c.id === o.course) || null;
+  const type = o.type || null;
+  const name = String(o.name || '').trim() || (course ? course.short || baseName(course.name) : '');
+  const missing = [];
+  if (!name && !type) missing.push('title');
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(o.key || ''))) missing.push('date');
+  const exact = String(o.label || '').replace(/\s+/g, ''); // "作業五", "期中專題報告"
+  const label = type === '作業' ? `${/[作習]/.test(exact) ? exact : '作業'}繳交` : /[\u4e00-\u9fff]/.test(exact) && exact !== '隨堂考' ? exact : type || '';
+  const title = [name, label && !name.includes(type) && !(type === '考試' && /^考/.test(name)) ? label : ''].filter(Boolean).join(' ') || label;
+  let { time = null, endTime = null } = o;
+  let place = String(o.place || '').trim() || null;
+  const block = course && !missing.includes('date') && T.weekdayOf(o.key) === course.weekday % 7 ? S.courseBlocks(course, S.periodTable(coursesCfg.periods))[0] : null;
+  const exam = type !== '作業' && type !== null;
+  if (block && exam && (!time || (T.toMinutes(time) >= block.startMin - 15 && T.toMinutes(time) < block.endMin))) {
+    if (!time) time = block.start;
+    if (!endTime && T.toMinutes(time) < block.endMin) endTime = block.end;
+    if (!place) place = course.room || null;
+  }
+  if (time && !endTime) { const end = Math.min(24 * 60 - 1, T.toMinutes(time) + (LENGTH[type] == null ? 60 : LENGTH[type])); endTime = T.minutesToHm(end); }
+  const say = missing.length ? '' : `${T.mdw(o.key)}${time ? `${time} ` : ''}${title}${place ? `，${place}` : ''}`;
+  return { ok: !missing.length, title, type, course: course ? course.id : null, key: missing.includes('date') ? null : o.key, time, endTime, allDay: !time, place, missing, say };
+}
+
+function parseAdd(text, now, coursesCfg) {
+  const table = S.periodTable((coursesCfg && coursesCfg.periods) || {});
+  let s = normalize(text);
+  const { course, word } = findCourse(s, (coursesCfg && coursesCfg.courses) || []);
+  if (word) s = s.replace(word, ' ');
+  const kind = TYPES.find(([, re]) => re.test(s));
+  const said = kind ? kind[1].exec(s)[0] : '';
+  // "考駕照" stays as it is; "微積分考試" loses the word, it comes back as the type.
+  if (kind && !(said === '考' && !course)) s = s.replace(kind[1], ' ');
+  const room = /(?:在|@)?\s*([工理管西醫社海文通國圖]?\s?[A-Z]{2}\s?\d{4})/.exec(s);
+  if (room) s = s.replace(room[0], ' ');
+  const d = findDate(s, T.dateKey(now));
+  const t = findTime(d.rest, table);
+  // "今晚" without a word: a time alone means the next time the clock shows it.
+  if (!d.key && t.start != null) d.key = T.addDays(T.dateKey(now), t.start > T.parts(now).minutes ? 0 : 1);
+  const left = t.rest.replace(/\s+/g, ' ').trim().replace(FILLER, '').trim();
+  // With a course, what is left is a detail ("第三章"); without one it is the title.
+  const name = course ? [course.short || baseName(course.name), left.length >= 2 && left.length <= 12 ? left : ''].filter(Boolean).join(' ') : left;
+  return makeAdd({
+    course: course && course.id, name, type: kind ? kind[0] : null, label: said, key: d.key, time: t.start == null ? null : T.minutesToHm(t.start), endTime: t.end == null ? null : T.minutesToHm(t.end),
+    place: room ? room[1].replace(/\s/g, '').replace(/(\d{4})$/, ' $1') : null,
+  }, coursesCfg);
+}
+
+// What goes into the calendar.
+function toEvent(draft) {
+  const start = draft.allDay ? T.at(draft.key) : T.at(draft.key, draft.time);
+  const end = draft.allDay ? T.at(T.addDays(draft.key, 1)) : T.at(draft.key, draft.endTime || draft.time);
+  return { title: draft.title, start, end: end < start ? start : end, allDay: draft.allDay, location: draft.place || null };
+}
+
+module.exports = { parseAdd, makeAdd, toEvent, chineseNumber };
+}, {"../lib/time":"src/lib/time.js","./schedule":"src/widget/schedule.js","./focus":"src/widget/focus.js"}],
+
+"src/widget/reminders.js": [function (module, exports, require) {
+'use strict';
+// Local notifications planned on the phone, shown on Apple Watch too: 該出門了 for the first class or
+// exam of the day, 10 minutes before the others, 21:00 the evening before an exam, course selection
+// (10 minutes before it opens, an hour before it closes), a sunset worth seeing, and one line about
+// tomorrow's weather when it is unusual. Pure: returns the full wanted set and main.js swaps it for
+// whatever was scheduled before.
+
+const T = require('../lib/time');
+const S = require('./schedule');
+const W = require('./weather');
 const { describe, baseName } = require('./focus');
+const { departures } = require('./leave');
+const { keyDates } = require('./semester');
+const { sunsetNotes } = require('./sunset');
+const { tomorrowWord } = require('./word');
 
 const PREFIX = 'nsysu-hud-r-';
 const MAX_PLANNED = 40; // iOS keeps at most 64 pending notifications per app
@@ -6245,6 +6656,15 @@ function reminderPlan(ctx, opts = {}) {
     .filter((e) => e.kind === 'exam' && !ctx.done[`cal:${e.title}|${e.startKey}`])
     .map((e) => ({ e, d: describe(e, courses) }));
 
+  const off = (ctx.settings && ctx.settings.off) || {};
+  const walks = off.leave ? [] : departures(ctx, exams, CLASS_DAYS);
+  const walked = new Set(walks.map((x) => +x.startAt)); // these get 該出門了 instead of the 10-minute one
+  const rain = (at) => { const u = ctx.weather.wx && T.dateKey(at) <= ctx.tomorrow ? W.umbrellaCheck(W.hoursBetween(ctx.weather.wx, at, T.addMinutes(at, 60))) : null; return !!(u && u.need); };
+  for (const x of walks) {
+    const at = new Date(Math.min(+x.at, +T.addMinutes(x.startAt, -lead)));
+    plan.push({ id: `${PREFIX}leave-${x.key}-${x.start.replace(':', '')}`, at, title: `該出門了：${x.start} ${x.title}`, body: `走到${x.to.name} ${x.minutes} 分鐘　${x.room}${x.usualRoom ? '（平常教室）' : ''}${rain(x.at) ? '　記得帶傘' : ''}`, tab: x.kind === 'exam' ? 'agenda' : 'class' });
+  }
+
   if (lead > 0) {
     for (let i = 0; i < CLASS_DAYS; i++) {
       const key = T.addDays(ctx.today, i);
@@ -6252,12 +6672,12 @@ function reminderPlan(ctx, opts = {}) {
         const start = T.at(key, b.startMin);
         // An exam in that slot gets its own reminder instead of "上課".
         const exam = exams.find((x) => !x.e.allDay && x.e.start <= T.addMinutes(start, lead) && x.e.end > start);
-        if (exam) continue;
+        if (exam || walked.has(+start)) continue;
         plan.push({ id: `${PREFIX}class-${key}-${b.start.replace(':', '')}`, at: T.addMinutes(start, -lead), title: `${lead} 分鐘後上課：${courseTitle(b.course)}`, body: `${b.start}　${b.course.room || ''}${b.course.roomChanged ? '（教室有改）' : ''}`.trim(), tab: 'class' });
       }
     }
     for (const { e, d } of exams) {
-      if (e.allDay || T.diffDays(ctx.today, e.startKey) >= CLASS_DAYS) continue;
+      if (e.allDay || walked.has(+e.start) || T.diffDays(ctx.today, e.startKey) >= CLASS_DAYS) continue;
       plan.push({ id: `${PREFIX}exam-${e.startKey}-${T.hm(e.start).replace(':', '')}`, at: T.addMinutes(e.start, -lead), title: `${lead} 分鐘後考試：${d.title}`, body: `${T.hm(e.start)}${d.place ? `　${d.place}${d.usualRoom ? '（平常教室）' : ''}` : ''}`, tab: 'agenda' });
     }
   }
@@ -6282,6 +6702,20 @@ function reminderPlan(ctx, opts = {}) {
       });
     }
   }
+  if (!off.select) {
+    for (const d of keyDates(ctx.today, sem)) {
+      if (!d.remind || !d.time) continue;
+      const name = d.name.replace(/^選課\s*/, '');
+      const id = d.startKey.replace(/-/g, '');
+      plan.push({ id: `${PREFIX}select-${id}-open`, at: T.addMinutes(T.at(d.startKey, d.time), -10), title: `10 分鐘後開始選課：${name}`, body: `${d.time} 開始，到 ${T.mdw(d.endKey)}${d.endTime || ''}。按一下直接開選課系統`, url: d.url, tab: 'agenda' });
+      if (d.endTime) plan.push({ id: `${PREFIX}select-${id}-close`, at: T.addMinutes(T.at(d.endKey, d.endTime), -60), title: `${name} 1 小時後截止`, body: `今天 ${d.endTime} 截止，按一下直接開選課系統`, url: d.url, tab: 'agenda' });
+    }
+  }
+  // At home for the holidays the sunset at school is of no interest.
+  const atSchool = !ctx.place && (!ctx.todayInfo.winterBreak || ctx.located);
+  if (!off.sunset && atSchool) for (const n of sunsetNotes(ctx.sunset, ctx.today)) plan.push({ ...n, id: `${PREFIX}${n.id}` });
+  const word = off.word ? null : tomorrowWord(ctx, ctx.air);
+  if (word) plan.push({ ...word, id: `${PREFIX}${word.id}` });
   const seen = new Set();
   return plan
     .filter((n) => n.at > now && !seen.has(n.id) && seen.add(n.id))
@@ -6296,7 +6730,7 @@ function planSignature(plan) {
 }
 
 module.exports = { PREFIX, reminderPlan, planSignature };
-}, {"../lib/time":"src/lib/time.js","./schedule":"src/widget/schedule.js","./focus":"src/widget/focus.js"}],
+}, {"../lib/time":"src/lib/time.js","./schedule":"src/widget/schedule.js","./weather":"src/widget/weather.js","./focus":"src/widget/focus.js","./leave":"src/widget/leave.js","./semester":"src/widget/semester.js","./sunset":"src/widget/sunset.js","./word":"src/widget/word.js"}],
 
 "src/widget/render-widget.js": [function (module, exports, require) {
 'use strict';
@@ -6613,16 +7047,21 @@ function dayNumber(dateKey) {
  * → { name, index, day } — `day` counts how often the rotation has gone round, so it is one higher
  * every time a style returns and `day % variants` walks through all of its variants.
  * state.style = { date, n }: taps on 換風格 today; state.badStyles = { name: until } for ones that crashed.
+ * first: a style that goes before today's (rain, exam, festival); 換風格 then continues with the usual ones.
  */
-function styleFor(dateKey, cfg, state = {}) {
-  const list = rotationOf(cfg);
+function styleFor(dateKey, cfg, state = {}, first = null) {
   const bad = state.badStyles || {};
-  const usable = list.filter((k) => !(bad[k] && bad[k] >= dateKey));
-  if (!usable.length) return { name: 'classic', index: 0, day: 0 };
+  const fine = (k) => !(bad[k] && bad[k] >= dateKey);
+  const usable = rotationOf(cfg).filter(fine);
   const n = dayNumber(dateKey);
+  const len = usable.length;
+  const today = usable.map((_, k) => ({ name: usable[(((n + k) % len) + len) % len], day: Math.floor((n + k) / len) }));
+  const order = first && NAMES[first] && fine(first) ? [{ name: first, day: Math.abs(n), first: true }, ...today.filter((s) => s.name !== first)] : today;
+  if (!order.length) return { name: 'classic', index: 0, day: 0 };
   const taps = state.style && state.style.date === dateKey ? state.style.n || 0 : 0;
-  const i = (((n + taps) % usable.length) + usable.length) % usable.length;
-  return { name: usable[i], index: i, day: Math.floor((n + taps) / usable.length) };
+  const i = ((taps % order.length) + order.length) % order.length;
+  const s = order[i];
+  return { name: s.name, index: usable.indexOf(s.name), day: s.day + (s.first ? 0 : Math.floor(taps / order.length)), ...(s.first ? { first: true } : {}) };
 }
 
 module.exports = { DEFAULT_ROTATION, NAMES, rotationOf, styleFor };
@@ -6860,6 +7299,7 @@ function keyDates(key, sem) {
       tentative: !!d.tentative,
       note: d.note || null,
       url: d.url || null,
+      remind: d.remind === true, // a notification before it opens and before it closes
     }));
   // "result": when the outcome is announced; listed once the period itself is over.
   for (const d of Array.isArray(sem.keyDates) ? sem.keyDates : []) {
@@ -6872,6 +7312,50 @@ function keyDates(key, sem) {
 }
 
 module.exports = { dayInfo, examWeekOf, inRange, termProgress, keyDates };
+}, {"../lib/time":"src/lib/time.js"}],
+
+"src/widget/special.js": [function (module, exports, require) {
+'use strict';
+// When the large widget doesn't simply wear today's style:
+//  - special views take over for a while: time to go (leave), the train ticket
+//  - the style itself follows the day: a festival, an exam (打王), rain (雨夜霓虹)
+// 換風格 puts a special view away, and walks on from the style of the day. Pure.
+
+const T = require('../lib/time');
+
+const isDay = (d, today) => {
+  const s = String(d || '');
+  return s === today || s === today.slice(5);
+};
+
+// config/styles.json: { special: [{ date: '12-31' | '2027-02-06', style }], rules: { exam: 'rpg', rain: 'neon' } }
+function autoStyle(ctx, state) {
+  const cfg = ctx.cfg.styles || {};
+  if (ctx.settings && ctx.settings.off && ctx.settings.off.autoStyle) return null;
+  const fest = (Array.isArray(cfg.special) ? cfg.special : []).find((x) => x && isDay(x.date, ctx.today) && x.style);
+  if (fest) return { name: fest.style, reason: '節日' };
+  const rules = cfg.rules || {};
+  const exam = (ctx.examList || []).some(({ e }) => !e.uncertain && e.end > ctx.now && T.diffDays(ctx.today, e.startKey) <= 1);
+  if (rules.exam && exam) return { name: rules.exam, reason: '考試' };
+  const w = ctx.weather;
+  // Once it was a rainy day it stays one until midnight, so the look doesn't flip back and forth.
+  const wet = (state && state.auto && state.auto.name === rules.rain) || (w && w.ok && !w.stale && w.umbrellaToday && w.umbrellaToday.need);
+  if (rules.rain && wet) return { name: rules.rain, reason: '下雨' };
+  return null;
+}
+
+// → { name, id } of the view that should be on the screen now, or null.
+function specialView(ctx, state) {
+  const off = (ctx.settings && ctx.settings.off) || {};
+  const hidden = state && state.hidden;
+  const views = [];
+  if (ctx.leave && ctx.leave.active && !off.leave) views.push({ name: 'leave', id: ctx.leave.id });
+  // Put away the evening before, the ticket is back on the day of the ride.
+  if (ctx.ticket && ctx.ticket.active && !off.ticket) views.push({ name: 'ticket', id: `ticket:${ctx.ticket.id}:${T.diffDays(ctx.today, ctx.ticket.key)}` });
+  return views.find((v) => v.id !== hidden) || null;
+}
+
+module.exports = { autoStyle, specialView };
 }, {"../lib/time":"src/lib/time.js"}],
 
 "src/widget/state.js": [function (module, exports, require) {
@@ -11947,6 +12431,70 @@ function render(ui, f, env) {
 module.exports = { skin, render, layout, placeLabels, factLine, edgeWord, LOOKS, PLOT, GAP };
 }, {"../../lib/time":"src/lib/time.js","../draw":"src/widget/draw.js","./wave-signals":"src/widget/styles/wave-signals.js","./shorten":"src/widget/styles/shorten.js"}],
 
+"src/widget/sunset.js": [function (module, exports, require) {
+'use strict';
+// 夕陽預報: a score for tonight's sunset at 西子灣 from the cloud forecast. Clouds high up catch the
+// colour, low ones over the sea hide the sun. A rule of thumb, to be tuned after a few weeks. Pure.
+
+const T = require('../lib/time');
+
+const NOTIFY_FROM = 70;
+const LEAD_MIN = 40;
+const CLEAR = 62; // a clean sky: the sun drops into the sea, but without a show
+
+const clamp = (n, lo, hi) => Math.min(hi, Math.max(lo, n));
+const mean = (list) => { const l = list.filter((x) => x != null); return l.length ? l.reduce((a, b) => a + b, 0) / l.length : null; };
+
+// hours: the forecast hours either side of the sunset. → { score, reason } or null without cloud data.
+function judge(hours, aqi) {
+  const total = mean(hours.map((h) => h.cloud));
+  let low = mean(hours.map((h) => h.cloudLow));
+  let up = mean(hours.map((h) => (h.cloudMid == null && h.cloudHigh == null ? null : Math.min(100, 0.7 * (h.cloudMid || 0) + 0.8 * (h.cloudHigh || 0)))));
+  if (low == null && up == null) {
+    if (total == null) return null;
+    low = total * 0.45; // only the total is known: assume a mixture
+    up = total * 0.6;
+  }
+  low = low || 0;
+  up = up || 0;
+  const wet = hours.some((h) => (h.pop != null && h.pop >= 50) || (h.precip != null && h.precip >= 0.5));
+  const fog = hours.some((h) => h.code === 45 || h.code === 48);
+  const canvas = up <= 90 ? 28 * (1 - ((up - 45) / 45) ** 2) : -(up - 90) * 2.5;
+  const block = Math.max(0, low - 15) * 0.75;
+  const haze = aqi == null ? 0 : aqi > 100 ? Math.min(15, (aqi - 100) * 0.2) : aqi <= 50 ? -4 : 0;
+  const score = Math.round(clamp(CLEAR + canvas - block - haze - (wet ? 35 : 0) - (fog ? 40 : 0), 0, 100));
+  const reason = wet ? '傍晚可能下雨' : fog ? '起霧' : block >= 14 ? '海面上有雲擋住' : up > 90 ? '雲太厚' : canvas >= 14 ? '高空有雲，雲量剛好' : haze >= 8 ? '空氣有點濁' : up < 8 ? '天空很乾淨，沒什麼雲' : '雲不多不少';
+  return { score, reason };
+}
+
+const labelOf = (s) => (s >= 85 ? '很漂亮' : s >= NOTIFY_FROM ? '值得去看' : s >= 50 ? '普通' : s >= 30 ? '不太行' : '看不到');
+
+/** → { score, at: Date, label, reason, days: [{ key, wd, score, at, label, reason }] } from the next sunset on, or null. */
+function sunsetInfo(wx, air, now) {
+  if (!wx) return null;
+  const days = [];
+  for (const d of wx.days) {
+    if (!d.sunset || d.sunset.getTime() + 10 * 60000 <= now.getTime()) continue;
+    const near = wx.hours.filter((h) => Math.abs(h.time - d.sunset) < 3600000);
+    const aqi = air && air.hours ? mean(air.hours.filter((h) => Math.abs(h.time - d.sunset) < 3600000).map((h) => h.aqi)) : null;
+    const j = near.length ? judge(near, aqi) : null;
+    if (j) days.push({ key: d.key, wd: T.weekdayName(d.key), at: d.sunset, label: labelOf(j.score), ...j });
+  }
+  if (!days.length) return null;
+  const first = days[0];
+  return { score: first.score, at: first.at, key: first.key, label: first.label, reason: first.reason, days: days.slice(0, 5) };
+}
+
+// Forty minutes before a sunset worth going to; today's and tomorrow's.
+function sunsetNotes(info, today) {
+  return ((info && info.days) || []).filter((d) => d.score >= NOTIFY_FROM && T.diffDays(today, d.key) <= 1).map((d) => ({
+    id: `sunset-${d.key}`, at: T.addMinutes(d.at, -LEAD_MIN), title: `${LEAD_MIN} 分鐘後日落，今天 ${d.score} 分`, body: `西子灣 ${T.hm(d.at)} 日落，${d.reason}`, tab: 'weather',
+  }));
+}
+
+module.exports = { NOTIFY_FROM, LEAD_MIN, judge, labelOf, sunsetInfo, sunsetNotes };
+}, {"../lib/time":"src/lib/time.js"}],
+
 "src/widget/ticket.js": [function (module, exports, require) {
 'use strict';
 // 高鐵車票: one calendar line, "高鐵 0653 左營 14:55　7車12A", becomes a ticket on the widget. Pure.
@@ -12254,6 +12802,9 @@ function parseForecast(json) {
       code: num(h.weather_code && h.weather_code[i]),
       uv: num(h.uv_index && h.uv_index[i]),
       cloud: num(h.cloud_cover && h.cloud_cover[i]), // null in forecasts cached before this was requested
+      cloudLow: num(h.cloud_cover_low && h.cloud_cover_low[i]),
+      cloudMid: num(h.cloud_cover_mid && h.cloud_cover_mid[i]),
+      cloudHigh: num(h.cloud_cover_high && h.cloud_cover_high[i]),
       isDay: h.is_day ? h.is_day[i] === 1 : p.hh >= 6 && p.hh < 18,
     };
   }).filter(Boolean);
@@ -12502,7 +13053,60 @@ module.exports = {
   daySummary,
   currentConditions,
 };
-}, {"../lib/time":"src/lib/time.js"}]
+}, {"../lib/time":"src/lib/time.js"}],
+
+"src/widget/webapp.js": [function (module, exports, require) {
+'use strict';
+// Placeholder until the new in-app dashboard is finished: main.js falls back to the native list.
+module.exports = { createWebApp: () => { const loaded = Promise.reject(new Error('還沒做好')); loaded.catch(() => {}); return { loaded, present: async () => {}, render() {} }; } };
+}, {}],
+
+"src/widget/word.js": [function (module, exports, require) {
+'use strict';
+// 天氣一句話: one message the evening before, and only when tomorrow is different: much colder, rain
+// during a class, or really bad air. Otherwise nothing. Pure.
+
+const T = require('../lib/time');
+const W = require('./weather');
+const Q = require('./air');
+
+const SEND_AT = '20:30';
+const COLDER = 5; // degrees
+const BAD_AIR = 151;
+
+// busy: tomorrow's classes and exams [{ title, start: '09:10', startAt, endAt }]
+function tomorrowWord(ctx, air) {
+  const wx = ctx.weather.wx;
+  const { today, tomorrow } = ctx;
+  const a = ctx.weather.today;
+  const b = ctx.weather.tomorrow;
+  if (!wx || !a || !b) return null;
+  const exams = (ctx.examList || []).filter(({ e }) => !e.allDay && !e.uncertain && e.startKey === tomorrow).map(({ e, d }) => ({ title: d.title, start: T.hm(e.start), startAt: e.start, endAt: e.end }));
+  const busy = [...exams, ...ctx.tomorrowBlocks.filter((x) => !exams.some((y) => y.startAt < x.endAt && y.endAt > x.startAt)).map((x) => ({ title: x.course.short || x.course.name, start: x.start, startAt: x.startAt, endAt: x.endAt }))].sort((x, y) => x.startAt - y.startAt);
+  const first = busy[0] || null;
+  const parts = [];
+
+  const drop = (p, q) => (p == null || q == null ? 0 : Math.round(p) - Math.round(q));
+  const hi = drop(a.max, b.max);
+  const lo = drop(a.min, b.min);
+  if (Math.max(hi, lo) >= COLDER) {
+    const high = hi >= lo;
+    parts.push({ title: `明天最${high ? '高' : '低'} ${Math.round(high ? b.max : b.min)}°，比今天低 ${Math.max(hi, lo)}°`, body: first ? `${first.start} 有課，多帶一件外套` : '出門多帶一件外套' });
+  }
+
+  const wetClass = busy.map((x) => ({ ...x, u: W.umbrellaCheck(W.hoursBetween(wx, T.addMinutes(x.startAt, -30), new Date(x.endAt.getTime() - 60000))) })).find((x) => x.u && x.u.need);
+  if (wetClass) parts.push({ title: `明天 ${wetClass.start} ${wetClass.title}的時候可能下雨`, body: `${W.rangeText(wetClass.u.range)} 降雨機率 ${wetClass.u.maxPop}%，記得帶傘` });
+
+  const worst = air ? air.hours.filter((h) => h.key === tomorrow && h.hour >= 8 && h.hour <= 18).sort((x, y) => y.aqi - x.aqi)[0] : null;
+  if (worst && worst.aqi >= BAD_AIR) parts.push({ title: `明天空氣很差，AQI 大約 ${worst.aqi}`, body: `最差是 ${T.pad2(worst.hour)}:00 前後，${Q.levelOf(worst.aqi).label}` });
+
+  if (!parts.length) return null;
+  const [main, ...rest] = parts;
+  return { id: `word-${today}`, at: T.at(today, SEND_AT), title: main.title, body: [main.body, ...rest.map((p) => p.title.replace(/^明天\s*/, '也留意：'))].join('\n'), tab: 'weather' };
+}
+
+module.exports = { SEND_AT, tomorrowWord };
+}, {"../lib/time":"src/lib/time.js","./weather":"src/widget/weather.js","./air":"src/widget/air.js"}]
 };
 const __HUD_CACHE__ = {};
 function __hudRequire(id) {

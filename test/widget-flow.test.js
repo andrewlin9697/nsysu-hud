@@ -77,7 +77,7 @@ test('iPhone reminders: allowed once in the app, listed, ticked off on the widge
   const reminders = [{ id: 'R1', title: '繳宿舍費', due: '2026-10-22T00:00:00+08:00' }];
   const p = phone({ reminders, events: [] });
   await p.run('2026-10-22 16:30');
-  assert.equal(p.state(), null); // nothing asked from the widget
+  assert.ok(!p.state().remindersAsked && !p.state().notifyAsked); // nothing asked from the widget
   await p.open('2026-10-22 16:31');
   assert.equal(p.state().remindersOn, true);
   await p.tap('2026-10-22 16:32', 'tab:agenda');
@@ -125,13 +125,68 @@ test('class and exam reminders are scheduled once and replaced when the calendar
   const first = await p.run('2026-12-21 08:00');
   const mine = (r) => r.record.scheduled.filter((n) => n.id.startsWith('nsysu-hud-r-'));
   assert.ok(mine(first).some((n) => n.title === '明天考：計算機程式 期末考' && n.at.getTime() === tp('2026-12-23 21:00').getTime()));
-  assert.ok(mine(first).every((n) => /^scriptable:/.test(n.url)));
+  assert.ok(mine(first).every((n) => /^scriptable:|^https:\/\/selcrs\.nsysu\.edu\.tw\//.test(n.url)));
   assert.equal(mine(await p.run('2026-12-21 08:15')).length, 0); // nothing changed
   events[0] = { ...events[0], start: tp('2026-12-23 14:10'), end: tp('2026-12-23 16:00') };
   await p.run('2026-12-21 08:30');
   const titles = [...p.pendingNotifications.values()].map((n) => `${n.title} ${n.at.toISOString()}`);
   assert.equal(titles.filter((t) => t.startsWith('明天考')).length, 1);
   assert.ok(titles.some((t) => t === `明天考：計算機程式 期末考 ${tp('2026-12-22 21:00').toISOString()}`));
+});
+
+test('study timer: rings at the end, a stop takes the bell away, the finished one counts', async () => {
+  const p = phone();
+  await p.tap('2026-10-22 20:00', 'tab:tools');
+  await p.tap('2026-10-22 20:00', 'study:25');
+  const bell = p.pendingNotifications.get('nsysu-hud-study');
+  assert.equal(bell.at.toISOString(), tp('2026-10-22 20:25').toISOString());
+  assert.match(bell.title, /時間到/);
+  assert.match(texts(await p.run('2026-10-22 20:20')), /工具/); // still open after twenty minutes
+  await p.tap('2026-10-22 20:21', 'study:stop');
+  assert.equal(p.pendingNotifications.has('nsysu-hud-study'), false);
+  assert.deepEqual([p.state().study, p.state().studyLog['2026-10-22'], p.state().game.streak], [null, 21, 1]);
+  await p.tap('2026-10-22 20:22', 'food:next');
+  assert.ok(p.state().food.pick.length > 0);
+});
+
+test('closing card: one notification with the numbers, by the first refresh after the close', async () => {
+  const p = phone();
+  const cards = (r) => r.record.scheduled.filter((n) => n.id === 'nsysu-hud-close');
+  assert.equal(cards(await p.run('2026-10-22 13:20')).length, 0);
+  const [card] = cards(await p.run('2026-10-22 13:36'));
+  assert.match(card.body, /加權　[\d,]+　[▲▼]/);
+  assert.equal(cards(await p.run('2026-10-22 13:51')).length, 0);
+});
+
+test('time to go: the widget switches by itself, 換風格 brings the usual look back', async () => {
+  const p = phone();
+  assert.equal((await p.run('2026-10-23 08:20')).result.style, 'rpg'); // an exam tomorrow
+  const go = await p.run('2026-10-23 08:35');
+  assert.equal(go.result.style, 'leave');
+  await p.tap('2026-10-23 08:36', 'style:next');
+  assert.equal((await p.run('2026-10-23 08:37')).result.style, 'rpg');
+  assert.equal((await p.run('2026-10-23 08:50')).result.style, 'rpg'); // stays away
+});
+
+test('Siri: the dictated sentence lands in the calendar once, and the answer says what was added', async () => {
+  const events = [];
+  const p = phone({ events });
+  const say = (text) => p.run('2026-10-22 12:00', { runsInWidget: false, shortcutParameter: text });
+  const a = await say('微積分小考 下週五早上十點');
+  assert.equal(a.result.shortcut, '已加進行事曆：10/30（五）10:00 微積分 小考，工EC 2011');
+  assert.deepEqual([events.length, events[0].title, events[0].location], [1, '微積分 小考', '工EC 2011']);
+  assert.match((await say('微積分小考 下週五早上十點')).result.shortcut, /已經有了/);
+  assert.equal(events.length, 1);
+  assert.match((await say('微積分小考')).result.shortcut, /哪一天/);
+});
+
+test('treasures: this term\'s earlier exams count the first time, later ones when they are over', async () => {
+  const events = [{ title: '計概 期中考', start: tp('2026-10-28 09:10'), end: tp('2026-10-28 12:00'), allDay: false }, { title: '計算機程式 期末考', start: tp('2026-12-24 09:10'), end: tp('2026-12-24 12:00'), allDay: false }];
+  const p = phone({ events });
+  await p.run('2026-12-23 19:50');
+  assert.deepEqual(p.state().game.loot.map((x) => x.name), ['計概 期中考']);
+  await p.run('2026-12-24 12:10');
+  assert.deepEqual(p.state().game.loot.map((x) => x.name), ['計概 期中考', 'C++ 期末考']);
 });
 
 test('calendar unreadable: reminders already scheduled are left alone', async () => {

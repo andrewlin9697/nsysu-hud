@@ -50,7 +50,8 @@ function departures(ctx, exams, days = 7) {
     const sit = exams.filter(({ e }) => !e.allDay && !e.uncertain && e.startKey === key);
     const list = S.blocksForDate(key, ctx.courses, ctx.cfg.semester || {})
       .map((b) => ({ kind: 'class', title: b.course.short || b.course.name, room: b.course.room, start: b.start, startAt: T.at(key, b.startMin), endAt: T.at(key, b.endMin), course: b.course }))
-      .filter((b) => !sit.some(({ e }) => e.start < b.endAt && e.end > b.startAt))
+      // A quiz in the middle of a class doesn't change when that class begins.
+      .filter((b) => !sit.some(({ e }) => e.start <= T.addMinutes(b.startAt, 10) && e.end > b.startAt))
       .concat(sit.map(({ e, d }) => ({ kind: 'exam', title: d.title, room: d.place, usualRoom: d.usualRoom, start: T.hm(e.start), startAt: e.start, endAt: e.end, course: d.course })))
       .sort((a, b) => a.startAt - b.startAt);
     let busyUntil = null;

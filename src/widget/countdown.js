@@ -20,7 +20,7 @@ function classifyTitle(title) {
   if (REVIEW_RE.test(display)) kind = 'review';
   else if (EXAM_RE.test(display) && !NOT_EXAM_RE.test(display)) kind = 'exam';
   // 期末報告, 期末專題: worth counting down to, but nothing to sit an exam for.
-  else if (/期中|期末|midterm|\bfinal\b/i.test(display) && /報告|專題|project/i.test(display)) kind = 'review';
+  else if ((/期中|期末|midterm|\bfinal\b/i.test(display) && /報告|專題|project/i.test(display)) || /\S\s(?:分組|口頭|書面|上台)?報告$/.test(display)) kind = 'review';
   else if (DEADLINE_RE.test(display)) kind = 'deadline';
   return { kind, uncertain, display };
 }

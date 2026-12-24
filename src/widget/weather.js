@@ -29,6 +29,9 @@ function parseForecast(json) {
       code: num(h.weather_code && h.weather_code[i]),
       uv: num(h.uv_index && h.uv_index[i]),
       cloud: num(h.cloud_cover && h.cloud_cover[i]), // null in forecasts cached before this was requested
+      cloudLow: num(h.cloud_cover_low && h.cloud_cover_low[i]),
+      cloudMid: num(h.cloud_cover_mid && h.cloud_cover_mid[i]),
+      cloudHigh: num(h.cloud_cover_high && h.cloud_cover_high[i]),
       isDay: h.is_day ? h.is_day[i] === 1 : p.hh >= 6 && p.hh < 18,
     };
   }).filter(Boolean);

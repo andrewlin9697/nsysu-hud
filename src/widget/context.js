@@ -19,6 +19,7 @@ const { buildFocus, describe } = require('./focus');
 const { leaveInfo } = require('./leave');
 const { ticketInfo } = require('./ticket');
 const { gameView } = require('./game');
+const { sunsetInfo } = require('./sunset');
 const { studyView, foodView, foodsOf } = require('./tools');
 
 const WEATHER_STALE_MIN = 180;
@@ -111,8 +112,7 @@ function buildActivities(feed, now, today, tomorrow) {
 }
 
 // { aqi, pm25, level, index, peak } for the current hour, or null. A model estimate, not a station.
-function airInfo(src, now) {
-  const air = src && src.json ? Q.parseAir(src.json) : null;
+function airInfo(air, now) {
   const cur = air && Q.airNow(air, now);
   return cur ? { ...cur, peak: Q.airPeak(air, now) } : null;
 }
@@ -145,6 +145,7 @@ function buildContext(now, cfg, data = {}) {
 
   const tomorrowBlocks = S.blocksForDate(tomorrow, courses, sem).map((b) => ({ ...b, dateKey: tomorrow, startAt: T.at(tomorrow, b.startMin), endAt: T.at(tomorrow, b.endMin) }));
   const events = Array.isArray(calendar.events) ? calendar.events : [];
+  const air = safe(() => (data.air && data.air.json ? Q.parseAir(data.air.json) : null), null);
   // Copies of the timetable are copies on days off too (holidays, winter break).
   const usual = (key) => (dayInfo(key, sem).afterTerm ? [] : S.blocksForWeekday(courses, T.weekdayOf(key)).map((b) => ({ ...b, startAt: T.at(key, b.startMin) })));
 
@@ -189,12 +190,16 @@ function buildContext(now, cfg, data = {}) {
     term: safe(() => termProgress(today, sem), null),
     done: (data.state && data.state.done) || {},
     settings: (data.state && data.state.settings) || {},
-    airNow: safe(() => airInfo(data.air, now), null),
+    located: !!(data.state && data.state.locationOn),
+    air,
+    airNow: safe(() => airInfo(air, now), null),
+    sunset: null,
     sun: null,
     market: { events: safe(() => marketDates(data.market, cfg.watchlist || {}, now), []) },
     place: data.place || null,
   };
   ctx.sun = safe(() => W.sunTimes(ctx.weather.wx, now), null);
+  ctx.sunset = safe(() => (ctx.place ? null : sunsetInfo(ctx.weather.wx, air, now)), null); // 西子灣 only
   ctx.stocks.history = data.stockHistory && typeof data.stockHistory === 'object' ? data.stockHistory : {};
   ctx.examList = safe(() => items.filter((e) => e.kind === 'exam').map((e) => ({ e, d: describe(e, courses) })), []);
   ctx.leave = safe(() => leaveInfo(ctx, ctx.examList), null);
