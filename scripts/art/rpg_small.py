@@ -1,6 +1,6 @@
 """打王: the small monsters of ordinary classes (44×42) and the things that are not fights (64×58)."""
-from pixel import INK, Pix, np, rgb, shift
-from rpg_bosses import COAL, CREAM, CYAN, GOLD, GREEN, INKY, PAPER, PURPLE, RED, STEEL, TEAL, WOOD, chip
+from pixel import INK, Pix, np
+from rpg_bosses import COAL, GOLD, INKY, PAPER, RED, STEEL, WOOD
 
 W, H, FLOOR = 44, 42, 39
 EYE = {'K': '#1A0A20', 'W': '#FFFFFF', 'Y': '#FFE45C', 'R': '#FF2F52', 'o': '#C9D2E8'}
