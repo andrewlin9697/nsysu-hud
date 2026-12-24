@@ -204,15 +204,31 @@ function scheduleTodaySection(ctx) {
   };
 }
 
+// What the large widget and the lock screen lead with and the calendar's exams don't cover: course
+// selection, ticket sales, reminders, days until term. Most important first.
+const WORTH = new Set(['deadline', 'date', 'event', 'todo', 'opening', 'term', 'review']);
+function otherDates(ctx, listed) {
+  const f = ctx.focus;
+  if (!f) return [];
+  const known = new Set(listed.flatMap((e) => [e.title, e.display]));
+  return [f.hero, ...f.items].filter((i) => WORTH.has(i.kind) && i.id !== 'setup:term' && !known.has(i.title) && !known.has(String(i.id).replace(/^cal:|\|.*$/g, '')));
+}
+const dateWhen = (i) => (i.unit === '天' ? `${i.big} 天後` : i.when);
+const dateRow = (i, big) => row({
+  icon: i.icon, iconColor: ['red', 'orange'].includes(i.color) ? i.color : 'secondary', left: [seg(i.title)], big: !!big,
+  right: [i.color === 'orange' || i.color === 'red' ? pill(dateWhen(i), i.color) : seg(dateWhen(i), 'secondary')],
+});
+
 function countdownSection(ctx, n, title = '倒數') {
   const items = listItems(ctx).slice(0, n);
+  const more = otherDates(ctx, items).slice(0, n - items.length).map((i) => dateRow(i));
   if (ctx.countdown.error && !items.length) {
     return { id: 'countdown', title, rows: [row({ icon: 'calendar', iconColor: 'gray', left: [seg(ctx.countdown.error, 'gray')], muted: true })] };
   }
-  if (!items.length) {
+  if (!items.length && !more.length) {
     return ctx.countdown.alerts.length ? null : { id: 'countdown', title, rows: [row({ left: [seg('45 天內沒有考試或截止', 'secondary')] })] };
   }
-  return { id: 'countdown', title, rows: items.map((e) => countdownRow(e)) };
+  return { id: 'countdown', title, rows: [...items.map((e) => countdownRow(e)), ...more] };
 }
 
 function nowClassSection(ctx) {
@@ -452,7 +468,11 @@ function macroNextRow(ctx, e) {
 function nearestExamSection(ctx, big) {
   const e = ctx.countdown.items.find((x) => x.kind === 'exam');
   if (e && ctx.countdown.alerts.includes(e)) return null; // already in the red alert
-  if (!e) return { id: 'exam', title: '最近的考試', rows: [row({ left: [seg('45 天內沒有考試', 'secondary')], big })] };
+  if (!e) {
+    const next = otherDates(ctx, [])[0];
+    if (next) return { id: 'exam', title: '接下來', rows: [dateRow(next, big)] };
+    return { id: 'exam', title: '最近的考試', rows: [row({ left: [seg('45 天內沒有考試', 'secondary')], big })] };
+  }
   const r = countdownRow(e);
   r.big = !!big;
   return { id: 'exam', title: '最近的考試', rows: [r] };
@@ -502,7 +522,9 @@ function glanceItems(ctx) {
   };
   const topCountdown = () => {
     const e = ctx.countdown.items.find((x) => x !== a);
-    return e ? { icon: e.kind === 'exam' ? 'pencil.circle.fill' : 'clock.fill', color: e.color, title: e.label, detail: e.display } : null;
+    if (e) return { icon: e.kind === 'exam' ? 'pencil.circle.fill' : 'clock.fill', color: e.color, title: e.label, detail: e.display };
+    const d = otherDates(ctx, a ? [a] : [])[0];
+    return d ? { icon: d.icon, color: ['red', 'orange'].includes(d.color) ? d.color : null, title: dateWhen(d), detail: d.title } : null;
   };
   const umbrella = (u, word) => (u ? { icon: u.need ? 'umbrella.fill' : 'umbrella', color: u.need ? 'orange' : null, title: `${word || ''}${u.need ? '要帶傘' : '不用帶傘'}`, detail: u.need ? W.rangeText(u.range) : `降雨 ${u.maxPop}%` } : null);
   const stocks = () => {
@@ -626,7 +648,7 @@ function buildLayout(ctx, family = 'large') {
     mode: modeKey,
     title: ctx.mode.title,
     symbol: ctx.mode.symbol,
-    subtitle: subtitleParts.join(' · '),
+    subtitle: fam === 'small' ? '' : subtitleParts.join(' · '), // no room next to the title and the temperature
     headerRight: cur && cur.temp != null ? { icon: cur.symbol, text: `${Math.round(cur.temp)}°`, muted: ctx.weather.stale } : null,
     showTitles: !!(FAMILY[fam] && FAMILY[fam].titles),
     sections: [],

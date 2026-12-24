@@ -276,3 +276,10 @@ test('periods say until when; tickets stay for an hour after they go on sale; sa
   const tutor = focus('2027-01-06 08:00', [one('家教', at8('2027-01-06', '10:00'), at8('2027-01-06', '11:00')), one('家教', at8('2027-01-06', '19:00'), at8('2027-01-06', '20:00'))]);
   assert.deepEqual([tutor.hero, ...tutor.items].filter((i) => i.title === '家教').map((i) => i.time || i.big).sort(), ['10:00', '19:00']);
 });
+
+test('「考：」 in front of a title is not said twice', () => {
+  for (const [title, name] of [['考：機車路考', '機車路考'], ['考 C++', 'C++'], ['考試：機車駕照', '機車駕照'], ['考駕照', '考駕照']]) {
+    const ctx = ctxAt('2027-01-03 20:00', [one(title, at8('2027-01-04', '10:00'), at8('2027-01-04', '11:00'))]);
+    assert.ok(reminderPlan(ctx).some((n) => n.title === `明天考：${name}`), `${title}: ${reminderPlan(ctx).map((n) => n.title)}`);
+  }
+});

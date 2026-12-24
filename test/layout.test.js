@@ -118,3 +118,15 @@ test('calendar permission missing is explained in the countdown card', async () 
   const l = buildLayout(await ctxAt('2026-10-22 07:30', { calendar: 'deny' }), 'large');
   assert.match(texts(l), /讀不到行事曆/);
 });
+
+test('medium and small say what the large one does: selection, ticket sales, the last day to pay', async () => {
+  const { contextAt } = require('../scripts/preview-html');
+  const { renderText } = require('../src/widget/render-text');
+  const say = async (at, family) => renderText(buildLayout(await contextAt(at, {}, (now) => require('../src/dev/scenario').scenarioAdapter(now, { calendar: [] })), family));
+  for (const family of ['medium', 'small']) {
+    assert.match(await say('2027-02-01T15:00', family), /選課 初選一截止/);
+    assert.match(await say('2027-01-05T00:20', family), /高鐵春節車票開賣/);
+    assert.match(await say('2027-02-22T08:30', family), /繳學雜費截止/);
+  }
+  assert.ok(!/45 天內沒有/.test(await say('2027-01-30T10:00', 'medium')));
+});
