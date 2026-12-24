@@ -5,7 +5,7 @@ const { createCanvas, ringImage } = require('../draw');
 const { picture } = require('../styles/rpg-loot');
 const { toolsModel } = require('./tools-model');
 const { image, hex } = require('./charts');
-const { rgba, contrast } = require('./look');
+const { rgba, contrast, readable } = require('./look');
 const { SIZE, header } = require('./parts');
 
 // Heights in points; the score takes what is left.
@@ -125,6 +125,12 @@ function drawFood(ui, env, L, parent, f) {
   else button(ui, env, L, c, f.button, { id: 'food:next' }, { h: 31, size: 13.5, strong: !f.pick, say: `${f.title}：${f.button}` });
 }
 
+// The accent as small text in a slot, which is a little darker or lighter than the card around it.
+function inSlot(ui, L, p) {
+  const f = readable(rgba(accentOf(L)), p.wellRgb, 4.5, p.light ? [0, 0, 0] : [255, 255, 255]);
+  return L.dimmed || f.moved > 0.4 ? p.tone(accentOf(L)) : ui.c(L.hexOf(f.rgb));
+}
+
 function drawSlot(ui, L, parent, x, p, soft) {
   const chest = x.kind === 'chest';
   const c = ui.col(parent, { r: Math.min(L.r, 10), bg: p.well, ...(chest ? { border: p.tone(accentOf(L), 3), bw: 1.5 } : {}) });
@@ -132,7 +138,7 @@ function drawSlot(ui, L, parent, x, p, soft) {
   ui.centered(c, (r) => { const img = picture(ui, r, x.item, TREASURE, x.kind === 'empty' ? soft : null); if (L.dimmed) img.imageOpacity = 0.5; });
   if (x.kind !== 'empty') {
     ui.space(c, 4);
-    ui.centered(c, (r) => ui.text(r, chest ? x.when : x.name, 11, chest ? p.tone(accentOf(L)) : p.text, { weight: 'semibold', scale: 0.7 }));
+    ui.centered(c, (r) => ui.text(r, chest ? x.when : x.name, 11, chest ? inSlot(ui, L, p) : p.text, { weight: 'semibold', scale: 0.7 }));
     ui.centered(c, (r) => ui.text(r, x.exam || ' ', 10, p.sec, { scale: 0.7 }));
   }
   ui.fill(c);
