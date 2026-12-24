@@ -307,7 +307,7 @@ test('a version that crashes fetches the newest one for the next run, at most on
   assert.equal(p.files[file].content, served);
   await crash('2026-10-22 10:55');
   assert.equal(downloads, 1);
-  served = '// NSYSU-HUD cut off in the mid( {'; // not a complete program: the file on the phone stays
+  served = '// NSYSU-HUD\nfunction cutOff(inTheMiddle) {'; // not a complete program: the file on the phone stays
   await crash('2026-10-22 11:45');
   assert.equal(downloads, 2);
   assert.equal(p.files[file].content, '// NSYSU-HUD fixed');
