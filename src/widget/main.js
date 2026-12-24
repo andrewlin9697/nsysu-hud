@@ -49,6 +49,7 @@ function scriptableGlobals() {
     Calendar: pick(() => Calendar),
     CalendarEvent: pick(() => CalendarEvent),
     Notification: pick(() => Notification),
+    Timer: pick(() => Timer),
     Script: pick(() => Script),
     UITable: pick(() => UITable),
     UITableRow: pick(() => UITableRow),
@@ -81,18 +82,24 @@ async function applyNotification(adapter, ctx) {
   }
 }
 
-// Class and exam reminders: rescheduled only when the plan changed (or something was cleared).
+// Class and exam reminders.
 async function applyReminders(adapter, ctx, link) {
-  if (!adapter.replaceNotifications) return;
+  if (!adapter.pendingIds) return;
   // Without the calendar an exam could be missing from the plan: keep what is already scheduled.
   if (ctx.countdown.error) return;
   try {
+    // Only what changed is touched, so a reminder that is about to go off is never taken away.
     const plan = reminderPlan(ctx).map((n) => ({ ...n, url: link(n.tab) }));
-    const sig = planSignature(plan);
+    const want = Object.fromEntries(plan.map((n) => [n.id, planSignature([n])]));
     const last = adapter.readCache('reminder-plan');
-    if (last && last.json === sig && (await adapter.pendingCount(PREFIX)) === plan.length) return;
-    await adapter.replaceNotifications(PREFIX, plan);
-    adapter.writeCache('reminder-plan', { savedAt: ctx.now.toISOString(), json: sig });
+    const had = last && last.json && typeof last.json === 'object' ? last.json : {};
+    const pending = await adapter.pendingIds(PREFIX);
+    const stale = pending.filter((id) => want[id] == null || want[id] !== had[id]);
+    const fresh = plan.filter((n) => (!pending.includes(n.id) || stale.includes(n.id)) && n.at - adapter.now() > 1000);
+    if (!stale.length && !fresh.length) return;
+    if (stale.length) await adapter.cancelNotifications(stale);
+    for (const n of fresh) await adapter.scheduleNotification(n);
+    adapter.writeCache('reminder-plan', { savedAt: ctx.now.toISOString(), json: want });
   } catch (e) {
     if (adapter.log) adapter.log(`上課／考試提醒設定失敗：${e.message}`);
   }
@@ -101,31 +108,50 @@ async function applyReminders(adapter, ctx, link) {
 const readState = (adapter) => { const e = adapter.readCache('state'); return cleanState(e && e.json, adapter.now()); };
 const writeState = (adapter, state) => adapter.writeCache('state', { savedAt: adapter.now().toISOString(), json: state });
 
+// → true when the iPhone's list was really changed.
 async function completeReminder(adapter, id, done = true) {
-  if (!adapter.completeReminder) return;
+  if (!adapter.completeReminder) return false;
   const day = T.startOfDay(adapter.now());
   try {
-    await adapter.completeReminder(id, new Date(day.getTime() - 30 * T.DAY_MS), new Date(day.getTime() + 2 * T.DAY_MS), done);
+    return await adapter.completeReminder(id, new Date(day.getTime() - 30 * T.DAY_MS), new Date(day.getTime() + 2 * T.DAY_MS), done);
   } catch (e) {
     if (adapter.log) adapter.log(`提醒事項沒辦法${done ? '標成完成' : '復原'}：${e.message}`);
+    return false;
   }
+}
+
+// Ticks an item off (or takes that back). A reminder the iPhone refuses to complete stays in the list.
+async function act(adapter, action) {
+  const r = applyAction(readState(adapter), action, adapter.now());
+  writeState(adapter, { ...r.state, tappedAt: adapter.now().toISOString() });
+  if (r.complete && !(await completeReminder(adapter, r.complete))) {
+    const s = readState(adapter);
+    const done = { ...s.done };
+    delete done[`rem:${r.complete}`];
+    writeState(adapter, { ...s, done, lastDone: null });
+  }
+  if (r.reopen) await completeReminder(adapter, r.reopen, false);
+  return r;
 }
 
 // Touching the data once makes iOS show its permission question (only possible inside the app).
 async function askPermission(adapter, key) {
   try {
     if (key === 'remindersOn') await adapter.reminders(adapter.now(), new Date(adapter.now().getTime() + T.DAY_MS));
-    if (key === 'locationOn') await adapter.location();
+    if (key === 'locationOn') await adapter.location({ timeout: 60000 }); // the question itself takes a while
+    if (key === 'notify') await adapter.askNotifications();
     return true;
   } catch (e) {
     return false;
   }
 }
 
-// First time in the app: ask for reminders right away, and for the location once the break is near.
+// First time in the app: ask for notifications and reminders right away, and for the location once the
+// break is near. Asked on top of the open dashboard, so a question left unanswered doesn't block it.
 async function firstRunPermissions(adapter, loaded) {
   const s = readState(adapter);
   const patch = {};
+  if (!s.notifyAsked && adapter.askNotifications) Object.assign(patch, { notifyAsked: true, notifyFailed: !(await askPermission(adapter, 'notify')) });
   if (!s.remindersAsked && adapter.reminders) Object.assign(patch, { remindersAsked: true, remindersOn: await askPermission(adapter, 'remindersOn') });
   const sem = loaded.cfg.semester || {};
   const soon = sem.winterBreakStart && T.addDays(loaded.ctx.today, 7) >= sem.winterBreakStart && loaded.ctx.today < (sem.nextSemesterStart || '9999');
@@ -135,11 +161,13 @@ async function firstRunPermissions(adapter, loaded) {
   return !!(patch.remindersOn || patch.locationOn);
 }
 
-// opts: { forceRefresh: refetch live data, forceConfig: re-download config/*.json too }
+// opts: { forceRefresh: refetch live data, forceConfig: re-download config/*.json too,
+//         cacheOnly: whatever is cached will do, quick: short waits (widget) }
 async function load(adapter, opts = {}) {
   const state = readState(adapter);
-  const cfg = await loadConfig(adapter, { forceRefresh: !!opts.forceConfig });
-  const data = await loadWidgetData(adapter, cfg, { forceRefresh: !!opts.forceRefresh, state });
+  const how = { cacheOnly: !!opts.cacheOnly, quick: !!opts.quick };
+  const cfg = await loadConfig(adapter, { ...how, forceRefresh: !!opts.forceConfig });
+  const data = await loadWidgetData(adapter, cfg, { ...how, forceRefresh: !!opts.forceRefresh, state });
   return { cfg, data, state, ctx: buildContext(adapter.now(), cfg, data) };
 }
 
@@ -194,10 +222,11 @@ async function drawLarge(sc, adapter, loaded, opts = {}) {
   let problem = null;
   if (style.name !== 'classic') {
     try {
-      if (!opts.forced) guard(adapter, style.name, true);
       const view = opts.forced ? { ...state, tab: 'main' } : state;
       const wanted = neededArt(ctx, style, view.tab, view);
-      const art = await loadArt(adapter, wanted);
+      const art = await loadArt(adapter, wanted, { timeout: opts.forced ? 15 : 8 });
+      // From here on it is drawing only: being cut off during a slow download must not count as a crash.
+      if (!opts.forced) guard(adapter, style.name, true);
       const w = renderLarge(sc, ctx, { state: view, style, art, link });
       w.refreshAfterDate = refreshAt(ctx);
       return { widget: w, style: style.name, missingArt: new Set(wanted).size - Object.keys(art).length };
@@ -226,7 +255,22 @@ function drawOther(sc, adapter, ctx, family, param) {
 async function downloadBundle(sc, adapter, path) {
   const res = await adapter.fetch(C.BUNDLE_URL, { timeout: 20 });
   if (res.status !== 200 || !res.body.includes('NSYSU-HUD')) throw new Error(`下載失敗（HTTP ${res.status}）`);
+  new Function('module', 'exports', res.body); // throws on a cut-off file; the old version stays then
   if (path) sc.FileManager.local().writeString(path, res.body);
+}
+
+// The loader looks for a new version once a day. After a crash that would be a long wait, so the
+// newest one is fetched right away (at most once an hour) and used by the next run.
+async function selfHeal(sc, adapter, path) {
+  try {
+    const last = adapter.readCache('self-heal');
+    const at = last && T.parseTime(last.savedAt);
+    if (!path || (at && adapter.now() - at < 3600000 && adapter.now() - at >= 0)) return;
+    adapter.writeCache('self-heal', { savedAt: adapter.now().toISOString() });
+    await downloadBundle(sc, adapter, path);
+  } catch (e) {
+    // still the old version, as before
+  }
 }
 
 async function run(opts = {}) {
@@ -248,22 +292,21 @@ async function run(opts = {}) {
   try {
     // A tapped button runs the script once just to handle it; iOS then runs it again to redraw.
     if (inWidget && args.widgetAction) {
-      const r = applyAction(readState(adapter), args.widgetAction, adapter.now());
-      writeState(adapter, r.state);
-      if (r.complete) await completeReminder(adapter, r.complete);
-      if (r.reopen) await completeReminder(adapter, r.reopen, false);
+      const r = await act(adapter, args.widgetAction);
       if (r.refresh) await load(adapter, { forceRefresh: true });
       sc.Script.complete();
       return { action: String(args.widgetAction.id || '') };
     }
-    // Opening the dashboard always fetches fresh data; widget refreshes respect the cache times.
-    let state = await load(adapter, { forceRefresh: !inWidget });
-    await applyNotification(adapter, state.ctx);
-    await applyReminders(adapter, state.ctx, linkMaker(sc));
-
-    if (!inWidget && (await firstRunPermissions(adapter, state))) state = await load(adapter);
+    const applyAll = async (s) => {
+      await applyNotification(adapter, s.ctx);
+      await applyReminders(adapter, s.ctx, linkMaker(sc));
+    };
+    // The dashboard opens with what is cached and fetches fresh data right after; widget refreshes respect
+    // the cache times, and the redraw after a tap doesn't wait for the network at all.
+    let state = await load(adapter, inWidget ? { quick: true, cacheOnly: !!readState(adapter).tappedAt } : { cacheOnly: true });
 
     if (inWidget) {
+      await applyAll(state);
       const family = familyOf(config);
       let style = null;
       if (family === 'large') {
@@ -294,9 +337,7 @@ async function run(opts = {}) {
         await save({});
       },
       markDone: async (id) => {
-        const r = applyAction(readState(adapter), { id: `done:${id}` }, adapter.now());
-        writeState(adapter, r.state);
-        if (r.complete) await completeReminder(adapter, r.complete);
+        await act(adapter, { id: `done:${id}` });
         await save({});
       },
       clearDone: () => save({ done: {} }),
@@ -342,10 +383,20 @@ async function run(opts = {}) {
         await a.presentAlert();
       },
     });
-    await app.present();
+    const closed = app.present();
+    try {
+      state = await load(adapter, { forceRefresh: true });
+      app.render();
+      await applyAll(state);
+      if (await firstRunPermissions(adapter, state)) await save({});
+    } catch (e) {
+      if (adapter.log) adapter.log(`更新資料時出錯：${e.message}`);
+    }
+    await closed;
     sc.Script.complete();
     return { mode: state.ctx.mode.mode, family: 'app' };
   } catch (e) {
+    await selfHeal(sc, adapter, opts.path);
     if (!inWidget) throw e;
     report({ family: familyOf(config), style: null, problem: (e && e.message) || String(e) });
     sc.Script.setWidget(renderError(sc, (e && e.message) || String(e), T.hm(new Date())));

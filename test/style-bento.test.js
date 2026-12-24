@@ -81,8 +81,11 @@ test('the headline fits its tile and the ring says something new for every kind'
     const unit = t.unit ? estimate(t.unit, 15, 'semibold') + 5 : 0;
     assert.ok(estimate(h.big, t.size, 'bold') + unit <= 196, `${at}: ${h.big} ${t.unit}`);
     const r = ringText(h, now);
-    assert.equal(r.below == null, !!h.target, at);
-    assert.ok(r.icon || (r.n && r.unit), at);
+    // A number that stands still must not sit next to a live countdown it can contradict.
+    const far = h.target && h.target - now >= 600 * 60000;
+    assert.equal(!!r.timer, !!h.target && !far, at);
+    assert.equal(r.below == null, !!far, at);
+    assert.ok(r.timer || r.icon || (r.n && r.unit), at);
   }
   const base = { kind: 'date', days: 0, target: null, progress: 1, progressLabel: '就是今天', icon: 'flag.fill', when: '', unit: '', day: '今天' };
   assert.deepEqual(ringText(base, new Date(0)), { icon: 'flag.fill', below: '就是今天' });

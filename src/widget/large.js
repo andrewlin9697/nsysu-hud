@@ -25,7 +25,7 @@ const STYLES = {
 function currentStyle(ctx, state, forced) {
   if (!forced && state && state.classicLarge) return { name: 'classic', index: 0, day: 0 };
   const s = forced ? { name: forced, day: 0 } : styleFor(ctx.today, ctx.cfg.styles, state);
-  if (!forced && s.name !== 'classic' && ctx.focus.night && !(state && state.awake === ctx.today)) return { ...s, name: 'night', base: s.name, day: Math.abs(T.diffDays('2026-12-23', ctx.today)) }; // another tint every night
+  if (!forced && s.name !== 'classic' && ctx.focus.night && !(state && (state.awake === ctx.today || ((state.badStyles || {}).night || '') >= ctx.today))) return { ...s, name: 'night', base: s.name, day: Math.abs(T.diffDays('2026-12-23', ctx.today)) }; // another tint every night
   return s;
 }
 

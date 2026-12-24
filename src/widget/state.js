@@ -8,8 +8,9 @@ const TABS = ['main', 'agenda', 'class', 'stocks', 'weather'];
 const TAB_MINUTES = 12; // an opened tab falls back to the main view after this long
 const KEEP_DONE_DAYS = 60;
 const UNDO_MINUTES = 10; // how long 復原 stays after ticking something off
+const TAP_SECONDS = 45; // a redraw this soon after a tap answers from the cache
 const NIGHT_END = 6 * 60; // the dim view lasts from midnight until 06:00
-const FLAGS = ['remindersOn', 'remindersAsked', 'locationOn', 'locationAsked', 'tapOpensApp', 'classicLarge'];
+const FLAGS = ['remindersOn', 'remindersAsked', 'locationOn', 'locationAsked', 'notifyAsked', 'notifyFailed', 'tapOpensApp', 'classicLarge'];
 
 function cleanState(raw, now) {
   const s = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
@@ -21,10 +22,14 @@ function cleanState(raw, now) {
   if (TABS.includes(s.tab) && tabAt && now - tabAt >= 0 && now - tabAt < TAB_MINUTES * 60000) Object.assign(out, { tab: s.tab, tabAt: tabAt.toISOString() });
   if (s.style && s.style.date === today && Number.isInteger(s.style.n)) out.style = { date: today, n: s.style.n };
   if (s.awake === today) out.awake = today;
+  const tapped = T.parseTime(s.tappedAt);
+  if (tapped && now - tapped >= 0 && now - tapped < TAP_SECONDS * 1000) out.tappedAt = s.tappedAt;
   if (s.play && s.play.date === today && Number.isInteger(s.play.n) && T.parseTime(s.play.at) && now - T.parseTime(s.play.at) < TAB_MINUTES * 60000) out.play = s.play;
   for (const [id, at] of Object.entries(s.done && typeof s.done === 'object' ? s.done : {})) {
     const t = T.parseTime(at);
-    if (t && now - t < KEEP_DONE_DAYS * T.DAY_MS) out.done[id] = at;
+    // Reminders are read from the iPhone every time, so there the tick only has to last as long as 復原:
+    // if completing it failed, or it repeats, it comes back.
+    if (t && now - t < (id.startsWith('rem:') ? UNDO_MINUTES * 60000 : KEEP_DONE_DAYS * T.DAY_MS)) out.done[id] = at;
   }
   const l = s.lastDone;
   const lastAt = l && T.parseTime(l.at);

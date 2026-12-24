@@ -1,9 +1,9 @@
-// NSYSU-HUD 主程式 v1.0.0（build d431e1bf0f）
+// NSYSU-HUD 主程式 v1.0.0（build b1fb291899）
 // 這個檔案是 `npm run build` 自動產生的，請不要直接修改；原始碼在 src/。
 // 安裝：只要把 install/HUD-Loader.js 貼到 Scriptable，它會自動下載並每天更新這個檔案。
 // https://github.com/andrewlin9697/nsysu-hud
 'use strict';
-const __HUD_BUILD__ = {"version":"1.0.0","hash":"d431e1bf0f"};
+const __HUD_BUILD__ = {"version":"1.0.0","hash":"b1fb291899"};
 const __HUD_MODULES__ = {
 "config/courses.json": [function (module, exports, require) {
 module.exports = {"_source":"NSYSU-OpenDev NSYSUCourseAPI 1151/20261021_160131/all.json（2026-10-22 取得），課號與教室已核對","semester":"1151","timezone":"Asia/Taipei","periods":{"1":["08:10","09:00"],"2":["09:10","10:00"],"3":["10:10","11:00"],"4":["11:10","12:00"],"5":["13:10","14:00"],"6":["14:10","15:00"],"7":["15:10","16:00"],"8":["16:10","17:00"],"9":["17:10","18:00"],"C":["12:10","13:00"]},"courses":[{"id":"EE1700B","name":"數位系統設計","short":"數位設計","nameEn":"Design of Digital Systems","teacher":"王朝欽","weekday":1,"periods":"234","room":"工EC 3009","building":"EC"},{"id":"CHEM115","name":"學術英語：化學實驗寫作與表達","short":"英語化學","nameEn":"Academic Writing for Experimental Reports in Chemistry","teacher":"傅安德","weekday":1,"periods":"567","room":"西SW 1007","building":"SW"},{"id":"GENL0001J","name":"中文思辨與表達（一）","short":"中文思辨","nameEn":"Critical Thinking and Expression in Chinese (I)","teacher":"陳明聖","weekday":2,"periods":"234","room":"醫IL 3017","building":"IL"},{"id":"GESP408","name":"國際商務領導英語（高級）","short":"商務英文","nameEn":"English for International Business Leadership (Advanced)","teacher":"傅安德","weekday":2,"periods":"567","room":"管CM 1019","building":"CM"},{"id":"EE1300B","name":"計算機概論","short":"計概","nameEn":"Introduction to Computers","teacher":"翁愷貽","weekday":3,"periods":"234","room":"工EC 2002","building":"EC"},{"id":"EE1301B","name":"計算機程式","short":"C++","nameEn":"Computer Programming","teacher":"魏家博","weekday":4,"periods":"234","room":"工EC 3014","building":"EC"},{"id":"EE1003B","name":"微積分（一）","short":"微積分","nameEn":"Calculus (I)","teacher":"陳美如","weekday":5,"periods":"234","room":"工EC 2011","building":"EC"},{"id":"PHY102E","name":"普通物理（一）","short":"普物","nameEn":"General Physics (I)","teacher":"岩本祥","weekday":5,"periods":"567","room":"工EC 3013","building":"EC"}],"buildingToYouBike":{"EC":"501209051","CM":"501209039","SW":"501209070","IL":"501209052","_note":"EC=工學院、CM=管理學院（社科院與管院之間的站）。SW、IL 沒有確認過最近的站，先用西灣藝廊、圖資大樓，之後可改。"}};
@@ -338,13 +338,29 @@ module.exports = { upcomingSessions, attendable, sessionOn, nextOpening, spotsTe
 // The only place that touches Scriptable's I/O APIs (Request, FileManager, CalendarEvent,
 // Notification). Node tests use src/dev/fake-adapter.js with the same shape instead.
 
+const T = require('../lib/time');
 const { isSkippedCalendar } = require('./countdown');
+
+// All-day events and reminders without a time are midnight on the phone's own clock. Abroad that is
+// another moment than midnight in Taiwan, so they are moved there to stay on their day.
+function sameDayInTaipei(d) {
+  if (!d) return d;
+  const midnight = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+  const key = `${d.getFullYear()}-${T.pad2(d.getMonth() + 1)}-${T.pad2(d.getDate())}`;
+  return new Date(T.at(key, '00:00').getTime() + (d.getTime() - midnight.getTime()));
+}
 
 function createScriptableAdapter(sc) {
   const fm = sc.FileManager.local();
   const dir = fm.joinPath(fm.libraryDirectory(), 'nsysu-hud-cache');
   if (!fm.fileExists(dir)) fm.createDirectory(dir, true);
   const artDir = fm.joinPath(dir, 'art');
+  // Gives up after `ms`, so one system call that never answers can't hold everything up.
+  const within = (promise, ms, what) => (!sc.Timer ? promise : new Promise((resolve, reject) => {
+    const timer = sc.Timer.schedule(ms, false, () => reject(new Error(`${what}太久沒有回應`)));
+    const done = (fn) => (v) => { timer.invalidate(); fn(v); };
+    Promise.resolve(promise).then(done(resolve), done(reject));
+  }));
   const file = (key) => fm.joinPath(dir, `${key.replace(/[^a-z0-9_-]/gi, '_')}.json`);
 
   return {
@@ -382,8 +398,8 @@ function createScriptableAdapter(sc) {
       const events = await sc.CalendarEvent.between(start, end, calendars);
       return events.map((e) => ({
         title: e.title,
-        start: e.startDate,
-        end: e.endDate,
+        start: e.isAllDay ? sameDayInTaipei(e.startDate) : e.startDate,
+        end: e.isAllDay ? sameDayInTaipei(e.endDate) : e.endDate,
         allDay: e.isAllDay,
         location: e.location || null,
         notes: e.notes || null,
@@ -416,7 +432,7 @@ function createScriptableAdapter(sc) {
     // Unfinished iPhone reminders due from a month ago until the end of tomorrow.
     async reminders(from, to) {
       const list = await sc.Reminder.incompleteDueBetween(from, to);
-      return list.map((r) => ({ id: r.identifier, title: r.title, due: r.dueDate, hasTime: r.dueDateIncludesTime, list: r.calendar ? r.calendar.title : null }));
+      return list.map((r) => ({ id: r.identifier, title: r.title, due: r.dueDateIncludesTime ? r.dueDate : sameDayInTaipei(r.dueDate), hasTime: r.dueDateIncludesTime, list: r.calendar ? r.calendar.title : null }));
     },
 
     // done = true ticks a reminder off, false brings it back.
@@ -430,14 +446,14 @@ function createScriptableAdapter(sc) {
     },
 
     // Rough position only (about 3 km), and only while the winter-break weather needs it.
-    async location() {
+    async location(opts = {}) {
       sc.Location.setAccuracyToThreeKilometers();
-      const at = await sc.Location.current();
+      const at = await within(sc.Location.current(), opts.timeout || 6000, '位置');
       const lat = Math.round(at.latitude * 100) / 100;
       const lng = Math.round(at.longitude * 100) / 100;
       let name = null;
       try {
-        const g = (await sc.Location.reverseGeocode(lat, lng, 'zh_TW'))[0];
+        const g = (await within(sc.Location.reverseGeocode(lat, lng, 'zh_TW'), 4000, '地名'))[0];
         name = (g && (g.locality || g.subAdministrativeArea || g.administrativeArea)) || null;
       } catch (e) {
         // the name is only a label
@@ -445,15 +461,23 @@ function createScriptableAdapter(sc) {
       return { lat, lng, name };
     },
 
-    // Replaces every pending notification whose id starts with `prefix` by the given plan.
-    async replaceNotifications(prefix, plan) {
-      const old = (await sc.Notification.allPending()).map((n) => n.identifier).filter((id) => String(id).startsWith(prefix));
-      if (old.length) await sc.Notification.removePending(old);
-      for (const n of plan) await this.scheduleNotification(n);
+    async pendingIds(prefix) {
+      return (await sc.Notification.allPending()).map((n) => String(n.identifier)).filter((id) => id.startsWith(prefix));
     },
 
-    async pendingCount(prefix) {
-      return (await sc.Notification.allPending()).filter((n) => String(n.identifier).startsWith(prefix)).length;
+    async cancelNotifications(ids) {
+      await sc.Notification.removePending(ids);
+    },
+
+    // iOS asks for permission when the first notification is scheduled, and only inside the app.
+    async askNotifications() {
+      const note = new sc.Notification();
+      note.identifier = 'nsysu-hud-permission';
+      note.title = 'NSYSU HUD';
+      note.body = '提醒已經準備好';
+      note.setTriggerDate(new Date(Date.now() + 30 * T.DAY_MS));
+      await note.schedule();
+      await sc.Notification.removePending([note.identifier]);
     },
 
     async scheduleNotification(n) {
@@ -463,6 +487,7 @@ function createScriptableAdapter(sc) {
       note.body = n.body;
       note.threadIdentifier = 'nsysu-hud';
       if (n.url) note.openURL = n.url;
+      if (n.sound) note.sound = n.sound; // silent without it: a phone in a pocket wouldn't even buzz
       note.setTriggerDate(n.at);
       await note.schedule();
     },
@@ -478,7 +503,7 @@ function createScriptableAdapter(sc) {
 }
 
 module.exports = { createScriptableAdapter };
-}, {"./countdown":"src/widget/countdown.js"}],
+}, {"../lib/time":"src/lib/time.js","./countdown":"src/widget/countdown.js"}],
 
 "src/widget/agenda.js": [function (module, exports, require) {
 'use strict';
@@ -1016,6 +1041,7 @@ function createApp(deps) {
     const e = deps.lastRun && deps.lastRun();
     const r = e && e.json;
     const at = e && T.parseTime(e.savedAt);
+    if (deps.flags && deps.flags().notifyFailed) item({ title: '通知沒有打開', subtitle: '到 iPhone 設定 → Scriptable → 通知 打開，上課和考試提醒才會出現', titleColor: 'orange' });
     section('大尺寸小工具的狀態');
     if (!r || !at) {
       note('還沒在主畫面上畫過');
@@ -1530,20 +1556,26 @@ function ageMinutes(entry, now) {
   return t ? (now - t) / 60000 : Infinity;
 }
 
+const RETRY_MIN = 10; // a host that didn't answer is left alone this long
+
 /**
  * Cached JSON GET. → { json, fetchedAt, fromCache, missing, error }
- * opts: { ttl (minutes), allow404, validate(json) → true | error text, timeout }
+ * opts: { ttl (minutes), allow404, validate(json) → true | error text, timeout,
+ *         cacheOnly: anything cached will do, quick: don't wait long when there is something cached }
  */
 async function cachedJson(adapter, key, url, opts = {}) {
   const now = adapter.now();
   const entry = adapter.readCache(key);
   const ttl = opts.ttl == null ? 10 : opts.ttl;
-  if (entry && ageMinutes(entry, now) < ttl && !opts.forceRefresh) {
-    return { json: entry.json || null, missing: !!entry.missing, fetchedAt: entry.savedAt, fromCache: true, error: null };
+  const cached = (why) => ({ json: entry.json || null, missing: !!entry.missing, fetchedAt: entry.savedAt, fromCache: true, error: why });
+  if (entry && !opts.forceRefresh) {
+    if (opts.cacheOnly || ageMinutes(entry, now) < ttl) return cached(null);
+    const failed = T.parseTime(entry.failedAt);
+    if (failed && now - failed >= 0 && now - failed < RETRY_MIN * 60000) return cached(entry.failure || '剛剛抓不到');
   }
   let error = null;
   try {
-    const res = await adapter.fetch(url, { timeout: opts.timeout || 12 });
+    const res = await adapter.fetch(url, { timeout: opts.timeout || (entry && opts.quick ? 5 : 12) });
     if (res.status === 404 && opts.allow404) {
       const saved = { savedAt: now.toISOString(), json: null, missing: true };
       adapter.writeCache(key, saved);
@@ -1560,7 +1592,10 @@ async function cachedJson(adapter, key, url, opts = {}) {
     error = (e && e.message) || String(e);
     if (adapter.log) adapter.log(`${key} 抓取失敗：${error}`);
   }
-  if (entry) return { json: entry.json || null, missing: !!entry.missing, fetchedAt: entry.savedAt, fromCache: true, error };
+  if (entry) {
+    adapter.writeCache(key, { ...entry, failedAt: now.toISOString(), failure: error });
+    return cached(error);
+  }
   return { json: null, missing: false, fetchedAt: null, fromCache: false, error };
 }
 
@@ -1569,7 +1604,10 @@ async function loadConfig(adapter, opts = {}) {
   const sources = {};
   await Promise.all(C.CONFIG_NAMES.map(async (name) => {
     const r = await cachedJson(adapter, `config-${name}`, `${C.RAW_BASE}/config/${name}.json`, {
-      ttl: opts.forceRefresh ? 0 : C.CONFIG_TTL_MIN,
+      ttl: C.CONFIG_TTL_MIN,
+      forceRefresh: !!opts.forceRefresh,
+      cacheOnly: !!opts.cacheOnly,
+      quick: !!opts.quick,
       validate: (j) => (j && typeof j === 'object' && !Array.isArray(j)) || '設定檔格式不對',
     });
     cfg[name] = r.json || DEFAULTS[name];
@@ -1645,25 +1683,25 @@ async function loadWidgetData(adapter, cfg, opts = {}) {
   const year = T.dateKey(now).slice(0, 4);
   const none = Promise.resolve({ json: null });
   const pages = (f) => `${C.PAGES_BASE}/data/${f}?v=${Math.floor(now.getTime() / 300000)}`;
-  const refresh = !!opts.forceRefresh;
+  const how = { forceRefresh: !!opts.forceRefresh, cacheOnly: !!opts.cacheOnly, quick: !!opts.quick };
   const [calendar, weather, stocks, notices, courseState, activities, reminders, air, twseEx, tpexEx, holidays, holidaysNow] = await Promise.all([
     loadCalendar(adapter, now),
     cachedJson(adapter, `weather${at}`, moveUrl(cfg.location.weather.forecastUrl, place), {
       ttl: 30,
-      forceRefresh: refresh,
+      ...how,
       validate: (j) => (j && j.hourly && Array.isArray(j.hourly.time)) || (j && j.reason) || '天氣資料格式不對',
     }),
     cachedJson(adapter, 'twse', K.misUrl(cfg.watchlist, now.getTime()), {
       ttl: stockTtl(now),
-      forceRefresh: refresh,
+      ...how,
       validate: (j) => (j && Array.isArray(j.msgArray) && j.msgArray.length > 0) || '證交所沒有回傳資料',
     }),
-    cachedJson(adapter, 'notices', pages('notices.json'), { ttl: 10, allow404: true, forceRefresh: refresh }),
-    cachedJson(adapter, 'course-state', pages('course-state.json'), { ttl: 60, allow404: true, forceRefresh: refresh }),
-    cachedJson(adapter, 'activities', pages('activities.json'), { ttl: 30, allow404: true, forceRefresh: refresh }),
+    cachedJson(adapter, 'notices', pages('notices.json'), { ttl: 10, allow404: true, ...how }),
+    cachedJson(adapter, 'course-state', pages('course-state.json'), { ttl: 60, allow404: true, ...how }),
+    cachedJson(adapter, 'activities', pages('activities.json'), { ttl: 30, allow404: true, ...how }),
     loadReminders(adapter, now, state),
-    cfg.location.air ? cachedJson(adapter, `air${at}`, moveUrl(cfg.location.air.url, place), { ttl: 60, forceRefresh: refresh, validate: (j) => !!(j && (j.hourly || j.current)) || '空品資料格式不對' }) : none,
-    ...[['twse-ex', cal.twseExUrl], ['tpex-ex', cal.tpexExUrl], ['twse-holidays', cal.holidayUrl], [`twse-holidays-${year}`, cal.holidayYearUrl && cal.holidayYearUrl.replace('{year}', year)]].map(([key, url]) => (url ? cachedJson(adapter, key, url, { ttl: 24 * 60, validate: (j) => Array.isArray(j) || Array.isArray(j && j.data) || '台股日程格式不對' }) : none)),
+    cfg.location.air ? cachedJson(adapter, `air${at}`, moveUrl(cfg.location.air.url, place), { ttl: 60, ...how, validate: (j) => !!(j && (j.hourly || j.current)) || '空品資料格式不對' }) : none,
+    ...[['twse-ex', cal.twseExUrl], ['tpex-ex', cal.tpexExUrl], ['twse-holidays', cal.holidayUrl], [`twse-holidays-${year}`, cal.holidayYearUrl && cal.holidayYearUrl.replace('{year}', year)]].map(([key, url]) => (url ? cachedJson(adapter, key, url, { ttl: 24 * 60, ...how, forceRefresh: false, validate: (j) => Array.isArray(j) || Array.isArray(j && j.data) || '台股日程格式不對' }) : none)),
   ]);
   let stockHistory = null;
   try {
@@ -2342,7 +2380,7 @@ const STYLES = {
 function currentStyle(ctx, state, forced) {
   if (!forced && state && state.classicLarge) return { name: 'classic', index: 0, day: 0 };
   const s = forced ? { name: forced, day: 0 } : styleFor(ctx.today, ctx.cfg.styles, state);
-  if (!forced && s.name !== 'classic' && ctx.focus.night && !(state && state.awake === ctx.today)) return { ...s, name: 'night', base: s.name, day: Math.abs(T.diffDays('2026-12-23', ctx.today)) }; // another tint every night
+  if (!forced && s.name !== 'classic' && ctx.focus.night && !(state && (state.awake === ctx.today || ((state.badStyles || {}).night || '') >= ctx.today))) return { ...s, name: 'night', base: s.name, day: Math.abs(T.diffDays('2026-12-23', ctx.today)) }; // another tint every night
   return s;
 }
 
@@ -3232,6 +3270,7 @@ function scriptableGlobals() {
     Calendar: pick(() => Calendar),
     CalendarEvent: pick(() => CalendarEvent),
     Notification: pick(() => Notification),
+    Timer: pick(() => Timer),
     Script: pick(() => Script),
     UITable: pick(() => UITable),
     UITableRow: pick(() => UITableRow),
@@ -3264,18 +3303,24 @@ async function applyNotification(adapter, ctx) {
   }
 }
 
-// Class and exam reminders: rescheduled only when the plan changed (or something was cleared).
+// Class and exam reminders.
 async function applyReminders(adapter, ctx, link) {
-  if (!adapter.replaceNotifications) return;
+  if (!adapter.pendingIds) return;
   // Without the calendar an exam could be missing from the plan: keep what is already scheduled.
   if (ctx.countdown.error) return;
   try {
+    // Only what changed is touched, so a reminder that is about to go off is never taken away.
     const plan = reminderPlan(ctx).map((n) => ({ ...n, url: link(n.tab) }));
-    const sig = planSignature(plan);
+    const want = Object.fromEntries(plan.map((n) => [n.id, planSignature([n])]));
     const last = adapter.readCache('reminder-plan');
-    if (last && last.json === sig && (await adapter.pendingCount(PREFIX)) === plan.length) return;
-    await adapter.replaceNotifications(PREFIX, plan);
-    adapter.writeCache('reminder-plan', { savedAt: ctx.now.toISOString(), json: sig });
+    const had = last && last.json && typeof last.json === 'object' ? last.json : {};
+    const pending = await adapter.pendingIds(PREFIX);
+    const stale = pending.filter((id) => want[id] == null || want[id] !== had[id]);
+    const fresh = plan.filter((n) => (!pending.includes(n.id) || stale.includes(n.id)) && n.at - adapter.now() > 1000);
+    if (!stale.length && !fresh.length) return;
+    if (stale.length) await adapter.cancelNotifications(stale);
+    for (const n of fresh) await adapter.scheduleNotification(n);
+    adapter.writeCache('reminder-plan', { savedAt: ctx.now.toISOString(), json: want });
   } catch (e) {
     if (adapter.log) adapter.log(`上課／考試提醒設定失敗：${e.message}`);
   }
@@ -3284,31 +3329,50 @@ async function applyReminders(adapter, ctx, link) {
 const readState = (adapter) => { const e = adapter.readCache('state'); return cleanState(e && e.json, adapter.now()); };
 const writeState = (adapter, state) => adapter.writeCache('state', { savedAt: adapter.now().toISOString(), json: state });
 
+// → true when the iPhone's list was really changed.
 async function completeReminder(adapter, id, done = true) {
-  if (!adapter.completeReminder) return;
+  if (!adapter.completeReminder) return false;
   const day = T.startOfDay(adapter.now());
   try {
-    await adapter.completeReminder(id, new Date(day.getTime() - 30 * T.DAY_MS), new Date(day.getTime() + 2 * T.DAY_MS), done);
+    return await adapter.completeReminder(id, new Date(day.getTime() - 30 * T.DAY_MS), new Date(day.getTime() + 2 * T.DAY_MS), done);
   } catch (e) {
     if (adapter.log) adapter.log(`提醒事項沒辦法${done ? '標成完成' : '復原'}：${e.message}`);
+    return false;
   }
+}
+
+// Ticks an item off (or takes that back). A reminder the iPhone refuses to complete stays in the list.
+async function act(adapter, action) {
+  const r = applyAction(readState(adapter), action, adapter.now());
+  writeState(adapter, { ...r.state, tappedAt: adapter.now().toISOString() });
+  if (r.complete && !(await completeReminder(adapter, r.complete))) {
+    const s = readState(adapter);
+    const done = { ...s.done };
+    delete done[`rem:${r.complete}`];
+    writeState(adapter, { ...s, done, lastDone: null });
+  }
+  if (r.reopen) await completeReminder(adapter, r.reopen, false);
+  return r;
 }
 
 // Touching the data once makes iOS show its permission question (only possible inside the app).
 async function askPermission(adapter, key) {
   try {
     if (key === 'remindersOn') await adapter.reminders(adapter.now(), new Date(adapter.now().getTime() + T.DAY_MS));
-    if (key === 'locationOn') await adapter.location();
+    if (key === 'locationOn') await adapter.location({ timeout: 60000 }); // the question itself takes a while
+    if (key === 'notify') await adapter.askNotifications();
     return true;
   } catch (e) {
     return false;
   }
 }
 
-// First time in the app: ask for reminders right away, and for the location once the break is near.
+// First time in the app: ask for notifications and reminders right away, and for the location once the
+// break is near. Asked on top of the open dashboard, so a question left unanswered doesn't block it.
 async function firstRunPermissions(adapter, loaded) {
   const s = readState(adapter);
   const patch = {};
+  if (!s.notifyAsked && adapter.askNotifications) Object.assign(patch, { notifyAsked: true, notifyFailed: !(await askPermission(adapter, 'notify')) });
   if (!s.remindersAsked && adapter.reminders) Object.assign(patch, { remindersAsked: true, remindersOn: await askPermission(adapter, 'remindersOn') });
   const sem = loaded.cfg.semester || {};
   const soon = sem.winterBreakStart && T.addDays(loaded.ctx.today, 7) >= sem.winterBreakStart && loaded.ctx.today < (sem.nextSemesterStart || '9999');
@@ -3318,11 +3382,13 @@ async function firstRunPermissions(adapter, loaded) {
   return !!(patch.remindersOn || patch.locationOn);
 }
 
-// opts: { forceRefresh: refetch live data, forceConfig: re-download config/*.json too }
+// opts: { forceRefresh: refetch live data, forceConfig: re-download config/*.json too,
+//         cacheOnly: whatever is cached will do, quick: short waits (widget) }
 async function load(adapter, opts = {}) {
   const state = readState(adapter);
-  const cfg = await loadConfig(adapter, { forceRefresh: !!opts.forceConfig });
-  const data = await loadWidgetData(adapter, cfg, { forceRefresh: !!opts.forceRefresh, state });
+  const how = { cacheOnly: !!opts.cacheOnly, quick: !!opts.quick };
+  const cfg = await loadConfig(adapter, { ...how, forceRefresh: !!opts.forceConfig });
+  const data = await loadWidgetData(adapter, cfg, { ...how, forceRefresh: !!opts.forceRefresh, state });
   return { cfg, data, state, ctx: buildContext(adapter.now(), cfg, data) };
 }
 
@@ -3377,10 +3443,11 @@ async function drawLarge(sc, adapter, loaded, opts = {}) {
   let problem = null;
   if (style.name !== 'classic') {
     try {
-      if (!opts.forced) guard(adapter, style.name, true);
       const view = opts.forced ? { ...state, tab: 'main' } : state;
       const wanted = neededArt(ctx, style, view.tab, view);
-      const art = await loadArt(adapter, wanted);
+      const art = await loadArt(adapter, wanted, { timeout: opts.forced ? 15 : 8 });
+      // From here on it is drawing only: being cut off during a slow download must not count as a crash.
+      if (!opts.forced) guard(adapter, style.name, true);
       const w = renderLarge(sc, ctx, { state: view, style, art, link });
       w.refreshAfterDate = refreshAt(ctx);
       return { widget: w, style: style.name, missingArt: new Set(wanted).size - Object.keys(art).length };
@@ -3409,7 +3476,22 @@ function drawOther(sc, adapter, ctx, family, param) {
 async function downloadBundle(sc, adapter, path) {
   const res = await adapter.fetch(C.BUNDLE_URL, { timeout: 20 });
   if (res.status !== 200 || !res.body.includes('NSYSU-HUD')) throw new Error(`下載失敗（HTTP ${res.status}）`);
+  new Function('module', 'exports', res.body); // throws on a cut-off file; the old version stays then
   if (path) sc.FileManager.local().writeString(path, res.body);
+}
+
+// The loader looks for a new version once a day. After a crash that would be a long wait, so the
+// newest one is fetched right away (at most once an hour) and used by the next run.
+async function selfHeal(sc, adapter, path) {
+  try {
+    const last = adapter.readCache('self-heal');
+    const at = last && T.parseTime(last.savedAt);
+    if (!path || (at && adapter.now() - at < 3600000 && adapter.now() - at >= 0)) return;
+    adapter.writeCache('self-heal', { savedAt: adapter.now().toISOString() });
+    await downloadBundle(sc, adapter, path);
+  } catch (e) {
+    // still the old version, as before
+  }
 }
 
 async function run(opts = {}) {
@@ -3431,22 +3513,21 @@ async function run(opts = {}) {
   try {
     // A tapped button runs the script once just to handle it; iOS then runs it again to redraw.
     if (inWidget && args.widgetAction) {
-      const r = applyAction(readState(adapter), args.widgetAction, adapter.now());
-      writeState(adapter, r.state);
-      if (r.complete) await completeReminder(adapter, r.complete);
-      if (r.reopen) await completeReminder(adapter, r.reopen, false);
+      const r = await act(adapter, args.widgetAction);
       if (r.refresh) await load(adapter, { forceRefresh: true });
       sc.Script.complete();
       return { action: String(args.widgetAction.id || '') };
     }
-    // Opening the dashboard always fetches fresh data; widget refreshes respect the cache times.
-    let state = await load(adapter, { forceRefresh: !inWidget });
-    await applyNotification(adapter, state.ctx);
-    await applyReminders(adapter, state.ctx, linkMaker(sc));
-
-    if (!inWidget && (await firstRunPermissions(adapter, state))) state = await load(adapter);
+    const applyAll = async (s) => {
+      await applyNotification(adapter, s.ctx);
+      await applyReminders(adapter, s.ctx, linkMaker(sc));
+    };
+    // The dashboard opens with what is cached and fetches fresh data right after; widget refreshes respect
+    // the cache times, and the redraw after a tap doesn't wait for the network at all.
+    let state = await load(adapter, inWidget ? { quick: true, cacheOnly: !!readState(adapter).tappedAt } : { cacheOnly: true });
 
     if (inWidget) {
+      await applyAll(state);
       const family = familyOf(config);
       let style = null;
       if (family === 'large') {
@@ -3477,9 +3558,7 @@ async function run(opts = {}) {
         await save({});
       },
       markDone: async (id) => {
-        const r = applyAction(readState(adapter), { id: `done:${id}` }, adapter.now());
-        writeState(adapter, r.state);
-        if (r.complete) await completeReminder(adapter, r.complete);
+        await act(adapter, { id: `done:${id}` });
         await save({});
       },
       clearDone: () => save({ done: {} }),
@@ -3525,10 +3604,20 @@ async function run(opts = {}) {
         await a.presentAlert();
       },
     });
-    await app.present();
+    const closed = app.present();
+    try {
+      state = await load(adapter, { forceRefresh: true });
+      app.render();
+      await applyAll(state);
+      if (await firstRunPermissions(adapter, state)) await save({});
+    } catch (e) {
+      if (adapter.log) adapter.log(`更新資料時出錯：${e.message}`);
+    }
+    await closed;
     sc.Script.complete();
     return { mode: state.ctx.mode.mode, family: 'app' };
   } catch (e) {
+    await selfHeal(sc, adapter, opts.path);
     if (!inWidget) throw e;
     report({ family: familyOf(config), style: null, problem: (e && e.message) || String(e) });
     sc.Script.setWidget(renderError(sc, (e && e.message) || String(e), T.hm(new Date())));
@@ -5832,7 +5921,6 @@ function reminderPlan(ctx, opts = {}) {
   const eveAt = opts.examEveAt === undefined ? '21:00' : opts.examEveAt;
   const { now, courses } = ctx;
   const sem = ctx.cfg.semester || {};
-  const soon = new Date(now.getTime() + 45000);
   const plan = [];
   const exams = ctx.countdown.items
     .filter((e) => e.kind === 'exam' && !ctx.done[`cal:${e.title}|${e.startKey}`])
@@ -5877,14 +5965,15 @@ function reminderPlan(ctx, opts = {}) {
   }
   const seen = new Set();
   return plan
-    .filter((n) => n.at > soon && !seen.has(n.id) && seen.add(n.id))
+    .filter((n) => n.at > now && !seen.has(n.id) && seen.add(n.id))
     .sort((a, b) => a.at - b.at || a.id.localeCompare(b.id))
-    .slice(0, MAX_PLANNED);
+    .slice(0, MAX_PLANNED)
+    .map((n) => ({ ...n, sound: 'default' }));
 }
 
 // Changes only when something the user would see changes, so unchanged plans aren't rescheduled.
 function planSignature(plan) {
-  return plan.map((n) => `${n.id}|${n.at.toISOString()}|${n.title}|${n.body}`).join('\n');
+  return plan.map((n) => `${n.id}|${n.at.toISOString()}|${n.title}|${n.body}|${n.sound || ''}`).join('\n');
 }
 
 module.exports = { PREFIX, reminderPlan, planSignature };
@@ -6476,8 +6565,9 @@ const TABS = ['main', 'agenda', 'class', 'stocks', 'weather'];
 const TAB_MINUTES = 12; // an opened tab falls back to the main view after this long
 const KEEP_DONE_DAYS = 60;
 const UNDO_MINUTES = 10; // how long 復原 stays after ticking something off
+const TAP_SECONDS = 45; // a redraw this soon after a tap answers from the cache
 const NIGHT_END = 6 * 60; // the dim view lasts from midnight until 06:00
-const FLAGS = ['remindersOn', 'remindersAsked', 'locationOn', 'locationAsked', 'tapOpensApp', 'classicLarge'];
+const FLAGS = ['remindersOn', 'remindersAsked', 'locationOn', 'locationAsked', 'notifyAsked', 'notifyFailed', 'tapOpensApp', 'classicLarge'];
 
 function cleanState(raw, now) {
   const s = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
@@ -6489,10 +6579,14 @@ function cleanState(raw, now) {
   if (TABS.includes(s.tab) && tabAt && now - tabAt >= 0 && now - tabAt < TAB_MINUTES * 60000) Object.assign(out, { tab: s.tab, tabAt: tabAt.toISOString() });
   if (s.style && s.style.date === today && Number.isInteger(s.style.n)) out.style = { date: today, n: s.style.n };
   if (s.awake === today) out.awake = today;
+  const tapped = T.parseTime(s.tappedAt);
+  if (tapped && now - tapped >= 0 && now - tapped < TAP_SECONDS * 1000) out.tappedAt = s.tappedAt;
   if (s.play && s.play.date === today && Number.isInteger(s.play.n) && T.parseTime(s.play.at) && now - T.parseTime(s.play.at) < TAB_MINUTES * 60000) out.play = s.play;
   for (const [id, at] of Object.entries(s.done && typeof s.done === 'object' ? s.done : {})) {
     const t = T.parseTime(at);
-    if (t && now - t < KEEP_DONE_DAYS * T.DAY_MS) out.done[id] = at;
+    // Reminders are read from the iPhone every time, so there the tick only has to last as long as 復原:
+    // if completing it failed, or it repeats, it comes back.
+    if (t && now - t < (id.startsWith('rem:') ? UNDO_MINUTES * 60000 : KEEP_DONE_DAYS * T.DAY_MS)) out.done[id] = at;
   }
   const l = s.lastDone;
   const lastAt = l && T.parseTime(l.at);
@@ -7636,11 +7730,16 @@ function heroTile(ui, parent, h, env) {
 
 // ---------------------------------------------------------------- the ring
 
-/** What the ring says: { n, unit, icon, below } — below is null when the live timer goes there. */
+/**
+ * What the ring says: { n, unit, icon, below }. `timer` = the size of the live countdown inside the ring,
+ * so nothing standing still can contradict it; only from 10 hours on (too wide for the ring) it goes
+ * below (null) and the ring shows the hours.
+ */
 function ringText(h, now) {
   if (h.target) {
     const min = Math.max(0, Math.ceil((h.target - now) / 60000));
-    return min < 100 ? { n: String(min), unit: '分鐘', below: null } : { n: String(Math.round(min / 60)), unit: '小時', below: null };
+    if (min < 600) return { timer: min < 60 ? 17 : 12.5, below: h.verb };
+    return { n: String(Math.round(min / 60)), unit: '小時', below: null };
   }
   if (h.kind === 'term') return { n: String(Math.round(h.progress * 100)), unit: '%', below: '寒假過了' };
   if (h.days > 0) return { n: String(h.days), unit: '天', below: h.kind === 'class' ? h.day : h.unit || !h.when ? '倒數' : h.when };
@@ -7682,7 +7781,8 @@ function ringTile(ui, parent, h, env, m) {
   ui.tap(q, { url: h.url || env.link(h.tab) }, h.title);
   const s = ui.col(q, { h: RING.size });
   ui.fill(s);
-  if (t.icon) ui.centered(s, (x) => ui.icon(x, t.icon, 26, c(mood.ink)));
+  if (t.timer) ui.centered(s, (x) => ui.timer(x, h.target, env.now, t.timer, c('#FFFFFF'), { design: 'Rounded', weight: 'bold' }));
+  else if (t.icon) ui.centered(s, (x) => ui.icon(x, t.icon, 26, c(mood.ink)));
   else {
     ui.centered(s, (x) => ui.text(x, t.n, t.n.length > 2 ? 20 : 25, c('#FFFFFF'), { weight: 'bold', design: 'Rounded' }));
     ui.centered(s, (x) => ui.text(x, t.unit, 10.5, c('#FFFFFF', 0.66), { weight: 'medium' }));

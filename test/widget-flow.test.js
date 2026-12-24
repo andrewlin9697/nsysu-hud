@@ -3,6 +3,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('path');
+const T = require('../src/lib/time');
 const { bundle } = require('../scripts/bundle');
 const { runBundle } = require('../src/dev/run-bundle');
 const { widgetTexts, tapTargets } = require('../src/dev/fake-scriptable');
@@ -17,7 +18,7 @@ function phone(opts = {}) {
   const pendingNotifications = new Map();
   const events = opts.events || calendarEvents();
   const run = async (when, extra = {}) => {
-    const now = tp(when);
+    const now = extra.now || tp(when);
     const a = scenarioAdapter(now, opts.scenario || {});
     return runBundle({ code, now, runsInWidget: true, family: 'large', files, pendingNotifications, events, reminders: opts.reminders, location: opts.location, legacy: opts.legacy, fetch: (u) => a.fetch(u), ...extra });
   };
@@ -201,4 +202,135 @@ test('a style that throws: the original layout is shown and the reason is kept f
   assert.ok(rows.includes('上次有問題，請把這一頁截圖給 Claude'), rows.join('|'));
   const row = p.files['/Library/nsysu-hud-cache/last-run.json'];
   assert.match(JSON.parse(row.content).json.problem, /畫不出來：.*setAction/);
+});
+
+// --- found by the second review (2026-12-24)
+
+const FINAL = [{ title: '計算機程式 期末考', start: tp('2026-12-24 09:10'), end: tp('2026-12-24 12:00'), allDay: false }];
+const mine = (p) => [...p.pendingNotifications.values()].filter((n) => n.id.startsWith('nsysu-hud-r-'));
+
+test('class and exam reminders make a sound; the umbrella note stays quiet', async () => {
+  const p = phone({ events: FINAL });
+  await p.run('2026-12-21 08:00');
+  assert.ok(mine(p).length > 5);
+  assert.ok(mine(p).every((n) => n.sound === 'default'), JSON.stringify(mine(p)[0]));
+  assert.ok([...p.pendingNotifications.values()].filter((n) => !n.id.startsWith('nsysu-hud-r-')).every((n) => !n.sound));
+});
+
+test('a run seconds before a reminder is due leaves it alone', async () => {
+  const p = phone({ events: FINAL });
+  await p.run('2026-12-21 08:00');
+  const at = (t) => mine(p).filter((n) => n.at.getTime() === tp(t).getTime()).length;
+  assert.equal(at('2026-12-23 21:00'), 1);
+  for (const s of ['20:59:16', '20:59:40', '20:59:55', '20:59:59']) {
+    const r = await p.run('2026-12-23 20:59', { now: new Date(`2026-12-23T${s}+08:00`) });
+    assert.equal(at('2026-12-23 21:00'), 1, s);
+    assert.ok(!r.record.removed.some((id) => /eve-2026-12-24/.test(id)), s);
+  }
+});
+
+test('a slow picture download cut off by iOS is not counted as a crash', async () => {
+  const p = phone();
+  const never = async () => { let cut; const r = p.run('2026-10-22 10:35', { fetch: (u) => (/\/art\//.test(u) ? new Promise(() => {}) : scenarioAdapter(tp('2026-10-22 10:35')).fetch(u)) }); await Promise.race([r, new Promise((ok) => { cut = setTimeout(ok, 300); })]); clearTimeout(cut); };
+  await never();
+  await never();
+  const f = p.files['/Library/nsysu-hud-cache/render-guard.json'];
+  assert.ok(!f || JSON.parse(f.content).json.busy === false);
+});
+
+test('the redraw after a tap answers from the cache, even when everything has expired', async () => {
+  const p = phone();
+  await p.run('2026-10-22 08:00');
+  await p.tap('2026-10-22 11:00', 'tab:class');
+  const r = await p.run('2026-10-22 11:00');
+  assert.deepEqual(r.record.requests.filter((u) => !/\/art\//.test(u)), []);
+  assert.ok((await p.run('2026-10-22 11:15')).record.requests.length > 3); // the next regular refresh does fetch
+});
+
+test('a host that does not answer is left alone for ten minutes', async () => {
+  const p = phone();
+  await p.run('2026-10-22 08:00');
+  const down = { fetch: async (u) => { if (/open-meteo/.test(u)) throw new Error('timeout'); return scenarioAdapter(tp('2026-10-22 09:00')).fetch(u); } };
+  const asks = (r) => r.record.requests.filter((u) => /api\.open-meteo/.test(u)).length;
+  assert.ok(asks(await p.run('2026-10-22 09:00', down)) > 0);
+  assert.equal(asks(await p.run('2026-10-22 09:05', down)), 0);
+  assert.ok(asks(await p.run('2026-10-22 09:12', down)) > 0);
+});
+
+test('a reminder the iPhone would not complete stays in the list; a repeating one comes back', async () => {
+  const reminders = [{ id: 'R1', title: '倒垃圾', due: '2026-10-22T00:00:00+08:00' }];
+  const p = phone({ reminders, events: [] });
+  await p.open('2026-10-22 16:31');
+  reminders[0].locked = true; // saving it fails
+  await p.tap('2026-10-22 16:33', 'done:rem:R1');
+  assert.ok(!p.state().done['rem:R1']);
+  delete reminders[0].locked;
+  await p.tap('2026-10-22 16:34', 'done:rem:R1');
+  Object.assign(reminders[0], { done: false, due: '2026-10-23T00:00:00+08:00' }); // iOS moves a repeating one on
+  await p.tap('2026-10-22 17:00', 'tab:agenda');
+  assert.match(texts(await p.run('2026-10-22 17:00')), /倒垃圾/);
+});
+
+test('a position that never comes: the widget and the app work anyway', async () => {
+  const p = phone({ location: 'never', reminders: [] });
+  const app = await p.open('2026-12-28 10:00');
+  assert.ok(app.record.presented);
+  assert.equal(p.state().locationOn, false);
+  const f = '/Library/nsysu-hud-cache/state.json';
+  const e = JSON.parse(p.files[f].content);
+  p.files[f].content = JSON.stringify({ ...e, json: { ...e.json, locationOn: true } });
+  assert.equal((await p.run('2026-12-28 13:30')).record.completed, true);
+});
+
+test('the app asks for notifications once and says so when they are off', async () => {
+  const p = phone({ events: [], reminders: [] });
+  const first = await p.open('2027-01-20 10:00');
+  assert.ok(first.record.scheduled.some((n) => n.id === 'nsysu-hud-permission'));
+  assert.ok(![...p.pendingNotifications.keys()].includes('nsysu-hud-permission'));
+  assert.ok(!(await p.open('2027-01-20 10:05')).record.scheduled.some((n) => n.id === 'nsysu-hud-permission'));
+  const q = phone({ events: [], reminders: [] });
+  await q.open('2027-01-20 10:00', { notificationsDenied: true });
+  assert.ok(tabTitles(await q.open('2027-01-20 10:05', { queryParameters: { tab: 'settings' }, notificationsDenied: true })).includes('通知沒有打開'));
+});
+
+test('a version that crashes fetches the newest one for the next run, at most once an hour', async () => {
+  const p = phone();
+  const file = '/Library/NSYSU-HUD.js';
+  const broken = code.replace('function buildContext(now, cfg, data = {}) {', "function buildContext(now, cfg, data = {}) { throw new Error('壞掉的版本');");
+  assert.notEqual(broken, code);
+  let served = '// NSYSU-HUD fixed';
+  let downloads = 0;
+  const crash = (when) => p.run(when, { code: broken, runOpts: { path: file }, fetch: async (u) => { if (/dist\/NSYSU-HUD\.js/.test(u)) { downloads += 1; return { status: 200, body: served }; } return scenarioAdapter(tp(when)).fetch(u); } });
+  const r = await crash('2026-10-22 10:40');
+  assert.equal(r.record.completed, true); // the widget says what is wrong instead of staying blank
+  assert.match(texts(r), /壞掉的版本/);
+  assert.equal(p.files[file].content, served);
+  await crash('2026-10-22 10:55');
+  assert.equal(downloads, 1);
+  served = '// NSYSU-HUD cut off in the mid( {'; // not a complete program: the file on the phone stays
+  await crash('2026-10-22 11:45');
+  assert.equal(downloads, 2);
+  assert.equal(p.files[file].content, '// NSYSU-HUD fixed');
+});
+
+test('abroad: an all-day event and a reminder without a time stay on their day', async () => {
+  const { createScriptableAdapter } = require('../src/widget/adapter-scriptable');
+  const { createScriptableEnv } = require('../src/dev/fake-scriptable');
+  const before = process.env.TZ;
+  try {
+    for (const tz of ['Asia/Tokyo', 'Asia/Bangkok', 'America/Los_Angeles', 'Asia/Taipei']) {
+      process.env.TZ = tz;
+      const local = new Date(2027, 0, 29); // midnight on the phone
+      const sc = createScriptableEnv({ events: [{ title: '整天', start: local, end: new Date(2027, 0, 29, 23, 59, 59), allDay: true }], reminders: [{ id: 'a', title: '繳費', due: local.toISOString(), hasTime: false }] }).globals;
+      process.env.TZ = tz;
+      const a = createScriptableAdapter(sc);
+      const [e] = await a.calendarEvents(new Date(2027, 0, 1), new Date(2027, 1, 28));
+      assert.equal(e.start.getTime(), tp('2027-01-29 00:00').getTime(), tz);
+      assert.equal(T.dateKey(e.end), '2027-01-29', tz);
+      const [r] = await a.reminders(new Date(2027, 0, 1), new Date(2027, 1, 28));
+      assert.equal(T.dateKey(r.due), '2027-01-29', tz);
+    }
+  } finally {
+    process.env.TZ = before;
+  }
 });

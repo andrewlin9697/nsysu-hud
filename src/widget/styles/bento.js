@@ -117,11 +117,16 @@ function heroTile(ui, parent, h, env) {
 
 // ---------------------------------------------------------------- the ring
 
-/** What the ring says: { n, unit, icon, below } — below is null when the live timer goes there. */
+/**
+ * What the ring says: { n, unit, icon, below }. `timer` = the size of the live countdown inside the ring,
+ * so nothing standing still can contradict it; only from 10 hours on (too wide for the ring) it goes
+ * below (null) and the ring shows the hours.
+ */
 function ringText(h, now) {
   if (h.target) {
     const min = Math.max(0, Math.ceil((h.target - now) / 60000));
-    return min < 100 ? { n: String(min), unit: '分鐘', below: null } : { n: String(Math.round(min / 60)), unit: '小時', below: null };
+    if (min < 600) return { timer: min < 60 ? 17 : 12.5, below: h.verb };
+    return { n: String(Math.round(min / 60)), unit: '小時', below: null };
   }
   if (h.kind === 'term') return { n: String(Math.round(h.progress * 100)), unit: '%', below: '寒假過了' };
   if (h.days > 0) return { n: String(h.days), unit: '天', below: h.kind === 'class' ? h.day : h.unit || !h.when ? '倒數' : h.when };
@@ -163,7 +168,8 @@ function ringTile(ui, parent, h, env, m) {
   ui.tap(q, { url: h.url || env.link(h.tab) }, h.title);
   const s = ui.col(q, { h: RING.size });
   ui.fill(s);
-  if (t.icon) ui.centered(s, (x) => ui.icon(x, t.icon, 26, c(mood.ink)));
+  if (t.timer) ui.centered(s, (x) => ui.timer(x, h.target, env.now, t.timer, c('#FFFFFF'), { design: 'Rounded', weight: 'bold' }));
+  else if (t.icon) ui.centered(s, (x) => ui.icon(x, t.icon, 26, c(mood.ink)));
   else {
     ui.centered(s, (x) => ui.text(x, t.n, t.n.length > 2 ? 20 : 25, c('#FFFFFF'), { weight: 'bold', design: 'Rounded' }));
     ui.centered(s, (x) => ui.text(x, t.unit, 10.5, c('#FFFFFF', 0.66), { weight: 'medium' }));

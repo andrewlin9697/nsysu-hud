@@ -2,13 +2,29 @@
 // The only place that touches Scriptable's I/O APIs (Request, FileManager, CalendarEvent,
 // Notification). Node tests use src/dev/fake-adapter.js with the same shape instead.
 
+const T = require('../lib/time');
 const { isSkippedCalendar } = require('./countdown');
+
+// All-day events and reminders without a time are midnight on the phone's own clock. Abroad that is
+// another moment than midnight in Taiwan, so they are moved there to stay on their day.
+function sameDayInTaipei(d) {
+  if (!d) return d;
+  const midnight = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+  const key = `${d.getFullYear()}-${T.pad2(d.getMonth() + 1)}-${T.pad2(d.getDate())}`;
+  return new Date(T.at(key, '00:00').getTime() + (d.getTime() - midnight.getTime()));
+}
 
 function createScriptableAdapter(sc) {
   const fm = sc.FileManager.local();
   const dir = fm.joinPath(fm.libraryDirectory(), 'nsysu-hud-cache');
   if (!fm.fileExists(dir)) fm.createDirectory(dir, true);
   const artDir = fm.joinPath(dir, 'art');
+  // Gives up after `ms`, so one system call that never answers can't hold everything up.
+  const within = (promise, ms, what) => (!sc.Timer ? promise : new Promise((resolve, reject) => {
+    const timer = sc.Timer.schedule(ms, false, () => reject(new Error(`${what}太久沒有回應`)));
+    const done = (fn) => (v) => { timer.invalidate(); fn(v); };
+    Promise.resolve(promise).then(done(resolve), done(reject));
+  }));
   const file = (key) => fm.joinPath(dir, `${key.replace(/[^a-z0-9_-]/gi, '_')}.json`);
 
   return {
@@ -46,8 +62,8 @@ function createScriptableAdapter(sc) {
       const events = await sc.CalendarEvent.between(start, end, calendars);
       return events.map((e) => ({
         title: e.title,
-        start: e.startDate,
-        end: e.endDate,
+        start: e.isAllDay ? sameDayInTaipei(e.startDate) : e.startDate,
+        end: e.isAllDay ? sameDayInTaipei(e.endDate) : e.endDate,
         allDay: e.isAllDay,
         location: e.location || null,
         notes: e.notes || null,
@@ -80,7 +96,7 @@ function createScriptableAdapter(sc) {
     // Unfinished iPhone reminders due from a month ago until the end of tomorrow.
     async reminders(from, to) {
       const list = await sc.Reminder.incompleteDueBetween(from, to);
-      return list.map((r) => ({ id: r.identifier, title: r.title, due: r.dueDate, hasTime: r.dueDateIncludesTime, list: r.calendar ? r.calendar.title : null }));
+      return list.map((r) => ({ id: r.identifier, title: r.title, due: r.dueDateIncludesTime ? r.dueDate : sameDayInTaipei(r.dueDate), hasTime: r.dueDateIncludesTime, list: r.calendar ? r.calendar.title : null }));
     },
 
     // done = true ticks a reminder off, false brings it back.
@@ -94,14 +110,14 @@ function createScriptableAdapter(sc) {
     },
 
     // Rough position only (about 3 km), and only while the winter-break weather needs it.
-    async location() {
+    async location(opts = {}) {
       sc.Location.setAccuracyToThreeKilometers();
-      const at = await sc.Location.current();
+      const at = await within(sc.Location.current(), opts.timeout || 6000, '位置');
       const lat = Math.round(at.latitude * 100) / 100;
       const lng = Math.round(at.longitude * 100) / 100;
       let name = null;
       try {
-        const g = (await sc.Location.reverseGeocode(lat, lng, 'zh_TW'))[0];
+        const g = (await within(sc.Location.reverseGeocode(lat, lng, 'zh_TW'), 4000, '地名'))[0];
         name = (g && (g.locality || g.subAdministrativeArea || g.administrativeArea)) || null;
       } catch (e) {
         // the name is only a label
@@ -109,15 +125,23 @@ function createScriptableAdapter(sc) {
       return { lat, lng, name };
     },
 
-    // Replaces every pending notification whose id starts with `prefix` by the given plan.
-    async replaceNotifications(prefix, plan) {
-      const old = (await sc.Notification.allPending()).map((n) => n.identifier).filter((id) => String(id).startsWith(prefix));
-      if (old.length) await sc.Notification.removePending(old);
-      for (const n of plan) await this.scheduleNotification(n);
+    async pendingIds(prefix) {
+      return (await sc.Notification.allPending()).map((n) => String(n.identifier)).filter((id) => id.startsWith(prefix));
     },
 
-    async pendingCount(prefix) {
-      return (await sc.Notification.allPending()).filter((n) => String(n.identifier).startsWith(prefix)).length;
+    async cancelNotifications(ids) {
+      await sc.Notification.removePending(ids);
+    },
+
+    // iOS asks for permission when the first notification is scheduled, and only inside the app.
+    async askNotifications() {
+      const note = new sc.Notification();
+      note.identifier = 'nsysu-hud-permission';
+      note.title = 'NSYSU HUD';
+      note.body = '提醒已經準備好';
+      note.setTriggerDate(new Date(Date.now() + 30 * T.DAY_MS));
+      await note.schedule();
+      await sc.Notification.removePending([note.identifier]);
     },
 
     async scheduleNotification(n) {
@@ -127,6 +151,7 @@ function createScriptableAdapter(sc) {
       note.body = n.body;
       note.threadIdentifier = 'nsysu-hud';
       if (n.url) note.openURL = n.url;
+      if (n.sound) note.sound = n.sound; // silent without it: a phone in a pocket wouldn't even buzz
       note.setTriggerDate(n.at);
       await note.schedule();
     },
