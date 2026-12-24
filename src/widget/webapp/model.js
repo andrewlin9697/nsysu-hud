@@ -131,7 +131,7 @@ function heroModel(ctx, raw) {
   return {
     kind: h.kind, id: h.id, icon: iconOf(h.kind), label: h.label, title: h.course && inClass ? h.course.name : h.title || h.name, big: h.big, unit: h.unit, tone: toneOf(h.color), place: h.place, note: h.placeNote,
     when: h.kind === 'now' || h.kind === 'free' ? null : T.mdw(day),
-    at, verb: h.verb, from: at && p < 1 ? Math.round(at - (at - now) / (1 - p)) : null, p, bar: h.progressLabel || '',
+    at, verb: h.verb, from: at && p < 1 ? Math.round(at - (at - now) / (1 - p)) : null, p, bar: at || h.kind !== 'exam' ? h.progressLabel || '' : h.days > 0 ? `還有 ${h.days} 天` : '就是今天',
     tick: !!h.id && !NO_TICK.has(h.kind) && !FIXED.has(h.id), url: isWeb(h.url), course: h.course && inClass ? h.course.id : null,
     rows: [['時間', e ? rangeOf(e) : `${T.mdw(day)}${/^\d{1,2}:\d{2}$/.test(h.big) ? h.big : ''}`], ['地點', placeText(h.place, h.placeNote)], ['行事曆', e && e.calendar]].filter((r) => r[1]),
     notes: notesOf(e),

@@ -191,6 +191,7 @@ module.exports = function client(win, K, D, V, boot) {
   let Y = 0; // how far the open sheet is pulled down
   let H = 1;
   let stop = () => {};
+  let glide = () => {};
   function setY(y) {
     Y = y;
     const p = clamp(1 - y / H, 0, 1);
@@ -216,11 +217,15 @@ module.exports = function client(win, K, D, V, boot) {
     const x0 = strip() ? strip().scrollLeft : 0;
     put($('body'), v.parts);
     fields();
-    if (strip()) { // the days stay where they were, unless another one was chosen
-      const el = strip();
-      el.scrollLeft = x0;
+    const el = strip();
+    if (el) { // the days stay where they were, and glide along when another one is chosen
+      if (el.scrollLeft !== x0) el.scrollLeft = x0;
       const on = el.querySelector('.on');
-      if (on && S.day !== S.form.key) el.scrollTo({ left: on.offsetLeft - (el.clientWidth - on.offsetWidth) / 2, behavior: calm ? 'auto' : 'smooth' });
+      if (on && S.day !== S.form.key) {
+        const to = clamp(on.offsetLeft - (el.clientWidth - on.offsetWidth) / 2, 0, el.scrollWidth - el.clientWidth);
+        glide();
+        glide = spring(x0, to, 0, (x) => { if (strip()) strip().scrollLeft = x; });
+      }
       S.day = S.form.key;
     }
     tick($('body'));

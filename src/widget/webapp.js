@@ -3,19 +3,20 @@
 // app.js (which stays as the fallback). This file loads the page, sends it the data and does what its
 // buttons ask for. The page itself is in webapp/.
 
-const { appModel, bikeModel } = require('./webapp/model');
-const { pageHtml, json } = require('./webapp/page');
-
 const BASE = 'https://hud.local/';
 const LOAD_MS = 12000; // a page that isn't there by then never comes: main.js opens the list instead
 const LAST_MS = 6000; // closing the page still lets a change that has just been made finish
 
 function createWebApp(deps) {
+  // Here and not above: the widget itself never needs the page.
+  const { appModel, bikeModel } = require('./webapp/model');
+  const { pageHtml, json } = require('./webapp/page');
   const { sc } = deps;
   let wv = null;
   let open = false;
   let changes = Promise.resolve();
   const sent = new Set();
+  const asked = new Map();
 
   const pause = (ms) => new Promise((done) => { if (sc.Timer) sc.Timer.schedule(ms, false, () => done()); else done(); });
   const within = (p, ms, what) => Promise.race([p, pause(ms).then(() => { throw new Error(what); })]);
@@ -37,17 +38,18 @@ function createWebApp(deps) {
     }
   };
 
+  // Each file is asked for once; what couldn't be had is asked for again next time.
+  const picture = (file) => {
+    if (!asked.has(file)) asked.set(file, Promise.resolve().then(() => deps.picture(file)).then((uri) => { if (!uri) asked.delete(file); return uri || null; }, () => { asked.delete(file); return null; }));
+    return asked.get(file);
+  };
   async function pictures(m) {
     for (const file of [m.style.art.back, m.style.art.front]) {
       if (!file || sent.has(file) || !open) continue;
+      const uri = await picture(file); // null without network: the drawn scene stays
+      if (!uri || sent.has(file)) continue;
       sent.add(file);
-      try {
-        const uri = await deps.picture(file);
-        if (uri) await tell('picture', file, uri);
-        else sent.delete(file);
-      } catch (e) {
-        sent.delete(file); // no network: the drawn scene stays, the next update asks again
-      }
+      await tell('picture', file, uri);
     }
   }
 
@@ -132,7 +134,7 @@ function createWebApp(deps) {
     const m = model();
     const file = m.style.art.back;
     // The picture usually lies on the phone: then it is there from the first frame on.
-    const uri = file && deps.picture ? await Promise.race([Promise.resolve(deps.picture(file)).catch(() => null), pause(700).then(() => null)]) : null;
+    const uri = file ? await Promise.race([picture(file), pause(700).then(() => null)]) : null;
     if (uri) sent.add(file);
     wv = new sc.WebView();
     let loaded = false;

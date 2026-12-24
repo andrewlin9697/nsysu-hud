@@ -320,6 +320,26 @@ test('a page that can’t be shown rejects loaded and present, so main.js can op
   await assert.rejects(broken.app.loaded, /沒有資料/);
 });
 
+test('the picture of the day comes along with the page, or later; no file is asked for twice', async () => {
+  const asked = [];
+  const slow = await launch({ style: 'rpg', deps: { picture: async (f) => { asked.push(f); await tick(30); return `data:image/png;base64,${f}`; } } });
+  await slow.app.loaded;
+  slow.app.render();
+  const sheet = () => slow.view().dom.document.getElementById('pics').sheet.cssRules.join();
+  await until(() => /pic-rpg-bg-[a-z]+-png/.test(sheet()) && /pic-rpg-(?!bg)[a-z-]+-png/.test(sheet()), 'both pictures');
+  assert.equal(new Set(asked).size, asked.length);
+  slow.view().close();
+  await slow.done;
+  let n = 0;
+  const none = await launch({ style: 'aurora', deps: { picture: async () => { n += 1; if (n < 3) throw new Error('沒有網路'); return 'data:image/jpeg;base64,x'; } } });
+  await none.app.loaded;
+  await until(() => n === 2, 'tried');
+  none.app.render(); // the next update asks again
+  await until(() => none.view().dom.document.getElementById('pics').sheet.cssRules.length === 1, 'there after all');
+  none.view().close();
+  await none.done;
+});
+
 test('closing right after a tap still finishes the change', async () => {
   let saved = false;
   const x = await launch({ deps: { act: async () => { await tick(40); saved = true; } } });
