@@ -211,7 +211,7 @@ function rowsFor(ctx, key) {
   if (second.some((p) => !p.point)) add('clash', '撞期', 'agenda', 78, second);
   else if (second.length) add('point', '提醒', 'agenda', second.every((p) => p.weak) ? 47 : 76, second);
   if (!classes.length && !exams.length && !info.classDay) {
-    const why = info.holiday || (info.winterBreak ? `寒假第 ${T.diffDays(ctx.cfg.semester.winterBreakStart, key) + 1} 天` : info.weekend ? '週末' : info.beforeStart ? '還沒開學' : null);
+    const why = info.holiday || (info.winterBreak ? `${ctx.breakName}第 ${T.diffDays(ctx.cfg.semester.winterBreakStart, key) + 1} 天` : info.weekend ? '週末' : info.beforeStart ? '還沒開學' : null);
     if (why) add('off', '放假', 'agenda', 60, [{ a: 0, b: 24 * HOUR, label: why, allDay: true }]);
   }
   if (allDay.length) add('allday', '全天', 'agenda', 58, [{ a: 0, b: 24 * HOUR, label: allDay.map((e) => e.label).join('、'), allDay: true, ids: allDay.map((e) => e.id) }]);

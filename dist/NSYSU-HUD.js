@@ -1,12 +1,16 @@
-// NSYSU-HUD 主程式 v1.0.0（build 8bc879d30a）
+// NSYSU-HUD 主程式 v1.0.0（build dc7a882d19）
 // 這個檔案是 `npm run build` 自動產生的，請不要直接修改；原始碼在 src/。
 // 安裝：只要把 install/HUD-Loader.js 貼到 Scriptable，它會自動下載並每天更新這個檔案。
 // https://github.com/andrewlin9697/nsysu-hud
 'use strict';
-const __HUD_BUILD__ = {"version":"1.0.0","hash":"8bc879d30a"};
+const __HUD_BUILD__ = {"version":"1.0.0","hash":"dc7a882d19"};
 const __HUD_MODULES__ = {
 "config/campus.json": [function (module, exports, require) {
 module.exports = {"_source":"大樓代號：教務處「各學院教室平面圖」https://oaa.nsysu.edu.tw/p/412-1003-27076.php（2026-12-25 查證：西SW 在圖資 10 樓、醫IL 在圖資 3 樓和 9 樓）。走路距離：Overture Maps 2026-12-16 的校園人行道與階梯（內含 OpenStreetMap，ODbL），以每分鐘 75 公尺、階梯加倍計算，再加進出大樓的時間。例如武嶺到電資大樓約 620 公尺，其中階梯 106 公尺。","_note":"walk 是走路分鐘數的預設值，在 App 的「設定」可以選宿舍、逐棟調整。spareMinutes 是提早多久叫你出門。翠亨各棟離電資大樓從 200 到 780 公尺都有，先取中間值。","dorms":{"wuling":"武嶺山莊","cuiheng":"翠亨山莊"},"defaultDorm":"wuling","spareMinutes":3,"buildings":{"EC":{"name":"電資大樓","codes":["工EC"],"walk":{"wuling":9,"cuiheng":6}},"CM":{"name":"管理學院","codes":["管CM"],"walk":{"wuling":8,"cuiheng":9}},"SS":{"name":"社科院","codes":["社SS"],"walk":{"wuling":8,"cuiheng":9}},"IL":{"name":"圖資大樓","codes":["醫IL","圖IL","圖資"],"walk":{"wuling":7,"cuiheng":8}},"SW":{"name":"圖資 10 樓","codes":["西SW"],"walk":{"wuling":10,"cuiheng":11}},"SC":{"name":"理學院","codes":["理SC","理PH","理CH","理BI","工MS"],"walk":{"wuling":9,"cuiheng":7}},"EN":{"name":"機電大樓","codes":["工EN","工EV"],"walk":{"wuling":8,"cuiheng":8}},"GE":{"name":"通識中心","codes":["通GE"],"walk":{"wuling":5,"cuiheng":11}},"MA":{"name":"海科院","codes":["海MA","海MB","海ME"],"walk":{"wuling":7,"cuiheng":14}},"IR":{"name":"國研大樓","codes":["國IR"],"walk":{"wuling":12,"cuiheng":10}},"LA":{"name":"文學院","codes":["文LA"],"walk":{"wuling":13,"cuiheng":19}},"FA":{"name":"藝術大樓","codes":["文FA"],"walk":{"wuling":10,"cuiheng":18}},"GM":{"name":"體育館","codes":["體GM","體育館"],"walk":{"wuling":11,"cuiheng":10}}}};
+}, {}],
+
+"config/courses-next.json": [function (module, exports, require) {
+module.exports = {"_source":"還沒設定。選完課後到 GitHub 的 Actions →「設定課表」貼上課號，或把課號給 Claude，教室和時間會從 NSYSU-OpenDev 的課程資料自動帶入。","semester":"1152","courses":[]};
 }, {}],
 
 "config/courses.json": [function (module, exports, require) {
@@ -23,6 +27,10 @@ module.exports = {"name":"中山大學（西子灣）","lat":22.627,"lng":120.26
 
 "config/macro-events.json": [function (module, exports, require) {
 module.exports = {"_note":"美股大事。at 為台北時間（+08:00），已依美東夏令／冬令時間換算。confirmed=false 表示日期為預估，公司正式公布後要更新。","_sources":["FOMC: https://fedratecalc.com/fomc-meeting-schedule/ （Fed 公布之 2026 與 2027 暫定日程；決議 14:00 ET）","CPI: https://www.bls.gov/schedule/news_release/cpi.htm （08:30 ET）","NVIDIA: https://days.to/nvidia-earnings （預估，尚未官方確認；17:00 ET）"],"events":[{"type":"FOMC","title":"聯準會利率決議","at":"2026-10-29T02:00:00+08:00","confirmed":true},{"type":"CPI","title":"美國 CPI（10 月）","at":"2026-11-10T21:30:00+08:00","confirmed":true},{"type":"EARNINGS","title":"輝達財報（FY27 Q3）","at":"2026-11-19T06:00:00+08:00","confirmed":false},{"type":"FOMC","title":"聯準會利率決議（含經濟預測）","at":"2026-12-10T03:00:00+08:00","confirmed":true},{"type":"CPI","title":"美國 CPI（11 月）","at":"2026-12-10T21:30:00+08:00","confirmed":true},{"type":"CPI","title":"美國 CPI（12 月）","at":"2027-01-13T21:30:00+08:00","confirmed":true},{"type":"FOMC","title":"聯準會利率決議","at":"2027-01-28T03:00:00+08:00","confirmed":true},{"type":"CPI","title":"美國 CPI（1 月）","at":"2027-02-11T21:30:00+08:00","confirmed":true},{"type":"CPI","title":"美國 CPI（2 月）","at":"2027-03-10T21:30:00+08:00","confirmed":true},{"type":"FOMC","title":"聯準會利率決議（含經濟預測）","at":"2027-03-18T02:00:00+08:00","confirmed":true},{"type":"CPI","title":"美國 CPI（3 月）","at":"2027-04-13T20:30:00+08:00","confirmed":true},{"type":"FOMC","title":"聯準會利率決議","at":"2027-04-29T02:00:00+08:00","confirmed":true},{"type":"CPI","title":"美國 CPI（4 月）","at":"2027-05-12T20:30:00+08:00","confirmed":true},{"type":"FOMC","title":"聯準會利率決議（含經濟預測）","at":"2027-06-10T02:00:00+08:00","confirmed":true},{"type":"CPI","title":"美國 CPI（5 月）","at":"2027-06-10T20:30:00+08:00","confirmed":true}]};
+}, {}],
+
+"config/semester-next.json": [function (module, exports, require) {
+module.exports = {"_source":"中山大學教務處 115 學年度行事曆中文版 ICAL（115.12.24 更新），https://oaa.nsysu.edu.tw/p/406-1003-388410,r1896.php，2026-12-25 逐條核對。選課異常處理、棄選、暑期選課在行事曆上標「暫訂」。116 學年度的開學日還沒公布，公布後加一行 nextSemesterStart。","_note":"開學日（classesStart）0 點起自動換成這一份，不用改別的地方。課表在 courses-next.json。","semester":"1152","classesStart":"2027-02-22","midtermWeek":{"start":"2027-04-12","end":"2027-04-16","note":"期中考試（授課教師另有規定者依其規定）"},"finalWeek":{"start":"2027-06-07","end":"2027-06-11","note":"期末考試"},"breakName":"暑假","winterBreakStart":"2027-06-14","semesterEnd":"2027-07-31","noClassDays":[{"date":"2027-02-28","name":"和平紀念日放假"},{"date":"2027-03-01","name":"和平紀念日補假"},{"date":"2027-04-04","name":"兒童節放假"},{"date":"2027-04-05","name":"清明節放假"},{"date":"2027-04-06","name":"兒童節補假"},{"date":"2027-04-30","name":"勞動節補假"},{"date":"2027-05-01","name":"勞動節放假"},{"date":"2027-06-09","name":"端午節放假"}],"_keyDatesSource":"選課 加退選二：教務處 115-2 學生選課須知（2026-12-24 公布）。其他：上面那份行事曆。","keyDates":[{"start":"2027-01-15","end":"2027-02-22","name":"繳學雜費","url":"https://tfstu.nsysu.edu.tw/tfstu/tfstu_login2.asp"},{"start":"2027-02-24","time":"09:00","end":"2027-02-26","endTime":"22:00","result":"2027-03-02 14:00","name":"選課 加退選二","remind":true,"url":"https://selcrs.nsysu.edu.tw/"},{"start":"2027-03-03","end":"2027-03-08","name":"選課異常處理","tentative":true,"url":"https://selcrs.nsysu.edu.tw/"},{"start":"2027-04-29","end":"2027-05-07","name":"課程棄選","tentative":true,"url":"https://selcrs.nsysu.edu.tw/"},{"start":"2027-06-07","end":"2027-07-05","name":"暑期課程選課","tentative":true,"url":"https://selcrs.nsysu.edu.tw/"}]};
 }, {}],
 
 "config/semester.json": [function (module, exports, require) {
@@ -119,6 +127,30 @@ module.exports = {
   reminderLine,
 };
 }, {"./time":"src/lib/time.js"}],
+
+"src/lib/term.js": [function (module, exports, require) {
+'use strict';
+// The school year has two sets of files: courses / semester for the running term and courses-next /
+// semester-next for the following one. The next one takes over at midnight of its first day, and is
+// attached to the running one before that, so that Sunday evening already knows Monday's first class.
+
+/**
+ * cfg: { courses, semester, nextCourses?, nextSemester? }, key: today
+ * → { courses, semester }, each with `.next` while the following term is still ahead
+ */
+function terms(cfg, key) {
+  const n = cfg.nextSemester;
+  if (!n || !/^\d{4}-\d{2}-\d{2}$/.test(String(n.classesStart || '')) || n.semester === (cfg.semester || {}).semester) return { courses: cfg.courses, semester: cfg.semester };
+  const list = (cfg.nextCourses && Array.isArray(cfg.nextCourses.courses) && cfg.nextCourses.semester === n.semester && cfg.nextCourses.courses) || [];
+  const base = cfg.courses || {};
+  const courses = { periods: base.periods || {}, ...(cfg.nextCourses || {}), courses: list };
+  const semester = { ...n, noTimetable: !list.length };
+  if (key >= n.classesStart) return { courses, semester };
+  return { courses: { ...base, next: courses }, semester: { ...(cfg.semester || {}), next: semester } };
+}
+
+module.exports = { terms };
+}, {}],
 
 "src/lib/time.js": [function (module, exports, require) {
 'use strict';
@@ -307,6 +339,7 @@ function upcomingSessions(feed, now, days = 14) {
         location: e.location || null,
         avail: Number.isFinite(e.avail) ? e.avail : null,
         conflict: e.conflict || null,
+        declined: e.declined === true,
         startAt,
         openAt,
       };
@@ -315,9 +348,9 @@ function upcomingSessions(feed, now, days = 14) {
     .sort((a, b) => a.startAt - b.startAt);
 }
 
-// Can the user actually go: no class clash and not known to be full.
+// Can (and will) the user go: no class clash, not known to be full, not refused.
 function attendable(s) {
-  return !s.conflict && s.avail !== 0;
+  return !s.conflict && !s.declined && s.avail !== 0;
 }
 
 // Next attendable session on a given day.
@@ -329,7 +362,7 @@ function sessionOn(feed, now, dateKey) {
 function nextOpening(feed, now, hours = 24) {
   const until = now.getTime() + hours * 3600000;
   return upcomingSessions(feed, now, 14)
-    .filter((s) => s.openAt && s.openAt > now && s.openAt.getTime() <= until && !s.conflict)
+    .filter((s) => s.openAt && s.openAt > now && s.openAt.getTime() <= until && !s.conflict && !s.declined)
     .sort((a, b) => a.openAt - b.openAt)[0] || null;
 }
 
@@ -1010,7 +1043,7 @@ function createApp(deps) {
     for (const s of a.upcoming) {
       const opened = !s.openAt || s.openAt <= ctx.now;
       const when = `${T.mdw(s.dateKey)}${s.start}${s.end ? `–${s.end}` : ''}`;
-      const extra = s.conflict ? `跟「${s.conflict}」衝堂` : opened ? '' : `${T.mdw(T.dateKey(s.openAt))}${T.hm(s.openAt)} 開放預約`;
+      const extra = s.declined ? '這次不去' : s.conflict ? `跟「${s.conflict}」衝堂` : opened ? '' : `${T.mdw(T.dateKey(s.openAt))}${T.hm(s.openAt)} 開放預約`;
       item({
         title: s.name,
         subtitle: [when, s.location, extra].filter(Boolean).join(' · '),
@@ -1300,8 +1333,10 @@ module.exports = {
   styles: require('../../config/styles.json'),
   campus: require('../../config/campus.json'),
   foods: require('../../config/foods.json'),
+  'courses-next': require('../../config/courses-next.json'),
+  'semester-next': require('../../config/semester-next.json'),
 };
-}, {"../../config/courses.json":"config/courses.json","../../config/semester.json":"config/semester.json","../../config/location.json":"config/location.json","../../config/watchlist.json":"config/watchlist.json","../../config/macro-events.json":"config/macro-events.json","../../config/youbike.json":"config/youbike.json","../../config/styles.json":"config/styles.json","../../config/campus.json":"config/campus.json","../../config/foods.json":"config/foods.json"}],
+}, {"../../config/courses.json":"config/courses.json","../../config/semester.json":"config/semester.json","../../config/location.json":"config/location.json","../../config/watchlist.json":"config/watchlist.json","../../config/macro-events.json":"config/macro-events.json","../../config/youbike.json":"config/youbike.json","../../config/styles.json":"config/styles.json","../../config/campus.json":"config/campus.json","../../config/foods.json":"config/foods.json","../../config/courses-next.json":"config/courses-next.json","../../config/semester-next.json":"config/semester-next.json"}],
 
 "src/widget/constants.js": [function (module, exports, require) {
 'use strict';
@@ -1316,7 +1351,7 @@ module.exports = {
   PAGES_BASE,
   BUNDLE_URL: `${RAW_BASE}/dist/NSYSU-HUD.js`,
   REPO_URL: `https://github.com/${REPO}`,
-  CONFIG_NAMES: ['courses', 'semester', 'location', 'watchlist', 'macro-events', 'youbike', 'styles', 'campus', 'foods'],
+  CONFIG_NAMES: ['courses', 'semester', 'location', 'watchlist', 'macro-events', 'youbike', 'styles', 'campus', 'foods', 'courses-next', 'semester-next'],
   CONFIG_TTL_MIN: 6 * 60,
 };
 }, {}],
@@ -1327,7 +1362,7 @@ module.exports = {
 
 const T = require('../lib/time');
 const M = require('../lib/macro');
-const { dayInfo, termProgress } = require('./semester');
+const { dayInfo, termProgress, breakNameOf } = require('./semester');
 const S = require('./schedule');
 const C = require('./countdown');
 const W = require('./weather');
@@ -1483,6 +1518,7 @@ function buildContext(now, cfg, data = {}) {
     courses,
     status,
     todayInfo,
+    breakName: breakNameOf(sem),
     tomorrowInfo,
     nextInfo,
     countdown: { items, alerts, error: calendar.error || null },
@@ -1678,6 +1714,7 @@ const K = require('./stocks');
 const F = require('./feeds');
 const C = require('./constants');
 const DEFAULTS = require('./config-defaults');
+const { terms } = require('../lib/term');
 const { dayInfo } = require('./semester');
 
 function ageMinutes(entry, now) {
@@ -1746,8 +1783,7 @@ async function loadConfig(adapter, opts = {}) {
     sources[name] = r.json ? (r.fromCache ? 'cache' : 'network') : 'builtin';
   }));
   return {
-    courses: cfg.courses,
-    semester: cfg.semester,
+    ...terms({ courses: cfg.courses, semester: cfg.semester, nextCourses: cfg['courses-next'], nextSemester: cfg['semester-next'] }, T.dateKey(adapter.now())),
     location: cfg.location,
     watchlist: cfg.watchlist,
     macro: cfg['macro-events'],
@@ -1868,7 +1904,7 @@ async function loadLiveYoubike(adapter, cfg, opts = {}) {
 }
 
 module.exports = { cachedJson, loadConfig, loadWidgetData, loadLiveYoubike, loadCalendar, stockTtl };
-}, {"../lib/time":"src/lib/time.js","./stocks":"src/widget/stocks.js","./feeds":"src/widget/feeds.js","./constants":"src/widget/constants.js","./config-defaults":"src/widget/config-defaults.js","./semester":"src/widget/semester.js"}],
+}, {"../lib/time":"src/lib/time.js","./stocks":"src/widget/stocks.js","./feeds":"src/widget/feeds.js","./constants":"src/widget/constants.js","./config-defaults":"src/widget/config-defaults.js","../lib/term":"src/lib/term.js","./semester":"src/widget/semester.js"}],
 
 "src/widget/draw.js": [function (module, exports, require) {
 'use strict';
@@ -2413,8 +2449,8 @@ function termHero(ctx) {
   const day1 = sem.winterBreakStart ? T.diffDays(sem.winterBreakStart, ctx.today) + 1 : 1;
   const total = sem.winterBreakStart ? T.diffDays(sem.winterBreakStart, sem.nextSemesterStart) : 56;
   return hero({
-    kind: 'term', id: 'date:term', label: `寒假第 ${day1} 天`, name: days === 1 ? '明天開學' : '開學', big: String(days), unit: '天', day: dayWord(days), when: T.mdw(sem.nextSemesterStart), color: 'blue', icon: 'flag.fill', days, tab: 'agenda',
-    progress: Math.min(1, Math.max(0, (day1 - 1) / total)), progressLabel: `寒假過了 ${Math.round(Math.min(1, Math.max(0, (day1 - 1) / total)) * 100)}%`,
+    kind: 'term', id: 'date:term', label: `${ctx.breakName}第 ${day1} 天`, name: days === 1 ? '明天開學' : '開學', big: String(days), unit: '天', day: dayWord(days), when: T.mdw(sem.nextSemesterStart), color: 'blue', icon: 'flag.fill', days, tab: 'agenda',
+    progress: Math.min(1, Math.max(0, (day1 - 1) / total)), progressLabel: `${ctx.breakName}過了 ${Math.round(Math.min(1, Math.max(0, (day1 - 1) / total)) * 100)}%`,
   }, ctx);
 }
 
@@ -3106,7 +3142,7 @@ function tomorrowSection(ctx) {
   const winter = info.winterBreak || (ctx.nextInfo && ctx.nextInfo.winterBreak);
   if (!info.classDay && info.offLabel && !(info.weekend && !n)) {
     const next = ctx.cfg.semester && ctx.cfg.semester.nextSemesterStart;
-    const text = info.winterBreak && !ctx.todayInfo.winterBreak ? `明天開始放寒假${next ? `（${T.md(next)} 開學）` : ''}`
+    const text = info.winterBreak && !ctx.todayInfo.winterBreak ? `明天開始放${ctx.breakName}${next ? `（${T.md(next)} 開學）` : ''}`
       : info.winterBreak ? null : info.weekend ? '明天是週末' : `明天放假：${info.offLabel}`;
     if (text) rows.push(row({ icon: 'calendar', iconColor: 'secondary', left: [seg(text, 'secondary')] }));
   }
@@ -3518,7 +3554,7 @@ function nextHoliday(ctx) {
   for (let i = 1; i <= 120; i++) {
     const key = T.addDays(ctx.today, i);
     const d = dayInfo(key, sem);
-    if (d.winterBreak && !ctx.todayInfo.winterBreak) return { key, name: '寒假', days: i };
+    if (d.winterBreak && !ctx.todayInfo.winterBreak) return { key, name: d.breakName, days: i, long: true };
     if (d.holiday && !ctx.todayInfo.winterBreak) return { key, name: d.holiday.replace(/(?:紀念日)?(?:補假|放假)$/, ''), days: i };
   }
   return null;
@@ -3538,9 +3574,9 @@ function circleContent(ctx, param) {
   const f = ctx.focus;
   const h = f.hero;
   const p = String(param || '').trim();
-  if (/放假|寒假|假/.test(p)) {
+  if (/假/.test(p)) {
     const n = nextHoliday(ctx);
-    if (n) return { value: Math.max(0.02, 1 - n.days / 60), big: String(n.days), small: n.name === '寒假' ? '天寒假' : '天放假', name: n.name };
+    if (n) return { value: Math.max(0.02, 1 - n.days / 60), big: String(n.days), small: n.long ? `天${n.name}` : '天放假', name: n.name };
   }
   if (/開學/.test(p) && ctx.cfg.semester && ctx.cfg.semester.nextSemesterStart > ctx.today) {
     const days = T.diffDays(ctx.today, ctx.cfg.semester.nextSemesterStart);
@@ -4407,7 +4443,7 @@ module.exports = { rocDate, parseEx, parseHolidays, revenueDue, marketEvents };
 // Pure function so every boundary can be unit-tested with fixed times.
 
 const T = require('../lib/time');
-const { dayInfo } = require('./semester');
+const { dayInfo, breakNameOf } = require('./semester');
 const { blocksForDate } = require('./schedule');
 
 const MODES = {
@@ -4434,7 +4470,7 @@ function selectMode(now, coursesCfg, sem) {
   // Late night and evening apply every day (Sunday evening needs "tomorrow's first class" too).
   if (t < MORNING_START) return pick('latenight', '00:00–06:00');
   if (t >= EVENING_START) return pick('evening', '18:00–24:00');
-  if (info.winterBreak) return pick('winter', info.offLabel || '寒假');
+  if (info.winterBreak) return { ...pick('winter', info.offLabel), title: breakNameOf(sem) };
   if (info.afterTerm && !info.weekend) return { ...pick('holiday', info.offLabel), title: '新學期', symbol: 'calendar' };
   if (!info.classDay) return pick('holiday', info.offLabel || '放假');
   if (t < CLASS_START) return pick('morning', '平日 06:00–09:10');
@@ -4670,7 +4706,7 @@ function agendaModel(ctx) {
   const open = (key) => {
     if (groups[key]) return;
     const day = { today: ctx.today, tomorrow: ctx.tomorrow }[key];
-    groups[key] = { key, label: LABELS[key], date: day ? T.md(day) : null, classes: [], rows: [] };
+    groups[key] = { key, label: key === 'dates' ? ctx.breakName : LABELS[key], date: day ? T.md(day) : null, classes: [], rows: [] };
     used += 2 * DIM.pad + SIZE.gap;
   };
   const cost = (key) => DIM.row + (groups[key] ? 0 : 2 * DIM.pad + SIZE.gap);
@@ -4919,7 +4955,7 @@ function render(ui, env, L, w) {
   const { ctx } = env;
   const f = ctx.focus;
   const m = agendaModel(ctx);
-  const tag = ctx.todayInfo.exam ? ctx.todayInfo.exam.label : ctx.todayInfo.winterBreak ? '寒假' : ctx.todayInfo.holiday ? '放假' : '';
+  const tag = ctx.todayInfo.exam ? ctx.todayInfo.exam.label : ctx.todayInfo.winterBreak ? ctx.breakName : ctx.todayInfo.holiday ? '放假' : '';
   const last = m.groups[m.groups.length - 1];
   const tall = !!last && last.rows.length + (last.classes.length ? 1 : 0) > 2;
   const hint = !tag && [m.top, ...m.groups.flatMap((g) => g.rows)].some((i) => i && i.canDone) ? '按圓圈就算完成' : '';
@@ -5710,7 +5746,7 @@ const partOf = (b) => (b.startMin < 12 * 60 ? 0 : b.startMin < 18 * 60 ? 1 : 2);
 function offOf(info) {
   if (info.classDay) return null;
   if (info.holiday) return { label: '放假', name: info.holiday.replace(/(?:補假|放假)$/, '') };
-  return { label: info.winterBreak ? '寒假' : info.beforeStart ? '還沒開學' : '', name: '' };
+  return { label: info.winterBreak ? info.breakName : info.beforeStart ? '還沒開學' : '', name: '' };
 }
 
 /**
@@ -6020,7 +6056,7 @@ function drawBreak(ui, env, L, w, b) {
   ui.text(t, b.when, 13, p.sec);
   ui.fill(a);
   const r = ui.col(a, { gap: 3 });
-  for (const [str, color] of [[`寒假第 ${b.day} 天`, p.tone(L.accent)], [`第 ${b.term.week} 週，共 ${b.term.total} 週`, p.sec]]) {
+  for (const [str, color] of [[`${env.ctx.breakName}第 ${b.day} 天`, p.tone(L.accent)], [`第 ${b.term.week} 週，共 ${b.term.total} 週`, p.sec]]) {
     const q = ui.row(r, { w: 112 });
     ui.fill(q);
     ui.text(q, str, 12.5, color, { weight: 'medium', scale: 0.8 });
@@ -6060,9 +6096,9 @@ function render(ui, env, L, w) {
   const b = M.breakModel(ctx);
   if (b || info.afterTerm) {
     const dates = M.comingDates(ctx);
-    head('課表', b ? `${ctx.focus.date}・寒假` : ctx.focus.date);
+    head('課表', b ? `${ctx.focus.date}・${ctx.breakName}` : ctx.focus.date);
     if (b) { drawBreak(ui, env, L, w, b); ui.space(w, SIZE.gap); }
-    if (b && dates.length) drawDates(ui, env, L, w, dates, '這個寒假別忘了', BREAK_H);
+    if (b && dates.length) drawDates(ui, env, L, w, dates, `這個${ctx.breakName}別忘了`, BREAK_H);
     else missing();
     ui.space(w, SIZE.gap);
     return;
@@ -7173,6 +7209,7 @@ function blocksForWeekday(coursesCfg, weekday) {
 }
 
 function blocksForDate(key, coursesCfg, sem) {
+  if (sem && sem.next && key >= sem.next.classesStart) return blocksForDate(key, coursesCfg.next || { ...coursesCfg, courses: [] }, sem.next);
   if (!dayInfo(key, sem).classDay) return [];
   return blocksForWeekday(coursesCfg, T.weekdayOf(key));
 }
@@ -7245,6 +7282,9 @@ function buildingOf(room) {
 // Only unambiguous single-room changes are applied; the original stays in config.
 function applyCourseState(coursesCfg, state) {
   if (!state || !state.courses) return coursesCfg;
+  // The state follows one term at a time; without a mark it is the first one's.
+  const mine = !state.semester || !coursesCfg.semester || state.semester === coursesCfg.semester;
+  if (!mine) return coursesCfg.next ? { ...coursesCfg, next: applyCourseState(coursesCfg.next, state) } : coursesCfg;
   const courses = (coursesCfg.courses || []).map((c) => {
     const s = state.courses[c.id];
     if (!s) return c;
@@ -7284,7 +7324,10 @@ function examWeekOf(key, sem) {
   return null;
 }
 
+const breakNameOf = (sem) => (sem && sem.breakName) || '寒假';
+
 function dayInfo(key, sem) {
+  if (sem && sem.next && key >= sem.next.classesStart) return dayInfo(key, sem.next);
   const weekday = T.weekdayOf(key);
   const weekend = weekday === 0 || weekday === 6;
   const holiday = ((sem && sem.noClassDays) || []).find((h) => h.date === key) || null;
@@ -7293,19 +7336,20 @@ function dayInfo(key, sem) {
   const beforeStart = !!(sem && sem.classesStart) && key < sem.classesStart;
   // courses.json only covers this term: once the next one starts, showing (or reminding about) the
   // old timetable would be wrong, so there are no classes until the config is updated.
-  const afterTerm = !!(sem && sem.nextSemesterStart) && key >= sem.nextSemesterStart;
+  const afterTerm = !winterBreak && !beforeStart && !!sem && (!!sem.noTimetable || (!!sem.nextSemesterStart && key >= sem.nextSemesterStart));
   const exam = sem ? examWeekOf(key, sem) : null;
   const classDay = !weekend && !holiday && !winterBreak && !beforeStart && !afterTerm;
   let offLabel = null;
   if (afterTerm && !weekend) offLabel = '新學期課表還沒設定';
   else if (holiday) offLabel = holiday.name;
-  else if (winterBreak) offLabel = sem.nextSemesterStart ? `寒假（${T.md(sem.nextSemesterStart)} 開學）` : '寒假';
+  else if (winterBreak) offLabel = sem.nextSemesterStart ? `${breakNameOf(sem)}（${T.md(sem.nextSemesterStart)} 開學）` : breakNameOf(sem);
   else if (beforeStart) offLabel = `開學前（${T.md(sem.classesStart)} 開學）`;
   else if (weekend) offLabel = '週末';
   return {
     dateKey: key,
     weekday,
     weekend,
+    breakName: breakNameOf(sem),
     holiday: holiday ? holiday.name : null,
     winterBreak,
     beforeStart,
@@ -7357,12 +7401,12 @@ function keyDates(key, sem) {
     const m = d && d.name && /^(\d{4}-\d{2}-\d{2})(?:[ T](\d{1,2}:\d{2}))?$/.exec(String(d.result || ''));
     if (m && key > String(d.end || d.start)) list.push({ id: `date:${d.start}:${d.name}:result`, name: `${String(d.name).replace(/^選課\s*/, '')}結果公布`, startKey: m[1], endKey: m[1], time: m[2] || null, endTime: null, tentative: !!d.tentative, note: null, url: d.url || null });
   }
-  if (sem.winterBreakStart) list.push({ id: 'date:break', name: '寒假開始', startKey: sem.winterBreakStart, endKey: sem.winterBreakStart, time: null, tentative: false, note: null, url: null });
+  if (sem.winterBreakStart) list.push({ id: 'date:break', name: `${breakNameOf(sem)}開始`, startKey: sem.winterBreakStart, endKey: sem.winterBreakStart, time: null, tentative: false, note: null, url: null });
   if (sem.nextSemesterStart) list.push({ id: 'date:term', name: '開學', startKey: sem.nextSemesterStart, endKey: sem.nextSemesterStart, time: null, tentative: false, note: null, url: null });
   return list.filter((d) => d.endKey >= key).sort((a, b) => a.startKey.localeCompare(b.startKey) || String(a.time || '').localeCompare(String(b.time || '')));
 }
 
-module.exports = { dayInfo, examWeekOf, inRange, termProgress, keyDates };
+module.exports = { dayInfo, breakNameOf, examWeekOf, inRange, termProgress, keyDates };
 }, {"../lib/time":"src/lib/time.js"}],
 
 "src/widget/special.js": [function (module, exports, require) {
@@ -8664,7 +8708,7 @@ function ringText(h, now) {
     if (min < 600) return { timer: min < 60 ? 17 : 12.5, below: h.verb };
     return { n: String(Math.round(min / 60)), unit: '小時', below: null };
   }
-  if (h.kind === 'term') return { n: String(Math.round(h.progress * 100)), unit: '%', below: '寒假過了' };
+  if (h.kind === 'term') return { n: String(Math.round(h.progress * 100)), unit: '%', below: h.progressLabel.replace(/\s*\d+%$/, '') };
   if (h.days > 0) return { n: String(h.days), unit: '天', below: h.kind === 'class' ? h.day : h.unit || !h.when ? '倒數' : h.when };
   return { icon: h.icon, below: h.kind === 'exam' ? '全天' : h.progressLabel || h.day || '今天' };
 }
@@ -10351,7 +10395,7 @@ function heroTrack(h, env) {
     Object.assign(t, { playing: true, kicker: `正在播放・${h.label}`, since: new Date((env.now.getTime() - p * h.target.getTime()) / (1 - p)), mid: `${h.big} ${h.kind === 'now' ? '下課' : '結束'}`, extra: teacher });
   } else if (h.kind === 'term') {
     const nth = /第 \d+ 天/.exec(h.label);
-    Object.assign(t, { playing: true, kicker: '正在播放', name: '寒假', sub: nth ? nth[0] : h.label, extra: h.name === '開學' ? `${h.when} 開學` : h.name });
+    Object.assign(t, { playing: true, kicker: '正在播放', name: env.ctx.breakName, sub: nth ? nth[0] : h.label, extra: h.name === '開學' ? `${h.when} 開學` : h.name });
   } else if (h.kind === 'free') {
     const day = T.parts(env.now).minutes / 1440;
     Object.assign(t, { playing: true, kicker: `${h.label}・${h.when}`, sub: '想做什麼都可以', progress: day, left: `今天過了 ${Math.round(day * 100)}%`, right: '' });
@@ -12095,7 +12139,7 @@ function rowsFor(ctx, key) {
   if (second.some((p) => !p.point)) add('clash', '撞期', 'agenda', 78, second);
   else if (second.length) add('point', '提醒', 'agenda', second.every((p) => p.weak) ? 47 : 76, second);
   if (!classes.length && !exams.length && !info.classDay) {
-    const why = info.holiday || (info.winterBreak ? `寒假第 ${T.diffDays(ctx.cfg.semester.winterBreakStart, key) + 1} 天` : info.weekend ? '週末' : info.beforeStart ? '還沒開學' : null);
+    const why = info.holiday || (info.winterBreak ? `${ctx.breakName}第 ${T.diffDays(ctx.cfg.semester.winterBreakStart, key) + 1} 天` : info.weekend ? '週末' : info.beforeStart ? '還沒開學' : null);
     if (why) add('off', '放假', 'agenda', 60, [{ a: 0, b: 24 * HOUR, label: why, allDay: true }]);
   }
   if (allDay.length) add('allday', '全天', 'agenda', 58, [{ a: 0, b: 24 * HOUR, label: allDay.map((e) => e.label).join('、'), allDay: true, ids: allDay.map((e) => e.id) }]);

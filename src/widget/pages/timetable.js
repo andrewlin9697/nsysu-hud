@@ -236,7 +236,7 @@ function drawBreak(ui, env, L, w, b) {
   ui.text(t, b.when, 13, p.sec);
   ui.fill(a);
   const r = ui.col(a, { gap: 3 });
-  for (const [str, color] of [[`寒假第 ${b.day} 天`, p.tone(L.accent)], [`第 ${b.term.week} 週，共 ${b.term.total} 週`, p.sec]]) {
+  for (const [str, color] of [[`${env.ctx.breakName}第 ${b.day} 天`, p.tone(L.accent)], [`第 ${b.term.week} 週，共 ${b.term.total} 週`, p.sec]]) {
     const q = ui.row(r, { w: 112 });
     ui.fill(q);
     ui.text(q, str, 12.5, color, { weight: 'medium', scale: 0.8 });
@@ -276,9 +276,9 @@ function render(ui, env, L, w) {
   const b = M.breakModel(ctx);
   if (b || info.afterTerm) {
     const dates = M.comingDates(ctx);
-    head('課表', b ? `${ctx.focus.date}・寒假` : ctx.focus.date);
+    head('課表', b ? `${ctx.focus.date}・${ctx.breakName}` : ctx.focus.date);
     if (b) { drawBreak(ui, env, L, w, b); ui.space(w, SIZE.gap); }
-    if (b && dates.length) drawDates(ui, env, L, w, dates, '這個寒假別忘了', BREAK_H);
+    if (b && dates.length) drawDates(ui, env, L, w, dates, `這個${ctx.breakName}別忘了`, BREAK_H);
     else missing();
     ui.space(w, SIZE.gap);
     return;

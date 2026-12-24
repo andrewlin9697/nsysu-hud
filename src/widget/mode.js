@@ -3,7 +3,7 @@
 // Pure function so every boundary can be unit-tested with fixed times.
 
 const T = require('../lib/time');
-const { dayInfo } = require('./semester');
+const { dayInfo, breakNameOf } = require('./semester');
 const { blocksForDate } = require('./schedule');
 
 const MODES = {
@@ -30,7 +30,7 @@ function selectMode(now, coursesCfg, sem) {
   // Late night and evening apply every day (Sunday evening needs "tomorrow's first class" too).
   if (t < MORNING_START) return pick('latenight', '00:00–06:00');
   if (t >= EVENING_START) return pick('evening', '18:00–24:00');
-  if (info.winterBreak) return pick('winter', info.offLabel || '寒假');
+  if (info.winterBreak) return { ...pick('winter', info.offLabel), title: breakNameOf(sem) };
   if (info.afterTerm && !info.weekend) return { ...pick('holiday', info.offLabel), title: '新學期', symbol: 'calendar' };
   if (!info.classDay) return pick('holiday', info.offLabel || '放假');
   if (t < CLASS_START) return pick('morning', '平日 06:00–09:10');

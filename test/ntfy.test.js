@@ -1,7 +1,7 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { buildRequest, sendNtfy, sendAll } = require('../src/actions/ntfy');
+const { buildRequest, sendNtfy, sendAll, describe, readDeleted } = require('../src/actions/ntfy');
 
 const TOPIC = 'secret-topic-do-not-print';
 const payload = { title: '中山公告 1 則', message: '【電機系】測試', click: 'https://web.ee.nsysu.edu.tw/', tags: ['loudspeaker'], priority: 3 };
@@ -13,6 +13,19 @@ test('JSON publishing to https://ntfy.sh/ with the topic in the body', () => {
   assert.match(req.init.headers['Content-Type'], /application\/json/);
   const body = JSON.parse(req.init.body);
   assert.deepEqual(body, { topic: TOPIC, title: '中山公告 1 則', message: '【電機系】測試', tags: ['loudspeaker'], priority: 3 });
+});
+
+test('buttons get the topic only in the request; refused reminders are read back without logging it', async () => {
+  const p = { title: 't', message: 'm', actions: [{ action: 'http', label: '這次不去', url: 'https://ntfy.sh/{topic}/eears-open-1', method: 'DELETE' }] };
+  assert.equal(JSON.parse(buildRequest(p, TOPIC).init.body).actions[0].url, `https://ntfy.sh/${TOPIC}/eears-open-1`);
+  assert.ok(!describe(p).includes('{topic}') && describe(p).includes('這次不去'));
+  const lines = [{ event: 'message', sequence_id: 'a', time: 1 }, { event: 'message_delete', sequence_id: 'eears-open-1', time: 1798145187 }];
+  const ok = await readDeleted({ topic: TOPIC, fetch: async (url) => { assert.match(url, /\/json\?poll=1&since=12h$/); return { ok: true, status: 200, text: async () => `${lines.map((l) => JSON.stringify(l)).join('\n')}\nnot json\n` }; }, log: () => {} });
+  assert.deepEqual([...ok], [['eears-open-1', 1798145187000]]);
+  const logs = [];
+  assert.equal(await readDeleted({ topic: TOPIC, sleep: async () => {}, fetch: async () => { throw new Error(`connect ${TOPIC}`); }, log: (m) => logs.push(m) }), null);
+  assert.ok(logs.length === 1 && !logs[0].includes(TOPIC));
+  assert.equal((await readDeleted({})).size, 0);
 });
 
 test('sends once, never logs the topic', async () => {
