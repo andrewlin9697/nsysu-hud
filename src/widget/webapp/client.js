@@ -211,8 +211,17 @@ module.exports = function client(win, K, D, V, boot) {
     const top = K.h`${s.from ? K.raw('<button class="cl" data-a="sheetback" aria-label="返回" style="margin:-6px 0 -6px -8px"><i style="background:none;color:#58aaff">') : ''}${s.from ? K.ic('left', 24) : ''}${s.from ? K.raw('</i></button>') : v.icon || ''}<h2>${v.title}</h2><button class="cl" data-a="close" aria-label="關閉"><i>${K.ic('x', 17)}</i></button>`.html;
     const g = $('grab');
     if (g._html !== top) { g.innerHTML = top; g._html = top; }
+    const strip = () => $('body').querySelector('.strip');
+    const x0 = strip() ? strip().scrollLeft : 0;
     put($('body'), v.parts);
     fields();
+    if (strip()) { // the days stay where they were, unless another one was chosen
+      const el = strip();
+      el.scrollLeft = x0;
+      const on = el.querySelector('.on');
+      if (on && S.day !== S.form.key) el.scrollTo({ left: on.offsetLeft - (el.clientWidth - on.offsetWidth) / 2, behavior: calm ? 'auto' : 'smooth' });
+      S.day = S.form.key;
+    }
     tick($('body'));
   }
   function open(kind, arg, from) {
@@ -272,6 +281,7 @@ module.exports = function client(win, K, D, V, boot) {
     paintSheet();
   }
   function add(course) {
+    S.day = null;
     S.form = { course: course || null, name: '', type: '考試', key: null, mode: 'all', time: '', end: '', place: '', draft: null, busy: false, own: {} };
     open('add');
     remake();
@@ -345,7 +355,8 @@ module.exports = function client(win, K, D, V, boot) {
   async function bikes(force) {
     S.busy.bikes = true;
     if (S.page === 'bikes') paint('bikes');
-    S.bikes = (await call('bikes', { force })) || { error: '沒有回應', list: [], updated: '' };
+    const r = (await call('bikes', { force })) || {};
+    S.bikes = r.list ? r : { error: r.message || '沒有回應', list: (S.bikes || {}).list || [], updated: (S.bikes || {}).updated || '' };
     S.busy.bikes = false;
     if (here() === 'bikes') paint('bikes');
   }
@@ -492,7 +503,7 @@ module.exports = function client(win, K, D, V, boot) {
   let plot = null;
   function scrub(x) {
     const r = plot.getBoundingClientRect();
-    const rd = $('rd');
+    const rd = plot.previousElementSibling; // the line above the chart
     if (!rd || !r.width) return;
     if (plot._rd == null) plot._rd = rd.innerHTML;
     const near = (xs, at) => xs.reduce((b, q, i) => (Math.abs(q - at) < Math.abs(xs[b] - at) ? i : b), 0);
@@ -523,7 +534,7 @@ module.exports = function client(win, K, D, V, boot) {
     }
     if (plot._i !== i) { plot._i = i; haptic(); }
   }
-  const lift = () => { if (!plot) return; const c = plot.querySelector('.cur, .pc'); if (c) c.style.display = 'none'; if (plot._rd != null && $('rd')) $('rd').innerHTML = plot._rd; plot._rd = null; plot = null; S.hold = 0; };
+  const lift = () => { if (!plot) return; const c = plot.querySelector('.cur, .pc'); if (c) c.style.display = 'none'; if (plot._rd != null && plot.previousElementSibling) plot.previousElementSibling.innerHTML = plot._rd; plot._rd = null; plot = null; S.hold = 0; };
   doc.addEventListener('pointerdown', (e) => { const el = e.target.closest && e.target.closest('.plot'); if (!el) return; plot = el; S.hold = Date.now() + 60000; scrub(e.clientX); });
   doc.addEventListener('pointermove', (e) => { if (plot) scrub(e.clientX); });
   doc.addEventListener('pointerup', lift);
