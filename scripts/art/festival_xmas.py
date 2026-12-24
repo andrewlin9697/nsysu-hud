@@ -16,7 +16,7 @@ def lights_behind():
     x, z = X / 100 - 8, 13 - Y / 100
     t = np.clip((z - 0.2) / 7, 0, 1)[..., None]
     a = np.array(lin('#1B1420')) * (1 - t) + np.array(lin('#0A1228')) * t
-    a = a * 0.55 + np.array(lin('#23406E')) * (0.34 * np.exp(-((x - 0.4) / 2.6) ** 2 - ((z - 3.4) / 2.0) ** 2))[..., None]
+    a = a * 0.40 + np.array(lin('#23406E')) * (0.27 * np.exp(-((x - 0.4) / 2.6) ** 2 - ((z - 3.4) / 2.0) ** 2))[..., None]
     # the tree is only a darker, greener shape
     w = np.clip((6.6 - z) / 6.0, 0, 1) * 2.7
     tree = np.clip((w - np.abs(x + 4.6)) / 2.0 + 0.5, 0, 1)[..., None]
@@ -28,7 +28,7 @@ def lights_behind():
         d = np.hypot(x[i0:i1, j0:j1] - cx, z[i0:i1, j0:j1] - cz) / rad
         k = np.clip((1 - d) * rad * 100 / 2.2, 0, 1) * (0.72 + 0.42 * d ** 5)
         a[i0:i1, j0:j1] += k[..., None] * np.array(lin(c)) * p
-    warm = ['#FFB45A', '#FFC980', '#FFA03C', '#FFD9A0']
+    warm = ['#FF9A30', '#FFAE4A', '#FF8420', '#FFC070']
     for i in range(46):
         z_ = r.uniform(0.5, 6.2)
         half = (6.6 - z_) / 6.0 * 2.5
@@ -68,7 +68,7 @@ def snow_mat():
 def build(tmp):
     reset('#0B1430', 0.35)
     R = random.Random(5)
-    camera((0, -13, 2.95), (0, 0, 1.05), lens=66.5)
+    camera((0, -13, 2.83), (0, 0, 0.93), lens=66.5)
     screen('back', float_picture('back', lights_behind(), 1.0, tmp), -8, 8, -3, 13, 7)
 
     # ---- table
@@ -136,7 +136,7 @@ def build(tmp):
 
 def window(tmp):
     """Four panes, only seen as a mirror image in the glass, the gold and the varnish."""
-    m = emission('pane', '#DCE8FF', 5.5)
+    m = emission('pane', '#DCE8FF', 4.6)
     c = Vector((-5.2, -7.5, 6.8))
     d = (GLOBE - c).normalized()
     r = d.cross(Vector((0, 0, 1))).normalized()
@@ -328,11 +328,11 @@ def sign(cx, cy, ground, snow):
 
 def letters(gold, snow, R):
     """聖誕快樂, standing on the table in front of the globe: lit faces in golden frames."""
-    face = mat('face', '#FFE9BC', 0.35, emit='#FFD08A', power=1.5, coat=0.6)
+    face = mat('face', '#FFE9BC', 0.35, emit='#FFBC5C', power=2.1, coat=0.6)
     for i, ch in enumerate('聖誕快樂'):
         g = shape(ch, 'round')
-        k, low = 0.98, g.bounds[1] * 0.98
-        x, y, turn = (i - 1.5) * 1.0, -1.98 + 0.045 * (i - 1.5) ** 2, -0.035 * (i - 1.5)
+        k, low = 0.94, g.bounds[1] * 0.94
+        x, y, turn = (i - 1.5) * 0.965, -1.98 + 0.045 * (i - 1.5) ** 2, -0.035 * (i - 1.5)
         solid('ch', g.buffer(0.016), gold, 0.11, 0.028, loc=(x, y, -low + 0.016), rot=(PI / 2, 0, turn), size=k)
         solid('face', g.buffer(-0.010), face, 0.012, 0.010, loc=(x, y - 0.112, -low + 0.016), rot=(PI / 2, 0, turn), size=k)
 
