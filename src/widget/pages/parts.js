@@ -2,7 +2,8 @@
 // Shared pieces of the pages.
 //
 //   SIZE, BODY, WIDTH        points on the user's phone; BODY = height for cards and the gaps around them
-//   header(ui, env, L, w, { icon, title, sub, right? })   the title row; right defaults to the temperature
+//   header(ui, env, L, w, { icon, title, sub, right? })   the title row; right defaults to the
+//                            temperature, or 復原 for a few minutes after ticking something off
 //   message(ui, L, parent, { icon, title, text, tone?, url? })   a calm card for "nothing here" or
 //                            "couldn't load"; it fills the height that is left
 //   countdown(ui, env, parent, date, size, color)   a live timer in the pages' number font
@@ -31,6 +32,14 @@ function header(ui, env, L, w, o) {
     ui.text(row, o.sub, 12, p.sec, { weight: 'medium', scale: 0.7 });
   }
   ui.fill(row);
+  // Right after a circle was tapped, the corner offers to take it back.
+  if (env.state && env.state.lastDone) {
+    const undo = ui.row(row, { h: SIZE.header, r: SIZE.header / 2, gap: 3, bg: L.card.bg, pad: [0, 8, 0, 8] });
+    ui.icon(undo, 'arrow.uturn.backward', 11, L.card.tone(L.accent, 3));
+    ui.text(undo, '復原', 12, L.card.text, { weight: 'semibold' });
+    ui.tap(undo, { id: 'undo' }, '復原', env.link('agenda'));
+    return row;
+  }
   const r = o.right || (f.temp ? { icon: f.tempIcon, text: f.temp } : null);
   if (!r) return row;
   const side = ui.row(row, { h: SIZE.header, gap: 4 });

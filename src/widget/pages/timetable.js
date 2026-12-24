@@ -5,7 +5,7 @@
 
 const T = require('../../lib/time');
 const { createCanvas, estimate, fitSize } = require('../draw');
-const { hueOf } = require('./look');
+const { hueOf, contrast, rgba } = require('./look');
 const M = require('./timetable-model');
 const { DIM } = require('./agenda-model');
 const { drawRow } = require('./agenda');
@@ -39,7 +39,7 @@ function drawBlock(ui, L, parent, piece, h, now) {
   const past = b.endAt <= now;
   const on = b.startAt <= now && !past;
   const p = L.tile(hue, past ? 0.2 : 0.78);
-  const s = ui.col(parent, { w: piece.w, h, r: Math.min(7, h / 2, piece.w / 2), bg: p.bg, pad: [0, 0, 0, piece.w < 34 ? 5 : 8] });
+  const s = ui.col(parent, { w: piece.w, h, r: Math.min(7, h / 2, piece.w / 2), bg: p.bg, pad: [0, piece.w < 34 ? 5 : 8, 0, 0] });
   if (on) {
     // The part that is over is darker; the marker above points at the edge.
     const v = Math.min(0.99, Math.max(0.01, (now - b.startAt) / (b.endAt - b.startAt)));
@@ -140,7 +140,7 @@ function drawCell(ui, L, parent, list, h, day, ctx) {
     const on = b.startAt <= ctx.now && ctx.now < b.endAt;
     const p = L.tile(b.exam ? 'red' : hueOf(b.course, ctx.courses), on ? 0.62 : day.past ? 0.13 : b.exam ? 0.45 : day.today ? 0.38 : 0.22, L.page);
     const text = day.past && !day.today ? p.sec : p.text;
-    const q = ui.col(box, { h: each, r: parts > 1 ? 6 : 9, bg: p.bg, pad: [0, 4, 0, 5] });
+    const q = ui.col(box, { h: each, r: parts > 1 ? 6 : 9, bg: p.bg, pad: [0, 5, 0, 4] });
     const second = b.exam ? b.exam.type : fitRoom(M.roomShort(b.course.room), CELL_W, 9.5).text;
     const two = each >= 30;
     ui.space(q, two ? (each - 27) / 2 : Math.max(0, (each - (each < 15 ? 11 : 13)) / 2));
@@ -151,7 +151,7 @@ function drawCell(ui, L, parent, list, h, day, ctx) {
   }
   if (parts > show.length) {
     const p = L.dim(L.page);
-    const q = ui.row(box, { h: each, r: 6, bg: p.bg, pad: [0, 4, 0, 5] });
+    const q = ui.row(box, { h: each, r: 6, bg: p.bg, pad: [0, 5, 0, 4] });
     ui.text(q, `還有 ${list.length - show.length} 堂`, 9, p.sec, { scale: 0.7 });
     ui.fill(q);
   }
@@ -197,8 +197,11 @@ function drawWeek(ui, env, L, w, week) {
 
 function segments(ui, L, parent, list, p, h = 8) {
   const r = ui.row(parent, { gap: 3, h });
+  // Some skins have a white accent: past weeks then step back, so this week still stands out.
+  const accent = p.tone(L.accent, 3);
+  const past = contrast(rgba(p.text), rgba(accent)) < 1.4 ? p.ter : accent;
   for (const s of list) {
-    const color = s.state === 'now' ? p.text : s.exam && s.state === 'next' ? p.tone('orange', 3) : s.state === 'done' ? p.tone(L.accent, 3) : p.well;
+    const color = s.state === 'now' ? p.text : s.exam && s.state === 'next' ? p.tone('orange', 3) : s.state === 'done' ? past : p.well;
     ui.fill(ui.row(r, { h, r: 3, bg: color }));
   }
 }

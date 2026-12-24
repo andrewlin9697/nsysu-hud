@@ -1,9 +1,9 @@
-// NSYSU-HUD 主程式 v1.0.0（build 8514680d3a）
+// NSYSU-HUD 主程式 v1.0.0（build 95ad8f58ef）
 // 這個檔案是 `npm run build` 自動產生的，請不要直接修改；原始碼在 src/。
 // 安裝：只要把 install/HUD-Loader.js 貼到 Scriptable，它會自動下載並每天更新這個檔案。
 // https://github.com/andrewlin9697/nsysu-hud
 'use strict';
-const __HUD_BUILD__ = {"version":"1.0.0","hash":"8514680d3a"};
+const __HUD_BUILD__ = {"version":"1.0.0","hash":"95ad8f58ef"};
 const __HUD_MODULES__ = {
 "config/courses.json": [function (module, exports, require) {
 module.exports = {"_source":"NSYSU-OpenDev NSYSUCourseAPI 1151/20261021_160131/all.json（2026-10-22 取得），課號與教室已核對","semester":"1151","timezone":"Asia/Taipei","periods":{"1":["08:10","09:00"],"2":["09:10","10:00"],"3":["10:10","11:00"],"4":["11:10","12:00"],"5":["13:10","14:00"],"6":["14:10","15:00"],"7":["15:10","16:00"],"8":["16:10","17:00"],"9":["17:10","18:00"],"C":["12:10","13:00"]},"courses":[{"id":"EE1700B","name":"數位系統設計","short":"數位設計","nameEn":"Design of Digital Systems","teacher":"王朝欽","weekday":1,"periods":"234","room":"工EC 3009","building":"EC"},{"id":"CHEM115","name":"學術英語：化學實驗寫作與表達","short":"英語化學","nameEn":"Academic Writing for Experimental Reports in Chemistry","teacher":"傅安德","weekday":1,"periods":"567","room":"西SW 1007","building":"SW"},{"id":"GENL0001J","name":"中文思辨與表達（一）","short":"中文思辨","nameEn":"Critical Thinking and Expression in Chinese (I)","teacher":"陳明聖","weekday":2,"periods":"234","room":"醫IL 3017","building":"IL"},{"id":"GESP408","name":"國際商務領導英語（高級）","short":"商務英文","nameEn":"English for International Business Leadership (Advanced)","teacher":"傅安德","weekday":2,"periods":"567","room":"管CM 1019","building":"CM"},{"id":"EE1300B","name":"計算機概論","short":"計概","nameEn":"Introduction to Computers","teacher":"翁愷貽","weekday":3,"periods":"234","room":"工EC 2002","building":"EC"},{"id":"EE1301B","name":"計算機程式","short":"C++","nameEn":"Computer Programming","teacher":"魏家博","weekday":4,"periods":"234","room":"工EC 3014","building":"EC"},{"id":"EE1003B","name":"微積分（一）","short":"微積分","nameEn":"Calculus (I)","teacher":"陳美如","weekday":5,"periods":"234","room":"工EC 2011","building":"EC"},{"id":"PHY102E","name":"普通物理（一）","short":"普物","nameEn":"General Physics (I)","teacher":"岩本祥","weekday":5,"periods":"567","room":"工EC 3013","building":"EC"}],"buildingToYouBike":{"EC":"501209051","CM":"501209039","SW":"501209070","IL":"501209052","_note":"EC=工學院、CM=管理學院（社科院與管院之間的站）。SW、IL 沒有確認過最近的站，先用西灣藝廊、圖資大樓，之後可改。"}};
@@ -419,10 +419,12 @@ function createScriptableAdapter(sc) {
       return list.map((r) => ({ id: r.identifier, title: r.title, due: r.dueDate, hasTime: r.dueDateIncludesTime, list: r.calendar ? r.calendar.title : null }));
     },
 
-    async completeReminder(id, from, to) {
-      const r = (await sc.Reminder.incompleteDueBetween(from, to)).find((x) => x.identifier === id);
+    // done = true ticks a reminder off, false brings it back.
+    async completeReminder(id, from, to, done = true) {
+      const list = done ? await sc.Reminder.incompleteDueBetween(from, to) : await sc.Reminder.completedDueBetween(from, to);
+      const r = list.find((x) => x.identifier === id);
       if (!r) return false;
-      r.isCompleted = true;
+      r.isCompleted = done;
       r.save();
       return true;
     },
@@ -3275,13 +3277,13 @@ async function applyReminders(adapter, ctx, link) {
 const readState = (adapter) => { const e = adapter.readCache('state'); return cleanState(e && e.json, adapter.now()); };
 const writeState = (adapter, state) => adapter.writeCache('state', { savedAt: adapter.now().toISOString(), json: state });
 
-async function completeReminder(adapter, id) {
+async function completeReminder(adapter, id, done = true) {
   if (!adapter.completeReminder) return;
   const day = T.startOfDay(adapter.now());
   try {
-    await adapter.completeReminder(id, new Date(day.getTime() - 30 * T.DAY_MS), new Date(day.getTime() + 2 * T.DAY_MS));
+    await adapter.completeReminder(id, new Date(day.getTime() - 30 * T.DAY_MS), new Date(day.getTime() + 2 * T.DAY_MS), done);
   } catch (e) {
-    if (adapter.log) adapter.log(`提醒事項沒辦法標成完成：${e.message}`);
+    if (adapter.log) adapter.log(`提醒事項沒辦法${done ? '標成完成' : '復原'}：${e.message}`);
   }
 }
 
@@ -3425,6 +3427,7 @@ async function run(opts = {}) {
       const r = applyAction(readState(adapter), args.widgetAction, adapter.now());
       writeState(adapter, r.state);
       if (r.complete) await completeReminder(adapter, r.complete);
+      if (r.reopen) await completeReminder(adapter, r.reopen, false);
       if (r.refresh) await load(adapter, { forceRefresh: true });
       sc.Script.complete();
       return { action: String(args.widgetAction.id || '') };
@@ -4452,7 +4455,8 @@ module.exports = { TONES, HUES, createLook, hueOf, rgba, mix, over, hexOf, lumin
 // Shared pieces of the pages.
 //
 //   SIZE, BODY, WIDTH        points on the user's phone; BODY = height for cards and the gaps around them
-//   header(ui, env, L, w, { icon, title, sub, right? })   the title row; right defaults to the temperature
+//   header(ui, env, L, w, { icon, title, sub, right? })   the title row; right defaults to the
+//                            temperature, or 復原 for a few minutes after ticking something off
 //   message(ui, L, parent, { icon, title, text, tone?, url? })   a calm card for "nothing here" or
 //                            "couldn't load"; it fills the height that is left
 //   countdown(ui, env, parent, date, size, color)   a live timer in the pages' number font
@@ -4481,6 +4485,14 @@ function header(ui, env, L, w, o) {
     ui.text(row, o.sub, 12, p.sec, { weight: 'medium', scale: 0.7 });
   }
   ui.fill(row);
+  // Right after a circle was tapped, the corner offers to take it back.
+  if (env.state && env.state.lastDone) {
+    const undo = ui.row(row, { h: SIZE.header, r: SIZE.header / 2, gap: 3, bg: L.card.bg, pad: [0, 8, 0, 8] });
+    ui.icon(undo, 'arrow.uturn.backward', 11, L.card.tone(L.accent, 3));
+    ui.text(undo, '復原', 12, L.card.text, { weight: 'semibold' });
+    ui.tap(undo, { id: 'undo' }, '復原', env.link('agenda'));
+    return row;
+  }
   const r = o.right || (f.temp ? { icon: f.tempIcon, text: f.temp } : null);
   if (!r) return row;
   const side = ui.row(row, { h: SIZE.header, gap: 4 });
@@ -4727,7 +4739,7 @@ module.exports = { AXIS, roomShort, shortOf, nameOf, examsOn, examIn, dayBlocks,
 
 const T = require('../../lib/time');
 const { createCanvas, estimate, fitSize } = require('../draw');
-const { hueOf } = require('./look');
+const { hueOf, contrast, rgba } = require('./look');
 const M = require('./timetable-model');
 const { DIM } = require('./agenda-model');
 const { drawRow } = require('./agenda');
@@ -4761,7 +4773,7 @@ function drawBlock(ui, L, parent, piece, h, now) {
   const past = b.endAt <= now;
   const on = b.startAt <= now && !past;
   const p = L.tile(hue, past ? 0.2 : 0.78);
-  const s = ui.col(parent, { w: piece.w, h, r: Math.min(7, h / 2, piece.w / 2), bg: p.bg, pad: [0, 0, 0, piece.w < 34 ? 5 : 8] });
+  const s = ui.col(parent, { w: piece.w, h, r: Math.min(7, h / 2, piece.w / 2), bg: p.bg, pad: [0, piece.w < 34 ? 5 : 8, 0, 0] });
   if (on) {
     // The part that is over is darker; the marker above points at the edge.
     const v = Math.min(0.99, Math.max(0.01, (now - b.startAt) / (b.endAt - b.startAt)));
@@ -4862,7 +4874,7 @@ function drawCell(ui, L, parent, list, h, day, ctx) {
     const on = b.startAt <= ctx.now && ctx.now < b.endAt;
     const p = L.tile(b.exam ? 'red' : hueOf(b.course, ctx.courses), on ? 0.62 : day.past ? 0.13 : b.exam ? 0.45 : day.today ? 0.38 : 0.22, L.page);
     const text = day.past && !day.today ? p.sec : p.text;
-    const q = ui.col(box, { h: each, r: parts > 1 ? 6 : 9, bg: p.bg, pad: [0, 4, 0, 5] });
+    const q = ui.col(box, { h: each, r: parts > 1 ? 6 : 9, bg: p.bg, pad: [0, 5, 0, 4] });
     const second = b.exam ? b.exam.type : fitRoom(M.roomShort(b.course.room), CELL_W, 9.5).text;
     const two = each >= 30;
     ui.space(q, two ? (each - 27) / 2 : Math.max(0, (each - (each < 15 ? 11 : 13)) / 2));
@@ -4873,7 +4885,7 @@ function drawCell(ui, L, parent, list, h, day, ctx) {
   }
   if (parts > show.length) {
     const p = L.dim(L.page);
-    const q = ui.row(box, { h: each, r: 6, bg: p.bg, pad: [0, 4, 0, 5] });
+    const q = ui.row(box, { h: each, r: 6, bg: p.bg, pad: [0, 5, 0, 4] });
     ui.text(q, `還有 ${list.length - show.length} 堂`, 9, p.sec, { scale: 0.7 });
     ui.fill(q);
   }
@@ -4919,8 +4931,11 @@ function drawWeek(ui, env, L, w, week) {
 
 function segments(ui, L, parent, list, p, h = 8) {
   const r = ui.row(parent, { gap: 3, h });
+  // Some skins have a white accent: past weeks then step back, so this week still stands out.
+  const accent = p.tone(L.accent, 3);
+  const past = contrast(rgba(p.text), rgba(accent)) < 1.4 ? p.ter : accent;
   for (const s of list) {
-    const color = s.state === 'now' ? p.text : s.exam && s.state === 'next' ? p.tone('orange', 3) : s.state === 'done' ? p.tone(L.accent, 3) : p.well;
+    const color = s.state === 'now' ? p.text : s.exam && s.state === 'next' ? p.tone('orange', 3) : s.state === 'done' ? past : p.well;
     ui.fill(ui.row(r, { h, r: 3, bg: color }));
   }
 }
@@ -5697,13 +5712,14 @@ const T = require('../lib/time');
 const TABS = ['main', 'agenda', 'class', 'stocks', 'weather'];
 const TAB_MINUTES = 12; // an opened tab falls back to the main view after this long
 const KEEP_DONE_DAYS = 60;
+const UNDO_MINUTES = 10; // how long 復原 stays after ticking something off
 const NIGHT_END = 6 * 60; // the dim view lasts from midnight until 06:00
 const FLAGS = ['remindersOn', 'remindersAsked', 'locationOn', 'locationAsked', 'tapOpensApp', 'classicLarge'];
 
 function cleanState(raw, now) {
   const s = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
   const today = T.dateKey(now);
-  const out = { tab: 'main', tabAt: null, style: null, awake: null, done: {}, badStyles: {}, play: null };
+  const out = { tab: 'main', tabAt: null, style: null, awake: null, done: {}, lastDone: null, badStyles: {}, play: null };
   // Switches from the app: what the user allowed, and whether taps should open the app instead.
   for (const k of FLAGS) out[k] = s[k] === true;
   const tabAt = T.parseTime(s.tabAt);
@@ -5715,11 +5731,15 @@ function cleanState(raw, now) {
     const t = T.parseTime(at);
     if (t && now - t < KEEP_DONE_DAYS * T.DAY_MS) out.done[id] = at;
   }
+  const l = s.lastDone;
+  const lastAt = l && T.parseTime(l.at);
+  if (lastAt && out.done[l.id] && now - lastAt >= 0 && now - lastAt < UNDO_MINUTES * 60000) out.lastDone = { id: String(l.id), at: l.at };
   for (const [k, until] of Object.entries(s.badStyles && typeof s.badStyles === 'object' ? s.badStyles : {})) if (String(until) >= today) out.badStyles[k] = until;
   return out;
 }
 
-// → { state, refresh, complete } — refresh: refetch live data; complete: a finished iPhone reminder's id.
+// → { state, refresh, complete, reopen } — refresh: refetch live data; complete / reopen: the id of an
+// iPhone reminder to tick off, or to bring back.
 function applyAction(state, action, now) {
   const id = String((action && action.id) || '');
   const next = { ...state, done: { ...state.done } };
@@ -5744,8 +5764,17 @@ function applyAction(state, action, now) {
   if (id.startsWith('done:')) {
     const item = id.slice(5);
     next.done[item] = now.toISOString();
+    next.lastDone = { id: item, at: now.toISOString() };
     if (state.tab !== 'main') next.tabAt = now.toISOString();
     return { state: next, complete: item.startsWith('rem:') ? item.slice(4) : null };
+  }
+  if (id === 'undo') {
+    const last = state.lastDone && state.lastDone.id;
+    if (!last) return { state: next };
+    delete next.done[last];
+    next.lastDone = null;
+    if (state.tab !== 'main') next.tabAt = now.toISOString();
+    return { state: next, reopen: last.startsWith('rem:') ? last.slice(4) : null };
   }
   if (id === 'refresh') return { state: next, refresh: true };
   return { state: next };
@@ -7044,11 +7073,472 @@ module.exports = { art, skin, render, coverOf, fitTitle, heroTrack, itemTrack };
 module.exports = require('./bento');
 }, {"./bento":"src/widget/styles/bento.js"}],
 
+"src/widget/styles/rpg-mini.json": [function (module, exports, require) {
+module.exports = {"hero":{"w":38,"h":34,"colors":["#140A26","#44263A","#22131F","#FFCFA6","#FFF1A6","#A85E0A","#1F4BB0","#FFD84A","#F2A818","#3B82F6","#B5603F","#F5AE5A","#E9A077","#FF6B6B","#8FC1FF","#FFC2A8","#F02B4C","#A8123A","#12255C","#74443F","#5E0A28","#D07A2E","#2A1430","#F7D2A2","#C98A5B","#4A2412","#FF9DB0","#C2506B","#A66A48","#33334F","#FF9C8A","#DCEBFF","#FFE9CF","#8C4A1E","#8B93B5","#FFFFFF","#E2465C","#8E1F38","#A8513F","#DDE4F5"],"runs":[[11,0,2,16,0,2,9,1,2,18,1,2,8,2,1,20,2,2,7,3,1,22,3,1,34,3,1,7,4,1,23,4,1,33,4,1,35,4,1,6,5,1,23,5,1,32,5,1,35,5,1,6,6,1,23,6,1,31,6,1,35,6,1,6,7,1,23,7,1,30,7,1,35,7,1,6,8,1,24,8,1,29,8,1,35,8,1,6,9,1,24,9,1,29,9,1,34,9,1,6,10,1,24,10,1,28,10,1,34,10,1,7,11,1,24,11,1,28,11,1,33,11,1,4,12,4,23,12,1,27,12,1,32,12,1,3,13,1,23,13,1,27,13,1,32,13,1,0,14,1,2,14,1,10,14,1,22,14,1,26,14,1,31,14,1,1,15,1,7,15,15,25,15,1,31,15,1,4,16,3,22,16,1,25,16,1,30,16,1,3,17,1,6,17,1,17,17,2,22,17,1,24,17,1,30,17,1,2,18,1,7,18,1,16,18,1,19,18,3,24,18,1,29,18,1,0,19,1,2,19,1,8,19,2,15,19,1,21,19,1,23,19,1,28,19,1,1,20,2,8,20,1,10,20,6,22,20,2,28,20,1,2,21,1,8,21,1,16,21,1,23,21,3,27,21,1,2,22,1,7,22,1,17,22,1,22,22,1,26,22,2,2,23,1,7,23,1,18,23,1,21,23,1,27,23,1,2,24,1,7,24,1,19,24,3,27,24,1,2,25,1,7,25,1,20,25,3,26,25,1,3,26,1,7,26,1,19,26,1,23,26,3,4,27,16,24,27,1,8,28,1,14,28,1,19,28,1,23,28,1,7,29,1,13,29,1,20,29,2,23,29,1,8,30,1,14,30,1,20,30,1,22,30,1,9,31,5,15,31,5],[15,0,1,11,1,1,14,1,2,9,2,2,12,2,2,17,2,3,8,3,3,15,3,2,18,3,4,8,4,2,15,4,3,19,4,3,7,5,3,12,5,7,20,5,2,7,6,2,11,6,4,16,6,4,21,6,2,7,7,7,16,7,2,19,7,2,22,7,1,7,8,7,16,8,1,19,8,1,22,8,1,8,9,5,9,10,3,9,11,3,10,12,2,11,13,1],[13,0,2,12,1,2,16,1,2,11,2,1,16,2,1,17,3,1,18,4,1,22,4,1,19,5,1,22,5,1,15,6,1,20,6,1,14,7,2,18,7,1,21,7,1,15,8,1,18,8,1,21,8,1,7,9,1,7,10,2,8,11,1,8,12,2,9,13,2],[14,8,1,17,8,1,20,8,1,13,9,8,12,10,9,12,11,3,16,11,4,12,12,3,16,12,2,12,13,2,15,13,2,25,22,1,24,23,2,22,24,3],[30,8,2,30,9,1,29,10,1,29,11,1,28,12,1,28,13,1,27,14,1,26,15,2,26,16,1,25,17,2,25,18,1,24,19,1,24,20,1],[33,9,1,32,10,2,32,11,1,31,12,1,31,13,1,30,14,1,30,15,1,29,16,1,28,17,2,28,18,1,27,19,1,27,20,1,26,21,1],[20,19,1,17,20,2,21,20,1,12,21,2,15,21,1,18,21,2,22,21,1,12,22,2,15,22,2,20,22,1,12,23,6,11,24,7,18,25,1],[32,8,1,31,9,1,30,10,1,30,11,1,29,12,1,29,13,1,28,14,1,28,15,1,27,16,1,26,18,1,25,19,1,25,20,1],[32,9,1,31,10,1,31,11,1,30,12,1,30,13,1,29,14,1,29,15,1,28,16,1,27,17,1,27,18,1,26,19,1,26,20,1],[18,18,1,18,19,2,16,20,1,19,20,2,10,21,2,20,21,2,11,22,1,21,22,1,9,23,3,9,24,2,18,24,1,9,25,1],[23,9,1,23,10,1,22,11,2,21,12,2,20,13,1,22,13,1,19,14,3,26,23,1,26,24,1,25,25,1],[4,17,2,3,18,4,3,19,1,3,20,1,3,21,1,3,22,1,3,23,1,3,24,1,3,25,1,4,26,1],[23,8,1,21,9,2,21,10,2,21,11,1,18,12,2,17,13,3,11,14,6,25,24,1,23,25,2],[7,13,1,5,14,5,4,15,1,9,16,4,0,17,1,2,17,1,7,17,1,11,17,2,16,17,1],[17,18,1,16,19,2,9,20,1,9,21,1,8,22,3,8,23,1,8,24,1,8,25,1,8,26,1],[4,13,3,3,14,2,0,15,1,2,15,2,2,16,1,7,16,2,13,16,7,13,17,3],[8,13,1,0,16,1,3,16,1,20,16,1,1,17,1,8,17,3,12,18,3],[5,15,2,1,16,1,19,17,1,0,18,2,11,18,1,15,18,1],[17,21,1,18,22,2,19,23,2,10,25,8,19,25,1,9,26,10],[14,2,2,11,3,2,10,4,4,10,5,2,9,6,2],[21,16,1,20,17,2,8,18,3,1,19,1,10,19,5],[4,19,4,4,20,4,4,21,4,4,23,3,4,24,1],[15,11,1,20,11,1,15,12,1,20,12,1],[33,5,1,32,6,1,31,7,2],[33,6,2,33,7,2,33,8,2],[4,22,3,5,25,2,5,26,2],[20,26,1,20,27,2,20,28,1],[22,27,1,21,28,2,22,29,1],[13,3,2,14,4,1],[34,4,1,34,5,1],[14,13,1,21,13,1],[14,21,1,14,22,1],[23,22,2,22,23,2],[5,24,2,4,25,1],[22,26,1,23,27,1],[9,28,5,15,28,4],[8,29,5,14,29,6],[9,30,5,15,30,5],[17,14,2],[21,26,1]]},"slime":{"w":64,"h":58,"colors":["#140A26","#37C1E8","#93ECF8","#EAFFFF","#FFFFFF","#B9A79C","#1382B8","#0B4A7A","#F8F1DF","#1A0A20","#F4F7FF","#A8123A","#F02B4C","#FF6B6B","#FF9DB0"],"runs":[[33,3,2,32,4,1,35,4,1,31,5,1,35,5,1,30,6,1,36,6,1,29,7,1,36,7,1,28,8,1,37,8,1,27,9,1,38,9,1,26,10,1,39,10,1,24,11,2,40,11,1,23,12,1,41,12,1,22,13,1,42,13,1,21,14,1,43,14,1,20,15,1,44,15,1,19,16,1,45,16,1,19,17,1,45,17,1,18,18,1,46,18,1,17,19,1,46,19,1,17,20,1,47,20,1,16,21,1,47,21,1,15,22,2,48,22,1,14,23,1,49,23,1,12,24,2,50,24,2,11,25,1,52,25,1,10,26,1,53,26,1,9,27,1,54,27,1,9,28,1,25,28,2,38,28,2,54,28,1,8,29,1,24,29,1,27,29,1,37,29,1,40,29,1,55,29,1,7,30,1,24,30,1,27,30,1,37,30,1,40,30,1,56,30,1,7,31,1,20,31,5,27,31,11,40,31,4,56,31,1,7,32,1,19,32,1,24,32,1,27,32,1,37,32,1,40,32,1,44,32,1,56,32,1,6,33,1,19,33,1,24,33,1,27,33,1,37,33,1,40,33,1,44,33,1,57,33,1,6,34,1,19,34,1,25,34,2,38,34,2,44,34,1,57,34,1,6,35,1,19,35,1,44,35,1,57,35,1,6,36,1,19,36,1,44,36,1,57,36,1,6,37,1,17,37,3,44,37,1,46,37,1,57,37,1,6,38,1,15,38,2,19,38,2,44,38,2,47,38,2,57,38,1,7,39,1,14,39,1,21,39,1,43,39,1,49,39,1,56,39,1,7,40,1,13,40,1,22,40,1,42,40,1,50,40,1,56,40,1,7,41,1,13,41,1,22,41,1,42,41,1,50,41,1,56,41,1,8,42,1,13,42,1,22,42,1,42,42,1,50,42,1,55,42,1,9,43,1,13,43,1,22,43,1,42,43,1,50,43,1,54,43,1,9,44,1,14,44,1,21,44,1,43,44,1,49,44,1,54,44,1,10,45,1,15,45,2,19,45,2,44,45,2,47,45,2,53,45,1,11,46,1,17,46,2,45,46,2,52,46,1,12,47,2,18,47,1,45,47,1,50,47,2,14,48,1,18,48,1,45,48,1,49,48,1,15,49,2,18,49,1,45,49,1,47,49,2,17,50,2,45,50,2,19,51,26,22,52,20],[34,6,1,34,7,2,34,8,2,33,9,3,34,10,2,34,11,3,33,12,5,33,13,6,33,14,7,32,15,9,31,16,14,30,17,15,28,18,14,27,19,13,45,19,1,26,20,14,26,21,14,46,21,1,25,22,15,46,22,1,24,23,15,44,23,3,24,24,15,43,24,4,23,25,5,29,25,6,36,25,3,43,25,5,23,26,6,35,26,5,42,26,7,22,27,8,34,27,14,51,27,3,21,28,4,27,28,11,40,28,4,46,28,8,19,29,5,28,29,9,41,29,10,53,29,1,18,30,6,28,30,9,41,30,9,51,30,5,17,31,3,44,31,9,16,32,3,45,32,6,15,33,4,45,33,6,14,34,5,45,34,4,13,35,6,45,35,4,12,36,7,45,36,3,10,37,7,45,37,1,47,37,1,12,38,3,11,39,3,19,39,1,48,39,1,10,40,3,19,40,1,10,41,3,18,41,1,47,41,1,10,42,3,16,42,2,45,42,1,12,43,1,12,44,1,12,45,1,14,47,2],[34,4,1,34,5,1,33,6,1,33,7,1,33,8,1,36,8,1,32,9,1,36,9,2,32,10,2,36,10,3,32,11,2,37,11,3,32,12,1,38,12,3,31,13,2,39,13,3,30,14,3,40,14,3,28,15,4,41,15,3,27,16,4,26,17,4,24,18,4,24,19,3,23,20,3,23,21,3,23,22,2,47,22,1,23,23,1,47,23,2,23,24,1,47,24,3,48,25,3,22,26,1,49,26,4,21,27,1,48,27,3,16,28,1,19,28,2,14,29,5,54,29,1,14,30,4,13,31,4,12,32,4,11,33,4,11,34,3,10,35,3,8,36,4,7,37,3,7,38,5,18,38,1,8,39,3,47,39,1,8,40,2,18,40,1,47,40,1,8,41,2,17,41,1,45,41,2,9,42,1,14,42,2,43,42,2,10,43,2,10,44,2,11,45,1],[33,4,1,32,5,2,31,6,2,30,7,3,29,8,4,28,9,4,27,10,5,26,11,6,24,12,8,23,13,2,28,13,3,22,14,3,28,14,2,21,15,3,27,15,1,20,16,4,20,17,6,19,18,5,18,19,3,22,19,2,18,20,1,17,21,2,17,22,1,15,23,2,14,24,3,12,25,5,51,25,1,11,26,6,10,27,7,10,28,6,9,29,5,8,30,6,8,31,5,8,32,4,7,33,4,7,34,4,7,35,3,7,36,1,17,38,1,46,38,1,15,39,4,44,39,3,14,40,4,43,40,4,14,41,3,43,41,2],[25,13,3,25,14,3,24,15,3,24,16,3,21,19,1,19,20,4,19,21,4,18,22,2,22,22,1,17,23,2,20,23,1,40,23,1,17,24,2,17,25,2,17,26,3,17,27,4,20,37,24,21,38,23,22,39,1,25,39,1,28,39,1,31,39,1,34,39,1,37,39,1,40,39,3,25,40,1,28,40,1,31,40,1,34,40,1,37,40,1,40,40,2,23,41,19,23,42,19,25,43,1,28,43,1,31,43,1,34,43,1,37,43,1,40,43,2],[23,39,2,26,39,2,29,39,2,32,39,2,35,39,2,38,39,2,23,40,2,26,40,2,29,40,2,32,40,2,35,40,2,38,40,2,23,43,2,26,43,2,29,43,2,35,43,2,38,43,2,23,44,2,26,44,2,29,44,2,35,44,2,38,44,2,23,47,2,26,47,2,29,47,2,32,47,2,35,47,2,38,47,2,23,48,2,26,48,2,29,48,2,32,48,2,35,48,2,38,48,2],[35,6,1,42,18,4,40,19,5,40,20,7,40,21,6,42,22,4,43,23,1,51,29,2,50,30,1,53,31,3,51,32,5,51,33,6,49,34,8,49,35,5,48,36,5,48,37,3,49,38,2,20,39,1,48,40,1,19,41,1,18,42,1,46,42,1,15,43,2,43,43,3,13,44,1,13,45,2,12,46,5,16,47,1,15,48,2,17,49,1],[54,35,3,53,36,4,51,37,6,51,38,6,50,39,6,20,40,2,49,40,1,51,40,5,20,41,2,48,41,2,51,41,5,19,42,3,47,42,3,51,42,4,14,43,1,17,43,5,46,43,4,51,43,3,15,44,6,44,44,5,50,44,4,17,45,2,46,45,1,49,45,4,47,46,5,17,47,1,46,47,4,17,48,1,46,48,3,46,49,1],[22,44,1,25,44,1,28,44,1,31,44,1,34,44,1,37,44,1,40,44,3,21,45,23,19,46,26,19,47,4,25,47,1,28,47,1,31,47,1,34,47,1,37,47,1,40,47,5,19,48,4,25,48,1,28,48,1,31,48,1,34,48,1,37,48,1,40,48,5,19,49,26,19,50,26],[20,22,2,40,22,2,19,23,1,21,23,2,39,23,1,41,23,2,19,24,4,39,24,4,19,25,4,28,25,1,35,25,1,39,25,4,20,26,2,29,26,1,34,26,1,40,26,2,30,27,4],[25,29,2,38,29,2,25,30,2,38,30,2,25,31,2,38,31,2,25,32,2,38,32,2,25,33,2,38,33,2],[35,32,2,41,32,3,35,33,2,41,33,3,35,34,3,40,34,4,35,35,9,35,36,9],[28,32,7,28,33,7,27,34,8,26,35,9,26,36,9,32,43,2,32,44,2],[30,26,4,20,32,4,20,33,4,20,34,5,20,35,6,20,36,6],[17,28,2,44,28,2]]}};
+}, {}],
+
 "src/widget/styles/rpg.js": [function (module, exports, require) {
 'use strict';
-// Placeholder until this style is drawn; looks like 資訊磚.
-module.exports = require('./bento');
-}, {"./bento":"src/widget/styles/bento.js"}],
+// 打王: the day as a 16-bit role-playing game. Exams are bosses (one per course), classes are stages
+// with a smaller monster, a deadline is a chest, a booking a locked gate, the winter break a rest by
+// the fire. Pictures come from art/rpg-*.png (scripts/art/rpg.py); one art pixel is 2 pt everywhere.
+
+const { createCanvas, estimate, clip } = require('../draw');
+const T = require('../../lib/time');
+const MINI = require('./rpg-mini.json');
+
+const PX = 2; // one art pixel in points
+const CJK = /[\u2E80-\u9FFF]/;
+const INNER = 285; // text width inside a window on the narrowest phone
+const FILL = '#120A2A';
+const INK = '#140A26';
+const C = { white: '#FFFFFF', text: '#E9E3FF', dim: '#A99CDB', yellow: '#FFD23E', red: '#FF6B7E', orange: '#FFA64D', green: '#5BE584', cyan: '#5FD8F5' };
+
+// ---------------------------------------------------------------- who and where
+
+// Course → monster. The words also cover next term's courses, and exams that name no course.
+const CAST = [
+  { id: 'EE1301B', re: /程式|C\+\+|Python|Java|資料結構|演算法/i, boss: 'cpp', mob: 'cpp' },
+  { id: 'EE1300B', re: /計算機|計概|電腦|作業系統|網路/, boss: 'intro', mob: 'intro' },
+  { id: 'EE1700B', re: /數位|邏輯設計|電路|電子學|晶片|微處理/, boss: 'digital', mob: 'digital' },
+  { id: 'EE1003B', re: /微積分|數學|線性代數|微分方程|機率|統計/, boss: 'calculus', mob: 'calculus' },
+  { id: 'PHY102E', re: /物理|普物|力學|電磁/, boss: 'physics', mob: 'physics' },
+  { id: 'CHEM115', re: /化學|實驗/, boss: 'parrot', mob: 'flask' },
+  { id: 'GESP408', re: /英文|英語|英聽|English|BESTEP|TOEIC|TOEFL|IELTS|多益|托福|雅思|商務/i, boss: 'book', mob: 'case' },
+  { id: 'GENL0001J', re: /中文|國文|國語|思辨|文學|歷史|哲學|通識/, boss: 'ink', mob: 'drop' },
+];
+const BATTLE = ['dungeon', 'roof', 'ruins'];
+const REST = ['camp', 'inn', 'beach'];
+const SIZE = { boss: [152, 140], mob: [88, 84], thing: [128, 116] };
+
+const hash = (s) => [...String(s)].reduce((a, ch) => (a * 31 + ch.codePointAt(0)) % 9973, 7);
+const castOf = (h) => CAST.find((x) => h.course && h.course.id === x.id) || CAST.find((x) => x.re.test(h.course ? `${h.course.name} ${h.title}` : h.title)) || null;
+
+// → { bg, who, type } — the scene, the picture on the right (or none) and its size class.
+function stage(h, day) {
+  const at = (list) => list[day % list.length];
+  if (h.kind === 'term') return { bg: at(REST) };
+  if (h.kind === 'free') return { bg: 'village' };
+  const c = castOf(h);
+  if (h.kind === 'exam') return { bg: at(BATTLE), who: `boss-${c ? c.boss : 'exam'}`, type: 'boss' };
+  if (h.kind === 'class' || h.kind === 'now') return { bg: at(BATTLE), who: `mob-${c ? c.mob : CAST[hash(h.title) % CAST.length].mob}`, type: 'mob' };
+  if (h.kind === 'opening' || /票|開賣|搶|預約/.test(h.title)) return { bg: at(['ruins', 'dungeon', 'roof']), who: 'gate', type: 'thing' };
+  if (h.kind === 'deadline') return { bg: at(['dungeon', 'ruins', 'roof']), who: 'chest', type: 'thing' };
+  if (h.kind === 'review') return { bg: at(['dungeon', 'ruins', 'roof']), who: 'prize', type: 'thing' };
+  if (h.kind === 'todo') return { bg: at(['field', 'roof', 'ruins']), who: 'letter', type: 'thing' };
+  return { bg: at(['field', 'ruins', 'roof']), who: 'slime', type: 'thing' };
+}
+const files = (s) => [`rpg-bg-${s.bg}.png`, ...(s.who ? [`rpg-${s.who}.png`] : [])];
+
+// ---------------------------------------------------------------- pixel drawing
+
+// 3×5 and 5×7 letters, one string per row; only what the labels need.
+const SMALL = {
+  0: '111101101101111', 1: '010110010010111', 2: '111001111100111', 3: '111001111001111', 4: '101101111001001', 5: '111100111001111', 6: '111100111101111', 7: '111001001010010', 8: '111101111101111', 9: '111101111001111',
+  L: '100100100100111', v: '000101101101010', H: '101101111101101', P: '111101111100100', E: '111100111100111', X: '101101010101101', '%': '101001010100101', '.': '000000000000010', '/': '001001010100100', ' ': '000000000000000',
+};
+const BIG = { B: '11110110111101111110110111101111110', O: '01110110111101111011110111101101110', S: '01111110001100001110000110001111110' };
+
+// Fills art pixels: runs = [x, y, length, height = 1] in art pixels.
+function pixels(ui, cv, runs, color) {
+  if (!runs.length) return;
+  const k = PX * cv.S;
+  const p = new ui.sc.Path();
+  p.addRects(runs.map(([x, y, n, m = 1]) => new ui.sc.Rect(x * k, y * k, n * k, m * k)));
+  cv.g.addPath(p);
+  cv.g.setFillColor(color);
+  cv.g.fillPath();
+}
+const canvas = (ui, w, h) => createCanvas(ui, w * PX, h * PX, { scale: 3 });
+
+function glyphRuns(str, font, w, h, x0, y0) {
+  const runs = [];
+  let x = x0;
+  for (const ch of str) {
+    const g = font[ch];
+    if (!g) continue;
+    for (let y = 0; y < h; y++) for (let i = 0; i < w; i++) if (g[y * w + i] === '1') runs.push([x + i, y0 + y, 1]);
+    x += ch === '.' ? 3 : w + 1;
+  }
+  return { runs, width: x - 1 - x0 };
+}
+
+// A label in pixel letters with a dark drop shadow, as an image.
+function label(ui, parent, str, color, big = false) {
+  const [font, w, h] = big ? [BIG, 5, 7] : [SMALL, 3, 5];
+  const { runs, width } = glyphRuns(str, font, w, h, 0, 0);
+  const cv = canvas(ui, width + 1, h + 1);
+  pixels(ui, cv, runs.map(([x, y, n]) => [x + 1, y + 1, n]), ui.c('#000000', 0.55));
+  pixels(ui, cv, runs, ui.c(color));
+  const img = parent.addImage(cv.done());
+  img.imageSize = new ui.sc.Size((width + 1) * PX, (h + 1) * PX);
+  return img;
+}
+
+// Small fallback sprites (first run, before the pictures are downloaded): { w, h, colors, runs }.
+function mini(ui, parent, name) {
+  const s = MINI[name];
+  const cv = canvas(ui, s.w, s.h);
+  s.runs.forEach((list, i) => {
+    const runs = [];
+    for (let k = 0; k < list.length; k += 3) runs.push([list[k], list[k + 1], list[k + 2]]);
+    pixels(ui, cv, runs, ui.c(s.colors[i]));
+  });
+  const img = parent.addImage(cv.done());
+  img.imageSize = new ui.sc.Size(s.w * PX, s.h * PX);
+  return img;
+}
+
+// ---------------------------------------------------------------- windows
+
+// A menu window: dark line, white line, violet line, stepped corners. Built from nine pieces, so the
+// frame stays whole on every widget width. draw(inner) fills the middle, h − 20 pt high.
+const EDGE = [['#0A0518', 0], ['#0A0518', 0.2], [C.white, 0.2], [C.white, 0.4], ['#5B4A94', 0.4], ['#5B4A94', 0.6], [FILL, 0.6], [FILL, 1]];
+const CORNER = ['..DDD', '.DWWW', 'DWWVV', 'DWVFF', 'DWVFF'];
+const CORNER_COLOR = { D: '#0A0518', W: C.white, V: '#5B4A94', F: FILL };
+
+function corners(ui) {
+  return [[false, false], [true, false], [false, true], [true, true]].map(([fx, fy]) => {
+    const cv = canvas(ui, 5, 5);
+    for (const k of Object.keys(CORNER_COLOR)) {
+      const runs = [];
+      CORNER.forEach((row, y) => [...row].forEach((ch, x) => { if (ch === k) runs.push([fx ? 4 - x : x, fy ? 4 - y : y, 1]); }));
+      pixels(ui, cv, runs, ui.c(CORNER_COLOR[k]));
+    }
+    return cv.done();
+  });
+}
+
+function frame(ui, parent, h, corner, draw) {
+  const { sc, c } = ui;
+  const edge = (p, o, dir) => {
+    const g = new sc.LinearGradient();
+    g.colors = EDGE.map(([hex]) => c(hex));
+    g.locations = EDGE.map(([, at]) => at);
+    [g.startPoint, g.endPoint] = { t: [[0, 0], [0, 1]], b: [[0, 1], [0, 0]], l: [[0, 0], [1, 0]], r: [[1, 0], [0, 0]] }[dir].map(([x, y]) => new sc.Point(x, y));
+    const s = ui.row(p, { ...o, gradient: g });
+    ui.fill(s);
+    return s;
+  };
+  const piece = (p, img) => { const i = p.addImage(img); i.imageSize = new sc.Size(10, 10); };
+  const box = ui.col(parent, { h });
+  const line = (a, b, dir) => { const r = ui.row(box, { h: 10 }); piece(r, corner[a]); edge(r, { h: 10 }, dir); piece(r, corner[b]); };
+  line(0, 1, 't');
+  const mid = ui.row(box, { h: h - 20 });
+  edge(mid, { w: 10, h: h - 20 }, 'l');
+  draw(ui.col(mid, { h: h - 20, bg: c(FILL) }));
+  edge(mid, { w: 10, h: h - 20 }, 'r');
+  line(2, 3, 'b');
+  return box;
+}
+
+// Segmented bar in a white frame. n segments of 4 pixels; two shades and a glint per segment.
+function gauge(ui, parent, value, n, ramp) {
+  const cv = canvas(ui, n * 5 + 3, 6);
+  const c = (x) => ui.c(x);
+  const wide = n * 5 + 3;
+  pixels(ui, cv, [[1, 0, wide - 2, 6], [0, 1, wide, 4]], c(C.white));
+  pixels(ui, cv, [[1, 1, wide - 2, 4]], c('#05020C'));
+  const on = value <= 0 ? 0 : Math.max(1, Math.round(value * n));
+  const seg = (list, y, m) => list.map((i) => [2 + i * 5, y, 4, m]);
+  const all = Array.from({ length: n }, (_, i) => i);
+  pixels(ui, cv, seg(all.slice(on), 2, 2), c('#2A1F48'));
+  const parts = ramp.length > 1 ? [all.slice(0, on).filter((i) => i < n * 0.7), all.slice(0, on).filter((i) => i >= n * 0.7)] : [all.slice(0, on)];
+  parts.forEach((list, k) => {
+    const [lite, base, dark] = ramp[k];
+    pixels(ui, cv, seg(list, 1, 1), c(lite));
+    pixels(ui, cv, seg(list, 2, 2), c(base));
+    pixels(ui, cv, seg(list, 4, 1), c(dark));
+  });
+  const img = parent.addImage(cv.done());
+  img.imageSize = new ui.sc.Size(wide * PX, 6 * PX);
+  return img;
+}
+
+// The student thinks out loud: a pixel speech bubble whose tail points at the hero's head. 26 pt high.
+function bubble(ui, parent, str) {
+  const size = 11;
+  const w = Math.max(24, Math.ceil((estimate(str, size, 'semibold') + 18) / PX));
+  const cv = canvas(ui, w, 11);
+  pixels(ui, cv, [[1, 0, w - 2, 11], [0, 1, w, 9]], ui.c(INK));
+  pixels(ui, cv, [[2, 1, w - 4, 9], [1, 2, w - 2, 7], [16, 10, 3]], ui.c(C.white));
+  const s = ui.row(parent, { w: w * PX, h: 22, image: cv.done() });
+  ui.fill(s);
+  ui.text(s, str, size, ui.c('#22123F'), { weight: 'semibold', scale: 0.7 });
+  ui.fill(s);
+  const tail = canvas(ui, 5, 2);
+  pixels(ui, tail, [[0, 0, 5], [1, 1, 3]], ui.c(INK));
+  pixels(ui, tail, [[1, 0, 3], [2, 1, 1]], ui.c(C.white));
+  const r = ui.row(parent);
+  ui.space(r, 15 * PX);
+  const img = r.addImage(tail.done());
+  img.imageSize = new ui.sc.Size(5 * PX, 2 * PX);
+}
+
+// ---------------------------------------------------------------- words
+
+// Cuts a text that would not fit `room` points even at its smallest scale.
+const fitted = (str, room, size, scale, weight = 'bold') => clip(String(str).trim(), Math.max(40, room) / scale, size, weight);
+
+// How full the HP bar is: time left before (or in) whatever it is, or how rested you are on holiday.
+const hp = (h) => Math.min(1, Math.max(0, h.kind === 'term' ? Math.max(0.02, h.progress) : h.kind === 'free' ? 1 : 1 - h.progress));
+const pct = (v) => `${Math.round(v * 100)}%`;
+const HEAD = { class: '關卡', now: '戰鬥中', opening: '搶票戰', event: '行程', deadline: '限時', date: '日程', todo: '任務', review: '開寶箱', term: '回血中', free: '村莊' };
+const TAG = { exam: '討伐', class: '關卡', opening: '搶票', event: '行程', deadline: '限時', date: '日程', todo: '任務', review: '開獎', activity: '練功', notice: '告示', macro: '情報', market: '情報' };
+
+const SAYS = {
+  examFar: ['現在讀還來得及', '考古題在哪裡', '先存檔再說', '從第一章開始…'],
+  examEve: ['今晚早點睡', '再看一章就睡', '筆放進書包了嗎', '學生證帶了沒'],
+  examSoon: ['會的先寫！', '深呼吸', '手機先關靜音', '先去一趟廁所'],
+  examNow: ['會的先寫！', '姓名學號寫了嗎', '還有時間，別急'],
+  examMaybe: ['日期還沒定…', '先讀一點放著'],
+  classToday: ['水壺裝滿了嗎', '早餐買了沒', '這關要簽到嗎', '電梯等超久的'],
+  classEve: ['鬧鐘設了嗎', '明天再戰', '書包先收好'],
+  nowStart: ['筆記，開！', '先撐過第一節'],
+  nowMid: ['老師說這會考！', '筆記抄到哪了', '還有體力'],
+  nowEnd: ['快下課了，撐住！', '等等吃什麼'],
+  opening: ['網路先連好', '先登入比較快', '手指準備好了'],
+  event: ['出門記得帶鑰匙', '別遲到就贏了', '路上小心'],
+  deadline: ['交出去才算數', '檔名別打錯', '先交再修'],
+  date: ['記在小本本了', '時間過好快'],
+  todo: ['做完就能打勾', '順手做一做吧'],
+  late: ['現在做還來得及', '躲不掉的，上吧'],
+  review: ['拜託是好消息', '開箱！'],
+  term: ['睡到自然醒', '作業？什麼作業', '今天也沒鬧鐘', '體力慢慢回來'],
+  termEnd: ['書包去哪了…', '假期剩沒幾天', '準備出發！'],
+  free: ['今天沒有怪', '適合發呆', '散步也算練功'],
+  setup: ['新地圖還沒開', '選課選好了嗎'],
+};
+
+function saying(h, env) {
+  const left = h.target ? (h.target - env.now) / 3600000 : h.days * 24;
+  const late = h.big === '過期';
+  const key = h.kind === 'exam' ? (h.label === '考試中' ? 'examNow' : left <= 3 && h.target ? 'examSoon' : h.days <= 1 ? 'examEve' : 'examFar')
+    : h.kind === 'class' ? (h.days ? 'classEve' : 'classToday')
+      : h.kind === 'now' ? (h.progress < 0.3 ? 'nowStart' : h.progress > 0.72 ? 'nowEnd' : 'nowMid')
+        : h.kind === 'term' ? (h.days <= 7 ? 'termEnd' : 'term')
+          : h.id === 'setup:term' ? 'setup' : late ? 'late' : SAYS[h.kind] ? h.kind : 'event';
+  const list = SAYS[key];
+  const p = T.parts(env.now);
+  return list[(hash(p.dateKey) + Math.floor(p.hh / 3)) % list.length];
+}
+
+// First line of the message window: when, and what that means here. → [main, aside]
+function order(h) {
+  const at = h.place ? h.place : '';
+  const note = h.placeNote || '';
+  if (h.kind === 'exam' && h.label === '考試中') return [`到 ${h.big}　決戰中 ${at}`, note];
+  if (h.kind === 'exam') return [`${h.when}　${at ? `決戰 ${at}` : '準備開戰'}`, note];
+  if (h.kind === 'now') return [`撐到 ${h.big}　${at}`, note];
+  if (h.kind === 'class') return [`${h.when}　${at ? `前往 ${at}` : ''}`, note];
+  if (h.kind === 'opening') return [`${h.when} 開搶`, at];
+  if (h.kind === 'review') return [`${h.when}　看考卷去`, at];
+  if (h.kind === 'term') return [`${h.when} ${h.name}`, h.progressLabel];
+  if (h.kind === 'free') return [`${h.when}　${h.name}`, ''];
+  if (h.id === 'setup:term') return [h.when || h.label, ''];
+  return [`${h.when}　${at || h.progressLabel || h.label}`, ''];
+}
+
+const NAME = {
+  'mob-cpp': '程式蟲', 'mob-intro': '磁片怪', 'mob-digital': '晶片怪', 'mob-calculus': 'π 怪', 'mob-physics': '磁鐵怪', 'mob-flask': '燒瓶怪', 'mob-case': '公事包怪', 'mob-drop': '墨水精',
+  chest: '限時寶箱', prize: '成績寶箱', gate: '還沒開的門', letter: '飛來的信', slime: '月曆史萊姆',
+};
+
+// "第 2／3 節" while in class, "連續 3 節" before it, '' when it can't be told.
+function periodsOf(h, env) {
+  const st = env.ctx.status || {};
+  const b = [st.current, st.nextToday, st.next].find((x) => x && x.course && h.id === `class:${x.dateKey}:${x.course.id}`);
+  const keys = b ? [...String(b.periods || '')] : [];
+  if (!keys.length) return '';
+  if (h.kind !== 'now') return keys.length > 1 ? `連續 ${keys.length} 節` : '只有 1 節';
+  const table = (env.ctx.courses && env.ctx.courses.periods) || {};
+  const min = T.parts(env.now).minutes;
+  const n = keys.filter((k) => table[k] && T.toMinutes(table[k][0]) <= min).length;
+  return `第 ${Math.max(1, n)}／${keys.length} 節`;
+}
+
+const isTime = (s) => /^\d{1,2}:\d{2}$/.test(s);
+
+// What stands in the countdown's place when there is nothing to count by the second. → [big, unit, label]
+function still(h) {
+  const verb = { exam: '後開戰', term: '後開學', deadline: '後截止', event: '後出發', review: '後開獎', opening: '後開搶' }[h.kind] || '後到';
+  if (h.unit) return [h.big, h.unit, verb];
+  if (isTime(h.big)) return [h.big, '', h.day === '今天' ? h.label : h.day];
+  return [h.big, '', h.kind === 'exam' ? (/全天/.test(h.when) ? '全天考試' : '就要開戰') : h.kind === 'free' ? '和平的一天' : h.label];
+}
+
+// List item → { tag, title, when, color }
+function quest(i) {
+  const late = i.overdue;
+  const rest = i.id === 'date:break';
+  const when = late ? '過期' : i.days >= 2 ? `${i.tentative ? '約 ' : ''}${i.days} 天` : `${i.tentative ? '可能' : ''}${i.days === 1 ? '明天' : '今天'}${i.time ? ` ${i.time}` : ''}`;
+  return {
+    tag: rest ? '補給' : i.id === 'date:term' ? '新章' : i.id === 'setup:term' ? '新章' : TAG[i.kind] || '任務',
+    title: rest ? '寒假回血' : i.title, when,
+    color: rest ? C.green : late || i.color === 'red' ? C.red : i.days <= 1 && !i.tentative ? C.orange : C.yellow,
+    url: i.url, tab: i.tab,
+  };
+}
+
+// ---------------------------------------------------------------- the three parts
+
+const BAR = { bg: '#46338F', fg: C.white, onBg: C.yellow, onFg: '#22123F', r: 4 };
+const RAMP = {
+  enemy: [['#FF9DB0', '#FF3B5C', '#A81238'], ['#FFD0A0', '#FF8A3B', '#B24A12']],
+  time: [['#FFF3A8', '#FFC93E', '#B9780F']],
+  low: [['#FF9DB0', '#FF3B5C', '#A81238']],
+  mid: [['#FFF3A8', '#FFC93E', '#B9780F']],
+  good: [['#C8FFD2', '#46D977', '#1C8A4A']],
+};
+
+function header(ui, f, env, w, corner) {
+  const { c } = ui;
+  const h = f.hero;
+  const rest = h.kind === 'term' || h.kind === 'free';
+  frame(ui, w, 52, corner, (q) => {
+    const a = ui.row(q, { h: 21 });
+    if (h.kind === 'exam') { label(ui, a, 'BOSS', C.yellow, true); ui.space(a, 9); } else {
+      ui.text(a, HEAD[h.kind] || '任務', 13, c(rest ? C.green : C.yellow), { weight: 'heavy' });
+      ui.space(a, 8);
+    }
+    ui.text(a, fitted(h.kind === 'exam' || h.kind === 'opening' ? h.title : rest ? h.label : h.name, INNER - 105, 15, 0.62), 15, c(C.white), { weight: 'bold', scale: 0.6 });
+    ui.fill(a);
+    const term = env.ctx.term;
+    if (term && term.week) { ui.space(a, 8); label(ui, a, `Lv.${term.week}`, C.yellow); }
+    ui.fill(q);
+    // HP: how much time is left (or, on holiday, how rested you are)
+    const v = hp(h);
+    const ramp = rest ? (v < 0.25 ? RAMP.low : v < 0.6 ? RAMP.mid : RAMP.good) : h.kind === 'exam' ? RAMP.enemy : RAMP.time;
+    const b = ui.row(q, { h: 12 });
+    label(ui, b, 'HP', C.text);
+    ui.space(b, 6);
+    gauge(ui, b, v, 21, ramp);
+    ui.fill(b);
+    label(ui, b, pct(v), C.text);
+    ui.tap(q, { url: h.url || env.link(h.tab) }, h.title);
+  });
+}
+
+// Between the windows (145 pt on the user's phone): countdown, thought and hero left, monster right.
+function picture(ui, f, env, w, s, haveBg) {
+  const { c, sc } = ui;
+  const h = f.hero;
+  const line = ui.row(w, { align: 'bottom' });
+  const go = { url: h.url || env.link(h.tab) };
+  const hard = { color: c(h.kind === 'exam' || h.color === 'red' ? '#D81B3C' : '#4A2FB5'), radius: 0.01, x: 2, y: 2 };
+  const soft = { color: c(INK), radius: 2, x: 0, y: 1 };
+
+  const a = ui.col(line, {});
+  ui.tap(a, go, h.title);
+  ui.space(a, 5);
+  const t = ui.row(a, { h: 31, align: 'bottom' });
+  ui.space(t, 5);
+  const [big, unit, note] = still(h);
+  if (h.target) ui.timer(t, h.target, env.now, 26, c(C.white), { design: 'Monospaced', weight: 'heavy', shadow: hard, h: 31 });
+  else {
+    ui.text(t, big, 27, c(C.white), { weight: 'heavy', design: CJK.test(big) ? '' : 'Monospaced', shadow: hard, scale: 0.6 });
+    if (unit) { ui.space(t, 5); ui.text(t, unit, 17, c(C.white), { weight: 'heavy', shadow: hard }); }
+  }
+  ui.fill(t);
+  const u = ui.row(a, { h: 17 });
+  ui.space(u, 6);
+  ui.text(u, h.target ? (h.kind === 'exam' && h.verb === '後開始' ? '後開戰' : h.verb) : note, 12, c(C.text), { weight: 'bold', shadow: soft, scale: 0.7 });
+  ui.fill(u);
+  bubble(ui, a, saying(h, env));
+  ui.fill(a); // the student is part of the picture below the bubble
+  if (!haveBg) {
+    const me = ui.row(a, { h: 66 });
+    ui.space(me, 4);
+    mini(ui, me, 'hero');
+    ui.fill(me);
+  }
+  if (!s.who) return;
+
+  const b = ui.col(line, {});
+  ui.tap(b, go, h.title);
+  // Name plate, and for a class how many periods it takes.
+  if (s.type !== 'boss') {
+    ui.space(b, 6);
+    const r = ui.row(b, { h: 20 });
+    ui.fill(r);
+    const plate = ui.row(r, { h: 20, pad: [0, 7, 0, 7], gap: 6, r: 4, bg: c(FILL, 0.78) });
+    ui.text(plate, NAME[s.who], 11.5, c(C.yellow), { weight: 'bold', scale: 0.7 });
+    const n = s.type === 'mob' ? periodsOf(h, env) : '';
+    if (n) ui.text(plate, n, 11.5, c(C.text), { weight: 'semibold', scale: 0.7 });
+  }
+  ui.fill(b);
+  const r = ui.row(b);
+  ui.fill(r);
+  const img = env.art[`rpg-${s.who}.png`];
+  if (img) r.addImage(img).imageSize = new sc.Size(...SIZE[s.type]);
+  else mini(ui, r, 'slime');
+  // Centres the smaller ones where a boss would stand.
+  if (s.type !== 'boss') ui.space(r, s.type === 'mob' ? 32 : 12);
+}
+
+function message(ui, f, env, w, corner) {
+  const { c } = ui;
+  const h = f.hero;
+  frame(ui, w, 94, corner, (q) => {
+    const a = ui.row(q, { h: 21 });
+    const cv = canvas(ui, 5, 7);
+    pixels(ui, cv, [[0, 0, 1], [0, 1, 2], [0, 2, 3], [0, 3, 4], [0, 4, 3], [0, 5, 2], [0, 6, 1]], c(C.yellow));
+    const cur = a.addImage(cv.done());
+    cur.imageSize = new ui.sc.Size(10, 14);
+    ui.space(a, 6);
+    const [main, aside] = order(h);
+    ui.text(a, fitted(main, INNER - 16 - (aside ? Math.min(110, estimate(aside, 11)) + 6 : 0), 14.5, 0.64), 14.5, c(C.white), { weight: 'bold', scale: 0.62 });
+    if (aside) { ui.space(a, 6); ui.text(a, fitted(aside, 110, 11, 0.72), 11, c(h.placeNote === '教室有改' ? C.orange : C.dim), { weight: 'semibold', scale: 0.7 }); }
+    ui.fill(a);
+    ui.tap(a, { url: h.url || env.link(h.tab) }, h.title);
+
+    const rows = f.items.map(quest);
+    const last = [];
+    const wx = f.weather;
+    if (wx) last.push({ tag: wx.need ? '裝備' : '天候', title: wx.need ? `雨傘　${wx.rain || ''}` : `${wx.text}　${wx.umbrella}`, when: wx.range, color: wx.need ? C.orange : C.cyan, tab: 'weather' });
+    const lines = [...rows.slice(0, 3 - last.length), ...last];
+    const more = (l) => { if (lines.length < 3) lines.splice(lines.length - last.length, 0, l); };
+    if (!rows.length) more({ tag: '任務', title: '目前沒有任務', when: '', color: C.yellow, tab: 'agenda' });
+    if (f.notice) more({ tag: '告示', title: String(f.notice.short).split(/ [-–—] /)[0], when: f.noticeCount > 1 ? `${f.noticeCount} 則` : '', color: C.yellow, url: f.notice.url });
+    const term = env.ctx.term;
+    if (term) more({ tag: '經驗', title: term.text || '這學期', when: `${term.week}／${term.total} 週`, color: C.cyan, tab: 'class' });
+    for (const l of lines.slice(0, 3)) {
+      const r = ui.row(q, { h: 17.6 });
+      ui.text(r, l.tag, 11, c(C.dim), { weight: 'bold' });
+      ui.space(r, 8);
+      ui.text(r, fitted(l.title, INNER - 38 - estimate(l.when, 12, 'bold'), 12, 0.78, 'semibold'), 12, c(C.text), { weight: 'semibold', scale: 0.74 });
+      ui.fill(r);
+      if (l.when) { ui.space(r, 6); ui.text(r, l.when, 12, c(l.color), { weight: 'bold' }); }
+      ui.tap(r, { url: l.url || env.link(l.tab || 'agenda') }, l.title);
+    }
+    ui.fill(q);
+  });
+}
+
+function skin(ui) {
+  const { c } = ui;
+  return { bg: c('#150C2B'), card: c('#21143F'), text: c(C.white), sec: c('#C9BEEE'), ter: c('#9384C6'), accent: c(C.yellow), bar: BAR, border: c('#EDE8FF'), bw: 2, r: 6 };
+}
+
+function render(ui, f, env) {
+  const { c } = ui;
+  const s = stage(f.hero, env.day);
+  const w = new ui.sc.ListWidget();
+  w.setPadding(12, 12, 12, 12);
+  const bg = env.art[`rpg-bg-${s.bg}.png`];
+  if (bg) w.backgroundImage = bg;
+  else w.backgroundGradient = ui.gradient([[0, c('#1C1140')], [0.55, c('#3B2468')], [0.56, c('#241647')], [1, c('#140B2C')]]);
+  const corner = corners(ui);
+  header(ui, f, env, w, corner);
+  picture(ui, f, env, w, s, !!bg);
+  message(ui, f, env, w, corner);
+  ui.space(w, 8);
+  env.bar(w, BAR);
+  return w;
+}
+
+module.exports = { art: (f, env) => files(stage(f.hero, env.day)), skin, render, stage, files, hp, periodsOf, CAST, SIZE };
+}, {"../draw":"src/widget/draw.js","../../lib/time":"src/lib/time.js","./rpg-mini.json":"src/widget/styles/rpg-mini.json"}],
 
 "src/widget/styles/shorten.js": [function (module, exports, require) {
 'use strict';

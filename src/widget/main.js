@@ -101,13 +101,13 @@ async function applyReminders(adapter, ctx, link) {
 const readState = (adapter) => { const e = adapter.readCache('state'); return cleanState(e && e.json, adapter.now()); };
 const writeState = (adapter, state) => adapter.writeCache('state', { savedAt: adapter.now().toISOString(), json: state });
 
-async function completeReminder(adapter, id) {
+async function completeReminder(adapter, id, done = true) {
   if (!adapter.completeReminder) return;
   const day = T.startOfDay(adapter.now());
   try {
-    await adapter.completeReminder(id, new Date(day.getTime() - 30 * T.DAY_MS), new Date(day.getTime() + 2 * T.DAY_MS));
+    await adapter.completeReminder(id, new Date(day.getTime() - 30 * T.DAY_MS), new Date(day.getTime() + 2 * T.DAY_MS), done);
   } catch (e) {
-    if (adapter.log) adapter.log(`提醒事項沒辦法標成完成：${e.message}`);
+    if (adapter.log) adapter.log(`提醒事項沒辦法${done ? '標成完成' : '復原'}：${e.message}`);
   }
 }
 
@@ -251,6 +251,7 @@ async function run(opts = {}) {
       const r = applyAction(readState(adapter), args.widgetAction, adapter.now());
       writeState(adapter, r.state);
       if (r.complete) await completeReminder(adapter, r.complete);
+      if (r.reopen) await completeReminder(adapter, r.reopen, false);
       if (r.refresh) await load(adapter, { forceRefresh: true });
       sc.Script.complete();
       return { action: String(args.widgetAction.id || '') };

@@ -83,10 +83,12 @@ function createScriptableAdapter(sc) {
       return list.map((r) => ({ id: r.identifier, title: r.title, due: r.dueDate, hasTime: r.dueDateIncludesTime, list: r.calendar ? r.calendar.title : null }));
     },
 
-    async completeReminder(id, from, to) {
-      const r = (await sc.Reminder.incompleteDueBetween(from, to)).find((x) => x.identifier === id);
+    // done = true ticks a reminder off, false brings it back.
+    async completeReminder(id, from, to, done = true) {
+      const list = done ? await sc.Reminder.incompleteDueBetween(from, to) : await sc.Reminder.completedDueBetween(from, to);
+      const r = list.find((x) => x.identifier === id);
       if (!r) return false;
-      r.isCompleted = true;
+      r.isCompleted = done;
       r.save();
       return true;
     },

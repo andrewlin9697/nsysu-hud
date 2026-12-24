@@ -7,13 +7,14 @@ const T = require('../lib/time');
 const TABS = ['main', 'agenda', 'class', 'stocks', 'weather'];
 const TAB_MINUTES = 12; // an opened tab falls back to the main view after this long
 const KEEP_DONE_DAYS = 60;
+const UNDO_MINUTES = 10; // how long 復原 stays after ticking something off
 const NIGHT_END = 6 * 60; // the dim view lasts from midnight until 06:00
 const FLAGS = ['remindersOn', 'remindersAsked', 'locationOn', 'locationAsked', 'tapOpensApp', 'classicLarge'];
 
 function cleanState(raw, now) {
   const s = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
   const today = T.dateKey(now);
-  const out = { tab: 'main', tabAt: null, style: null, awake: null, done: {}, badStyles: {}, play: null };
+  const out = { tab: 'main', tabAt: null, style: null, awake: null, done: {}, lastDone: null, badStyles: {}, play: null };
   // Switches from the app: what the user allowed, and whether taps should open the app instead.
   for (const k of FLAGS) out[k] = s[k] === true;
   const tabAt = T.parseTime(s.tabAt);
@@ -25,11 +26,15 @@ function cleanState(raw, now) {
     const t = T.parseTime(at);
     if (t && now - t < KEEP_DONE_DAYS * T.DAY_MS) out.done[id] = at;
   }
+  const l = s.lastDone;
+  const lastAt = l && T.parseTime(l.at);
+  if (lastAt && out.done[l.id] && now - lastAt >= 0 && now - lastAt < UNDO_MINUTES * 60000) out.lastDone = { id: String(l.id), at: l.at };
   for (const [k, until] of Object.entries(s.badStyles && typeof s.badStyles === 'object' ? s.badStyles : {})) if (String(until) >= today) out.badStyles[k] = until;
   return out;
 }
 
-// → { state, refresh, complete } — refresh: refetch live data; complete: a finished iPhone reminder's id.
+// → { state, refresh, complete, reopen } — refresh: refetch live data; complete / reopen: the id of an
+// iPhone reminder to tick off, or to bring back.
 function applyAction(state, action, now) {
   const id = String((action && action.id) || '');
   const next = { ...state, done: { ...state.done } };
@@ -54,8 +59,17 @@ function applyAction(state, action, now) {
   if (id.startsWith('done:')) {
     const item = id.slice(5);
     next.done[item] = now.toISOString();
+    next.lastDone = { id: item, at: now.toISOString() };
     if (state.tab !== 'main') next.tabAt = now.toISOString();
     return { state: next, complete: item.startsWith('rem:') ? item.slice(4) : null };
+  }
+  if (id === 'undo') {
+    const last = state.lastDone && state.lastDone.id;
+    if (!last) return { state: next };
+    delete next.done[last];
+    next.lastDone = null;
+    if (state.tab !== 'main') next.tabAt = now.toISOString();
+    return { state: next, reopen: last.startsWith('rem:') ? last.slice(4) : null };
   }
   if (id === 'refresh') return { state: next, refresh: true };
   return { state: next };

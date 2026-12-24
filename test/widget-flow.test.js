@@ -87,6 +87,30 @@ test('iPhone reminders: allowed once in the app, listed, ticked off on the widge
   assert.ok(!texts(await p.run('2026-10-22 16:33')).includes('繳宿舍費'));
 });
 
+test('a wrong tap on a circle: 復原 is there for ten minutes and brings the iPhone reminder back too', async () => {
+  const reminders = [{ id: 'R1', title: '繳宿舍費', due: '2026-10-22T00:00:00+08:00' }];
+  const p = phone({ reminders, events: [] });
+  await p.open('2026-10-22 16:31');
+  await p.tap('2026-10-22 16:32', 'tab:agenda');
+  const ids = async (when) => tapTargets((await p.run(when)).record.widget).map((t) => t.id);
+  assert.ok(!(await ids('2026-10-22 16:32')).includes('undo'));
+  await p.tap('2026-10-22 16:33', 'done:rem:R1');
+  assert.equal(reminders[0].done, true);
+  assert.ok((await ids('2026-10-22 16:33')).includes('undo'));
+  const back = await p.tap('2026-10-22 16:35', 'undo');
+  assert.deepEqual(back.record.reopenedReminders, ['R1']);
+  assert.equal(reminders[0].done, false);
+  const after = await p.run('2026-10-22 16:35');
+  assert.match(texts(after), /繳宿舍費/);
+  assert.ok(!tapTargets(after.record.widget).some((t) => t.id === 'undo'));
+  // Later the offer is gone, and pressing an old button does no harm.
+  await p.tap('2026-10-22 16:36', 'done:rem:R1');
+  await p.tap('2026-10-22 16:45', 'tab:agenda');
+  assert.ok(!(await ids('2026-10-22 16:47')).includes('undo'));
+  await p.tap('2026-10-22 16:48', 'undo');
+  assert.equal(reminders[0].done, true);
+});
+
 test('permission refused: the widget keeps working and does not ask again', async () => {
   const p = phone({ reminders: 'deny' });
   await p.open('2026-10-22 16:31');

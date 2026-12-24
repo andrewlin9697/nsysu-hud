@@ -416,16 +416,23 @@ function createScriptableEnv(opts = {}) {
   }
 
   // iPhone reminders: opts.reminders = [{ id, title, due, hasTime, done }] or 'deny'
-  const Reminder = {
-    allIncomplete: async () => {
-      if (opts.reminders === 'deny') throw new Error('Reminders access denied');
-      return (opts.reminders || []).filter((r) => !r.done).map((r) => strict({
-        identifier: r.id, title: r.title, dueDate: r.due ? new Date(r.due) : null, dueDateIncludesTime: !!r.hasTime, isCompleted: false, isOverdue: false, notes: null, priority: 0, calendar: { title: '提醒事項' },
-        save() { if (this.isCompleted) { r.done = true; record.completedReminders = [...(record.completedReminders || []), r.id]; } },
-      }, ['identifier', 'title', 'notes', 'isCompleted', 'isOverdue', 'priority', 'dueDate', 'dueDateIncludesTime', 'completionDate', 'creationDate', 'calendar', 'save', 'remove'], 'Reminder'));
-    },
+  const reminderList = async (done) => {
+    if (opts.reminders === 'deny') throw new Error('Reminders access denied');
+    return (opts.reminders || []).filter((r) => !!r.done === done).map((r) => strict({
+      identifier: r.id, title: r.title, dueDate: r.due ? new Date(r.due) : null, dueDateIncludesTime: !!r.hasTime, isCompleted: done, isOverdue: false, notes: null, priority: 0, calendar: { title: '提醒事項' },
+      save() {
+        const list = this.isCompleted ? 'completedReminders' : 'reopenedReminders';
+        r.done = this.isCompleted;
+        record[list] = [...(record[list] || []), r.id];
+      },
+    }, ['identifier', 'title', 'notes', 'isCompleted', 'isOverdue', 'priority', 'dueDate', 'dueDateIncludesTime', 'completionDate', 'creationDate', 'calendar', 'save', 'remove'], 'Reminder'));
   };
-  Reminder.incompleteDueBetween = async (a, b) => (await Reminder.allIncomplete()).filter((r) => r.dueDate && r.dueDate >= a && r.dueDate < b);
+  const dueBetween = async (done, a, b) => (await reminderList(done)).filter((r) => r.dueDate && r.dueDate >= a && r.dueDate < b);
+  const Reminder = {
+    allIncomplete: () => reminderList(false),
+    incompleteDueBetween: (a, b) => dueBetween(false, a, b),
+    completedDueBetween: (a, b) => dueBetween(true, a, b),
+  };
 
   const Location = {
     current: async () => {
