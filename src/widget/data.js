@@ -34,7 +34,10 @@ async function cachedJson(adapter, key, url, opts = {}) {
   }
   let error = null;
   try {
-    const res = await adapter.fetch(url, { timeout: opts.timeout || (entry && opts.quick ? 5 : 12) });
+    const timeout = opts.timeout || (entry && opts.quick ? 5 : 12);
+    let res = await adapter.fetch(url, { timeout });
+    // The stock exchange answers 502 now and then; asking again usually works.
+    if (res.status >= 500) res = await adapter.fetch(url, { timeout });
     if (res.status === 404 && opts.allow404) {
       const saved = { savedAt: now.toISOString(), json: null, missing: true };
       adapter.writeCache(key, saved);
@@ -160,7 +163,7 @@ async function loadWidgetData(adapter, cfg, opts = {}) {
     cachedJson(adapter, 'activities', pages('activities.json'), { ttl: 30, allow404: true, ...how }),
     loadReminders(adapter, now, state),
     cfg.location.air ? cachedJson(adapter, `air${at}`, moveUrl(cfg.location.air.url, place), { ttl: 60, ...how, validate: (j) => !!(j && (j.hourly || j.current)) || '空品資料格式不對' }) : none,
-    ...[['twse-ex', cal.twseExUrl], ['tpex-ex', cal.tpexExUrl], ['twse-holidays', cal.holidayUrl], [`twse-holidays-${year}`, cal.holidayYearUrl && cal.holidayYearUrl.replace('{year}', year)]].map(([key, url]) => (url ? cachedJson(adapter, key, url, { ttl: 24 * 60, ...how, forceRefresh: false, validate: (j) => Array.isArray(j) || Array.isArray(j && j.data) || '台股日程格式不對' }) : none)),
+    ...[['twse-ex', cal.twseExUrl], ['tpex-ex', cal.tpexExUrl], ['twse-holidays', cal.holidayUrl], [`twse-holidays-${year}`, cal.holidayYearUrl && cal.holidayYearUrl.replace('{year}', year)]].map(([key, url]) => (url ? cachedJson(adapter, key, url, { ttl: 24 * 60, ...how, forceRefresh: false, quick: false, validate: (j) => Array.isArray(j) || Array.isArray(j && j.data) || '台股日程格式不對' }) : none)),
   ]);
   let stockHistory = null;
   try {

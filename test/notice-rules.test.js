@@ -60,7 +60,7 @@ test('hidden notices are stored but not pushed; the push names the deadline', ()
 
 test('short titles drop tags, dates and shouting', () => {
   assert.equal(V.shortTitle('【公告】機車駕訓補助宣導(-115/12/31)'), '機車駕訓補助宣導');
-  assert.equal(V.shortTitle('外交部116年（115學年度）外交獎學金（校內甄選116/3/2截止）'), '外交部116年（115學年度）外交獎學金');
+  assert.equal(V.shortTitle('外交部116年（115學年度）外交獎學金（校內甄選116/3/2截止）'), '外交部116年外交獎學金');
   assert.equal(V.shortTitle('【公告】'), '【公告】');
 });
 
@@ -143,4 +143,26 @@ test('the same thing posted by two offices is listed once, and different things 
     post('j', '國立中山大學宿舍申請', '2027-01-25'),
   ] }, '2026-12-24');
   assert.deepEqual(list.map((n) => [n.id, n.same.join()]).sort(), [['b', 'a'], ['c', ''], ['d', ''], ['e', 'f'], ['g', ''], ['h', ''], ['i', ''], ['j', '']].sort());
+});
+
+test('short titles start with what the notice is about (real titles, 2026-12-24)', () => {
+  const { shortTitle } = require('../src/widget/notice-view');
+  const cases = {
+    '公告_115學年度第1學期本校學生申請跨領域學士修讀輔系及雙主修事宜。': '申請跨領域學士修讀輔系及雙主修',
+    '【115學年度第2學期 H／L棟換宿申請】-限大學部女生': 'H／L棟換宿申請 限大學部女生',
+    '【競賽】第27屆旺宏金矽獎🔔報名至2027/1/11下午三點': '第27屆旺宏金矽獎',
+    '【公告】外交部116年（115學年度）「外交獎學金」申請資訊': '外交部116年「外交獎學金」申請資訊',
+    '【住退宿申請】115學年度第2學期：住／退宿申請及寒假注意事項': '住／退宿申請及寒假注意事項',
+    '【活動】國立中山大學－南部旗艦女性工程科普活動報名資訊': '南部旗艦女性工程科普活動報名資訊',
+    'TNDA 臺灣未來設計創業家培力聯盟計畫 115-2學期學員甄選已正式開放報名！': 'TNDA 臺灣未來設計創業家培力聯盟計畫學員甄選已正式開放報名',
+    '【115-1期末教學意見調查12/20截止】敬請抽空上網填答!!': '期末教學意見調查 敬請抽空上網填答',
+    '【公告】115學年度第2學期學生選課須知': '選課須知',
+    '【公告】機車駕訓補助宣導(-115/12/31)': '機車駕訓補助宣導',
+    '115-1 English Table 徵求活動影片拍攝同學': 'English Table 徵求活動影片拍攝同學',
+    '【公告】水塔清洗公告': '水塔清洗公告',
+    '【公告】12/9冰箱清潔公告': '12/9冰箱清潔公告',
+    '2027 TSMC IT CareerHack 台積電校園黑客松': '2027 TSMC IT CareerHack 台積電校園黑客松',
+    '【公告】': '【公告】',
+  };
+  for (const [long, short] of Object.entries(cases)) assert.equal(shortTitle(long), short);
 });
