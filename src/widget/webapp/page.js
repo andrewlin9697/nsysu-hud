@@ -12,12 +12,13 @@ const pixels = require('../styles/rpg-loot.json');
 
 // JSON that is safe inside a <script> and in evaluateJavaScript().
 const json = (v) => JSON.stringify(v === undefined ? null : v).replace(/</g, '\\u003c').replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029');
-const source = (fn) => String(fn).replace(/<\/(?=script)/gi, '<\\/');
+// Without indentation and comment lines: about a tenth less to load.
+const source = (fn) => String(fn).replace(/^\s*\/\/.*$/gm, '').replace(/\n\s+/g, '\n').replace(/<\/(?=script)/gi, '<\\/');
 
 const TABS = [['main', '重點', 'star'], ['class', '課表', 'cal'], ['stocks', '台股', 'chart'], ['weather', '天氣', 'cloudsun'], ['more', '更多', 'grid']];
 const PAGES = ['notices', 'acts', 'bikes', 'tools', 'settings'];
 
-/** boot: { model, tab, pics: { file: data URI }, skew } */
+/** boot: { model, tab, pics: { file: data URI }, at: only in the preview, the moment to pretend it is } */
 function pageHtml(boot) {
   const { ic } = kit();
   const panel = (id, cls) => `<div class="panel${cls || ''}" id="p-${id}" role="tabpanel">${id === 'weather' ? '<div class="sky"><div id="sky"><u style="left:-60px;top:70px;width:300px;height:110px"></u><u style="left:180px;top:200px;width:320px;height:120px;animation-duration:85s"></u><u style="left:-20px;top:380px;width:340px;height:120px;animation-duration:70s"></u><canvas id="fx"></canvas></div></div>' : ''}<div class="in" id="in-${id}"></div></div>`;

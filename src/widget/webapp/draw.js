@@ -82,16 +82,16 @@ module.exports = function draw(K, PX) {
     hours.forEach((x, i) => {
       if (i % 3 === 0) {
         if (i < n - 1 || n < 4) o += wx(x.icon, 24, [f1(clamp(xs[i] - 12, 0, w - 24)), 4]).html;
-        o += `<text x="${f1(clamp(xs[i], 12, w - 8))}" y="146" text-anchor="middle" class="ct">${i ? x.h : '現在'}</text>`;
+        o += `<text x="${f1(clamp(xs[i], 12, w - 8))}" y="158" text-anchor="middle" class="ct">${i ? x.h : '現在'}</text>`;
       }
-      if (x.h === 0 && i) o += `<path d="M${f1(xs[i])} 34V132" stroke="rgba(255,255,255,.22)" stroke-dasharray="2 4"/>`;
+      if (x.h === 0 && i) o += `<path d="M${f1(xs[i])} 34V142" stroke="rgba(255,255,255,.22)" stroke-dasharray="2 4"/>`;
       const bh = Math.max(2, (x.pop / 100) * 34);
-      o += `<rect x="${f1(xs[i] - step * 0.31)}" y="${f1(194 - bh)}" width="${f1(step * 0.62)}" height="${f1(bh)}" rx="${f1(Math.min(step * 0.31, 3, bh / 2))}" fill="${x.wet ? '#4DB8FF' : 'rgba(120,200,255,.5)'}"/>`;
-      if (x.uv != null) o += `<rect x="${f1(xs[i] - step * 0.42)}" y="204" width="${f1(step * 0.84)}" height="6" rx="3" fill="${uvColor(x.uv)}"/>`;
+      o += `<rect x="${f1(xs[i] - step * 0.31)}" y="${f1(208 - bh)}" width="${f1(step * 0.62)}" height="${f1(bh)}" rx="${f1(Math.min(step * 0.31, 3, bh / 2))}" fill="${x.wet ? '#4DB8FF' : 'rgba(120,200,255,.5)'}"/>`;
+      if (x.uv != null) o += `<rect x="${f1(xs[i] - step * 0.42)}" y="216" width="${f1(step * 0.84)}" height="6" rx="3" fill="${uvColor(x.uv)}"/>`;
     });
     o += `<path d="${line}L${f1(xs[n - 1])} 130L${f1(xs[0])} 130Z" fill="url(#tf)"/><path d="${line}" fill="none" stroke="url(#tl)" stroke-width="3.200" stroke-linecap="round"/>${mark(a, -11)}${b !== a ? mark(b, 19) : ''}`;
-    if (top >= 20) o += `<text x="${f1(clamp(xs[wet], 16, w - 16))}" y="${f1(188 - Math.max(2, (top / 100) * 34))}" text-anchor="middle" class="ct b" fill="#8FD6FF">${top}%</text>`;
-    return raw(`<svg class="day" width="100%" height="214" viewBox="0 0 ${w} 214" aria-hidden="true">${o}<g class="cur" style="display:none"><path d="M0 34V212" stroke="#fff" stroke-width="1.500"/><circle cx="0" cy="0" r="6" fill="#fff" stroke="rgba(0,0,0,.4)" stroke-width="2"/></g></svg>`);
+    if (top >= 20) o += `<text x="${f1(clamp(xs[wet], 16, w - 16))}" y="${f1(202 - Math.max(2, (top / 100) * 34))}" text-anchor="middle" class="ct b" fill="#8FD6FF">${top}%</text>`;
+    return raw(`<svg class="day" width="100%" height="226" viewBox="0 0 ${w} 226" aria-hidden="true">${o}<g class="cur" style="display:none"><path d="M0 34V224" stroke="#fff" stroke-width="1.500"/><circle cx="0" cy="0" r="6" fill="#fff" stroke="rgba(0,0,0,.4)" stroke-width="2"/></g></svg>`);
   }
   const dayY = (hours, i) => { const t = hours.map((x) => x.t); const lo = Math.min(...t); const hi = Math.max(...t); return 60 + 58 * (hi === lo ? 0.5 : (hi - t[i]) / (hi - lo)); };
 

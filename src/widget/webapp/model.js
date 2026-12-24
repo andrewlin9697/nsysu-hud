@@ -33,8 +33,10 @@ const toneOf = (color) => (['red', 'orange', 'blue', 'gray'].includes(color) ? c
 // ---------------------------------------------------------------- today's style and its picture
 
 // How a style's picture sits behind the big card: turn = upside down (the star of 星球軌道 goes to the
-// top right), pixel = keep hard edges, y / zoom = which part is shown.
-const SET = { orbit: { turn: true }, rpg: { pixel: true, y: 60 }, neon: { zoom: 1.35, y: 100 } };
+// top right), pixel = keep hard edges, y / zoom = which part is shown, fit = smaller, so that the lettering in
+// the festival pictures stays above the big number.
+const FEST = { fit: true };
+const SET = { orbit: { turn: true }, rpg: { pixel: true, y: 60 }, neon: { zoom: 1.35, y: 100 }, xmas: FEST, fire: FEST, spring: FEST, school: FEST };
 
 // The variant counter isn't passed on by main.js, but rotation.js tells which tap gives this style.
 function dayOf(name, ctx) {
@@ -55,9 +57,13 @@ function artOf(name, ctx) {
 
 function styleModel(ctx, x) {
   const id = x.styleName || 'bento';
+  let look = id;
+  let art = artOf(id, ctx);
+  // Time to go and the ticket have a card of their own here: behind it stays the picture of the day.
+  if ((id === 'leave' || id === 'ticket') && !art.back) { look = styleFor(ctx.today, ctx.cfg.styles, {}).name; art = artOf(look, ctx); }
   const extra = ['night', 'xmas', 'fire', 'spring', 'school', ...(ctx.leave ? ['leave'] : []), ...(ctx.ticket ? ['ticket'] : [])];
   return {
-    id, name: NAMES[id] || '原本的版面', reason: x.styleReason || null, art: artOf(id, ctx),
+    id, name: NAMES[id] || '原本的版面', reason: x.styleReason || null, look, art,
     list: rotationOf(ctx.cfg.styles).map((k) => ({ id: k, name: NAMES[k] })), extra: extra.filter((k) => NAMES[k]).map((k) => ({ id: k, name: NAMES[k] })),
   };
 }
@@ -218,7 +224,7 @@ function topClass(ctx, settings) {
   const place = x ? x.place || (x.own ? b.course.room : null) : b.course.room;
   return {
     on, id: b.course.id || null, hue: b.course.id ? hueOf(b.course, ctx.courses) : '#FF453A', exam: x ? x.type : null,
-    label: on ? (x ? '考試中' : '上課中') : day.today ? (x ? '等一下考試' : first ? '第一堂' : '下一堂') : `${T.relDayLabel(ctx.today, day.key)}第一堂`,
+    label: on ? (x ? '考試中' : '上課中') : day.today ? (x ? '等一下考試' : first ? '第一堂' : '下一堂') : `${T.relDayLabel(ctx.today, day.key)}${x ? '的考試' : '第一堂'}`,
     name: x && !x.own ? x.name : b.course.name, place, changed: !!b.course.roomChanged && !x, teacher: x ? null : b.course.teacher || null,
     start: T.hm(from), end: T.hm(to), from: ms(from), to: ms(to), verb: on ? (x ? '後考完' : '後下課') : x ? '後開始' : '後上課', live: on || from - now < 36 * 3600000,
     walk: on ? null : safe(() => walkOf(place, ctx, settings)),
@@ -464,7 +470,7 @@ function addModel(ctx) {
 function appModel(ctx, x = {}) {
   const settings = { walk: {}, foods: null, off: {}, dorm: null, ...(x.settings || ctx.settings || {}) };
   return {
-    now: ms(ctx.now), today: ctx.today, style: safe(() => styleModel(ctx, x)) || { id: 'bento', name: '', reason: null, art: {}, list: [], extra: [] },
+    now: ms(ctx.now), today: ctx.today, style: safe(() => styleModel(ctx, x)) || { id: 'bento', name: '', reason: null, look: 'bento', art: {}, list: [], extra: [] },
     main: safe(() => todayModel(ctx)), leave: safe(() => leaveModel(ctx)), ticket: safe(() => ticketModel(ctx)), courses: safe(() => courseMap(ctx, settings)) || {},
     classes: safe(() => classModel(ctx, settings)), stocks: safe(() => stockModel(ctx)), weather: safe(() => weatherModel(ctx)), notices: safe(() => noticeModel(ctx)), activities: safe(() => activityModel(ctx)),
     tools: safe(() => toolsModel(ctx, settings)), settings: safe(() => settingsModel(ctx, x, settings)), add: safe(() => addModel(ctx)) || { days: [], order: [], held: {} },

@@ -82,7 +82,7 @@ function createWebApp(deps) {
   const OTHER = {
     parse: (e) => deps.parseAdd(String(e.text)),
     make: async (e) => { const d = await deps.makeAdd(e.form); return e.allDay ? allDay(d) : d; },
-    bikes: async (e) => bikeModel(await deps.loadLiveYoubike({ forceRefresh: !!e.force }), new Date()),
+    bikes: async (e) => bikeModel(await deps.loadLiveYoubike({ forceRefresh: !!e.force }), deps.now ? deps.now() : new Date()),
     refresh: async () => { await deps.refresh(); return { ok: true }; },
     update: () => deps.updateScript(),
     preview: (e) => deps.previewWidget(String(e.name)),

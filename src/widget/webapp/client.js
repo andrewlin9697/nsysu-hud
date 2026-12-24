@@ -1,13 +1,14 @@
 'use strict';
 // Runs the page: paints what changed, tabs, sheets, gestures, countdowns, and the bridge to the script.
 // page.js calls client(window, K, D, V, boot) inside the web view; what it returns is the global HUD.
-// boot: { model, tab, skew: only in the preview, a clock that differs from the phone's }
+// boot: { model, tab, pics: { file: data URI }, at: only in the preview, the moment to pretend it is }
 
 module.exports = function client(win, K, D, V, boot) {
   const doc = win.document;
   const { left, clock, clamp, ratio, slug } = K;
   const $ = (id) => doc.getElementById(id);
-  const now = () => Date.now() + (Number(boot.skew) || 0);
+  const skew = boot.at ? boot.at - Date.now() : 0;
+  const now = () => Date.now() + skew;
   const calm = !!(win.matchMedia && win.matchMedia('(prefers-reduced-motion: reduce)').matches);
   const later = (fn, ms) => win.setTimeout(fn, ms);
   const NAMES = { main: '重點', class: '課表', stocks: '台股', weather: '天氣', more: '更多', notices: '公告', acts: '活動', bikes: '單車', tools: '工具', settings: '設定' };
@@ -136,6 +137,7 @@ module.exports = function client(win, K, D, V, boot) {
     ['notices', 'acts', 'bikes', 'tools', 'settings'].forEach((p) => { const el = $(`p-${p}`); el.classList.toggle('on', S.tab === 'more' && S.page === p); el.style.transform = S.page === p ? 'none' : ''; });
     $('p-more').style.transform = '';
     $('app').classList.toggle('sub', S.tab === 'more' && !!S.page);
+    $('app').classList.toggle('wea', S.tab === 'weather' && !!M.weather && M.weather.ok);
     $('bt').textContent = NAMES[id];
     $('thumb').style.transform = `translateX(${TABS.indexOf(S.tab) * 100}%)`;
     TABS.forEach((t) => { const b = $(`t-${t}`); b.classList.toggle('on', t === S.tab); b.setAttribute('aria-selected', String(t === S.tab)); });
