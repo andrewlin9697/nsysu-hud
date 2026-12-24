@@ -1,9 +1,9 @@
-// NSYSU-HUD 主程式 v1.0.0（build 266979f694）
+// NSYSU-HUD 主程式 v1.0.0（build d580b30729）
 // 這個檔案是 `npm run build` 自動產生的，請不要直接修改；原始碼在 src/。
 // 安裝：只要把 install/HUD-Loader.js 貼到 Scriptable，它會自動下載並每天更新這個檔案。
 // https://github.com/andrewlin9697/nsysu-hud
 'use strict';
-const __HUD_BUILD__ = {"version":"1.0.0","hash":"266979f694"};
+const __HUD_BUILD__ = {"version":"1.0.0","hash":"d580b30729"};
 const __HUD_MODULES__ = {
 "config/campus.json": [function (module, exports, require) {
 module.exports = {"_source":"大樓代號：教務處「各學院教室平面圖」https://oaa.nsysu.edu.tw/p/412-1003-27076.php（2026-12-25 查證：西SW 在圖資 10 樓、醫IL 在圖資 3 樓和 9 樓）。走路距離：Overture Maps 2026-12-16 的校園人行道與階梯（內含 OpenStreetMap，ODbL），以每分鐘 75 公尺、階梯加倍計算，再加進出大樓的時間。例如武嶺到電資大樓約 620 公尺，其中階梯 106 公尺。","_note":"walk 是走路分鐘數的預設值，在 App 的「設定」可以選宿舍、逐棟調整。spareMinutes 是提早多久叫你出門。翠亨各棟離電資大樓從 200 到 780 公尺都有，先取中間值。","dorms":{"wuling":"武嶺山莊","cuiheng":"翠亨山莊"},"defaultDorm":"wuling","spareMinutes":3,"buildings":{"EC":{"name":"電資大樓","codes":["工EC"],"walk":{"wuling":9,"cuiheng":6}},"CM":{"name":"管理學院","codes":["管CM"],"walk":{"wuling":8,"cuiheng":9}},"SS":{"name":"社科院","codes":["社SS"],"walk":{"wuling":8,"cuiheng":9}},"IL":{"name":"圖資大樓","codes":["醫IL","圖IL","圖資"],"walk":{"wuling":7,"cuiheng":8}},"SW":{"name":"圖資 10 樓","codes":["西SW"],"walk":{"wuling":10,"cuiheng":11}},"SC":{"name":"理學院","codes":["理SC","理PH","理CH","理BI","工MS"],"walk":{"wuling":9,"cuiheng":7}},"EN":{"name":"機電大樓","codes":["工EN","工EV"],"walk":{"wuling":8,"cuiheng":8}},"GE":{"name":"通識中心","codes":["通GE"],"walk":{"wuling":5,"cuiheng":11}},"MA":{"name":"海科院","codes":["海MA","海MB","海ME"],"walk":{"wuling":7,"cuiheng":14}},"IR":{"name":"國研大樓","codes":["國IR"],"walk":{"wuling":12,"cuiheng":10}},"LA":{"name":"文學院","codes":["文LA"],"walk":{"wuling":13,"cuiheng":19}},"FA":{"name":"藝術大樓","codes":["文FA"],"walk":{"wuling":10,"cuiheng":18}},"GM":{"name":"體育館","codes":["體GM","體育館"],"walk":{"wuling":11,"cuiheng":10}}}};
@@ -2667,7 +2667,7 @@ module.exports = { ITEMS, EXAM_XP, emptyGame, cleanGame, gain, xpFor, levelOf, s
 'use strict';
 // Parts of the second round that aren't finished yet. They are in the code and tested, but the widget
 // doesn't show them; whoever finishes one takes it off this list.
-module.exports = new Set(['campus', 'neon', 'leave', 'webapp']);
+module.exports = new Set(['campus', 'neon', 'leave']);
 }, {}],
 
 "src/widget/large.js": [function (module, exports, require) {
@@ -14781,8 +14781,2203 @@ module.exports = {
 
 "src/widget/webapp.js": [function (module, exports, require) {
 'use strict';
-// Placeholder until the new in-app dashboard is finished: main.js falls back to the native list.
-module.exports = { createWebApp: () => { const loaded = Promise.reject(new Error('還沒做好')); loaded.catch(() => {}); return { loaded, present: async () => {}, render() {} }; } };
+// The in-app dashboard: one HTML page in Scriptable's WebView, with the same job as the native list in
+// app.js (which stays as the fallback). This file loads the page, sends it the data and does what its
+// buttons ask for. The page itself is in webapp/.
+
+const BASE = 'https://hud.local/';
+const LOAD_MS = 12000; // a page that isn't there by then never comes: main.js opens the list instead
+const LAST_MS = 6000; // closing the page still lets a change that has just been made finish
+
+function createWebApp(deps) {
+  // Here and not above: the widget itself never needs the page.
+  const { appModel, bikeModel } = require('./webapp/model');
+  const { pageHtml, json } = require('./webapp/page');
+  const { sc } = deps;
+  let wv = null;
+  let open = false;
+  let changes = Promise.resolve();
+  const sent = new Set();
+  const asked = new Map();
+
+  // Scriptable has no setTimeout. The set keeps running timers from being collected.
+  const timers = new Set();
+  const after = (ms, fn) => {
+    if (!sc.Timer) return () => {};
+    const t = sc.Timer.schedule(ms, false, () => { timers.delete(t); fn(); });
+    timers.add(t);
+    return () => { t.invalidate(); timers.delete(t); };
+  };
+  const pause = (ms) => new Promise((done) => { if (sc.Timer) after(ms, done); else done(); });
+  // Gives up after `ms`, and leaves no timer behind that would keep the script running.
+  const within = (p, ms, what) => new Promise((ok, no) => {
+    const cancel = after(ms, () => no(new Error(what)));
+    Promise.resolve(p).then((v) => { cancel(); ok(v); }, (e) => { cancel(); no(e); });
+  });
+  const log = (text) => { if (typeof console !== 'undefined') console.log(`App 內頁：${text}`); };
+  const ask = (fn, other) => { try { const v = fn(); return v == null ? other : v; } catch (e) { return other; } };
+
+  const model = () => appModel(deps.getContext(), {
+    version: deps.version, styleName: ask(() => deps.styleName(), 'bento'), styleReason: ask(() => deps.styleReason(), null),
+    flags: ask(() => deps.flags(), {}), settings: ask(() => deps.settings(), null), lastRun: ask(() => deps.lastRun(), null),
+  });
+
+  // Errors after closing are normal (the web view is gone) and must not surface.
+  const tell = async (name, ...args) => {
+    if (!open) return;
+    try {
+      await wv.evaluateJavaScript(`HUD.${name}(${args.map(json).join(',')});0`);
+    } catch (e) {
+      if (open) log(`${name} 送不進去：${e.message}`);
+    }
+  };
+
+  // Each file is asked for once; what couldn't be had is asked for again next time.
+  const picture = (file) => {
+    if (!asked.has(file)) asked.set(file, Promise.resolve().then(() => deps.picture(file)).then((uri) => { if (!uri) asked.delete(file); return uri || null; }, () => { asked.delete(file); return null; }));
+    return asked.get(file);
+  };
+  async function pictures(m) {
+    for (const file of [m.style.art.back, m.style.art.front]) {
+      if (!file || sent.has(file) || !open) continue;
+      const uri = await picture(file); // null without network: the drawn scene stays
+      if (!uri || sent.has(file)) continue;
+      sent.add(file);
+      await tell('picture', file, uri);
+    }
+  }
+
+  function render() {
+    if (!open) return;
+    try {
+      const m = model();
+      tell('update', m);
+      pictures(m).catch(() => {});
+    } catch (e) {
+      log(`畫面更新失敗：${e.message}`);
+    }
+  }
+
+  // ------------------------------------------------------------ what the page asks for
+
+  const allDay = (d) => (d && d.ok ? { ...d, allDay: true, time: null, endTime: null } : d);
+  const isWeb = (url) => /^https?:\/\//i.test(String(url || ''));
+
+  // Changes to the saved state run one after another; the rest doesn't wait for them.
+  const CHANGE = {
+    done: (e) => deps.markDone(String(e.id)),
+    undo: () => deps.undo(),
+    clear: () => deps.clearDone(),
+    style: () => deps.nextStyle(),
+    act: (e) => (/^(?:study:(?:\d{1,3}|stop)|food:next)$/.test(e.id) ? deps.act(e.id) : null),
+    flag: (e) => deps.toggleFlag(String(e.key)),
+    save: (e) => deps.saveSettings(e.patch),
+    add: (e) => deps.addEvent(e.draft),
+    stale: () => deps.act('refresh'), // rebuilds everything for the new moment, from the cache where it is fresh
+  };
+  const OTHER = {
+    parse: (e) => deps.parseAdd(String(e.text)),
+    make: async (e) => { const d = await deps.makeAdd(e.form); return e.allDay ? allDay(d) : d; },
+    bikes: async (e) => bikeModel(await deps.loadLiveYoubike({ forceRefresh: !!e.force }), deps.now ? deps.now() : new Date()),
+    refresh: async () => { await deps.refresh(); return { ok: true }; },
+    update: () => deps.updateScript(),
+    preview: (e) => deps.previewWidget(String(e.name)),
+    open: (e) => { if (isWeb(e.url)) sc.Safari.open(String(e.url)); },
+    log: (e) => log(e.text),
+  };
+
+  async function handle(e) {
+    let value = null;
+    try {
+      const fn = CHANGE[e.type];
+      if (fn) {
+        const run = changes.then(() => fn(e));
+        changes = run.catch(() => {});
+        value = await run;
+      } else if (OTHER[e.type]) value = await OTHER[e.type](e);
+    } catch (x) {
+      log(`${e.type} 失敗：${(x && x.message) || x}`);
+      value = { ok: false, message: (x && x.message) || '沒有成功，再試一次' };
+      if (e.n == null) await tell('toast', value.message, 'bad');
+    }
+    if (e.n != null) await tell('reply', e.n, value == null ? null : value);
+  }
+
+  // The page keeps a queue and answers as soon as something is in it, so no tap gets lost in between.
+  async function listen(closed) {
+    let misses = 0;
+    while (open) {
+      let raw = null;
+      try {
+        raw = await Promise.race([wv.evaluateJavaScript('HUD.next(completion);0', true), closed]);
+        misses = 0;
+      } catch (e) {
+        if (!open || (misses += 1) > 8) return;
+        await pause(150 * misses);
+      }
+      if (!open || !raw) continue;
+      let events = [];
+      try { events = JSON.parse(raw); } catch (e) { log(`看不懂頁面說的：${e.message}`); }
+      for (const e of Array.isArray(events) ? events : []) handle(e).catch(() => {});
+    }
+  }
+
+  // ------------------------------------------------------------ start
+
+  async function start() {
+    const m = model();
+    const file = m.style.art.back;
+    // The picture usually lies on the phone: then it is there from the first frame on.
+    const uri = file ? await within(picture(file), 700, '').catch(() => null) : null;
+    if (uri) sent.add(file);
+    wv = new sc.WebView();
+    let loaded = false;
+    wv.shouldAllowRequest = (r) => !loaded || /^about:/.test(String(r && r.url)); // links go to Safari, never in here
+    await within(wv.loadHTML(pageHtml({ model: m, tab: deps.initialTab || null, pics: uri ? { [file]: uri } : {} }), BASE), LOAD_MS, '頁面載入太久');
+    if (Number(await within(wv.evaluateJavaScript('typeof HUD==="object"&&HUD.ok?1:0'), LOAD_MS, '頁面沒有回應')) !== 1) throw new Error('頁面沒有啟動');
+    loaded = true;
+    return m;
+  }
+
+  let ready;
+  let failed;
+  const loaded = new Promise((ok, no) => { ready = ok; failed = no; });
+  loaded.catch(() => {});
+
+  async function run() {
+    let m;
+    let closed;
+    try {
+      m = await start();
+      open = true;
+      let broken = null;
+      closed = Promise.resolve(wv.present(true)).then(() => { open = false; }, (e) => { open = false; broken = e; });
+      await Promise.race([closed, pause(0)]);
+      if (broken) throw broken;
+    } catch (e) {
+      open = false;
+      failed(e);
+      throw e;
+    }
+    ready();
+    listen(closed).catch(() => {});
+    pictures(m).catch(() => {});
+    await closed;
+    await within(changes, LAST_MS, '').catch(() => {});
+  }
+
+  return {
+    loaded,
+    render,
+    present() {
+      const done = run();
+      done.catch(() => {});
+      return done;
+    },
+  };
+}
+
+module.exports = { createWebApp };
+}, {"./webapp/model":"src/widget/webapp/model.js","./webapp/page":"src/widget/webapp/page.js"}],
+
+"src/widget/webapp/client.js": [function (module, exports, require) {
+'use strict';
+// Runs the page: paints what changed, tabs, sheets, gestures, countdowns, and the bridge to the script.
+// page.js calls client(window, K, D, V, boot) inside the web view; what it returns is the global HUD.
+// boot: { model, tab, pics: { file: data URI }, at: only in the preview, the moment to pretend it is }
+
+module.exports = function client(win, K, D, V, boot) {
+  const doc = win.document;
+  const { left, clock, clamp, ratio, slug } = K;
+  const $ = (id) => doc.getElementById(id);
+  const skew = boot.at ? boot.at - Date.now() : 0;
+  const now = () => Date.now() + skew;
+  const calm = !!(win.matchMedia && win.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  const later = (fn, ms) => win.setTimeout(fn, ms);
+  const NAMES = { main: '重點', class: '課表', stocks: '台股', weather: '天氣', more: '更多', notices: '公告', acts: '活動', bikes: '單車', tools: '工具', settings: '設定' };
+  const TABS = ['main', 'class', 'stocks', 'weather', 'more'];
+  const LINKS = { agenda: 'main', schedule: 'class', activities: 'acts', youbike: 'bikes' }; // old names
+
+  let M = boot.model;
+  const S = { tab: 'main', page: null, week: null, q: '', all: false, hidden: false, moreWalk: false, len: 25, gone: {}, sw: {}, off: null, walk: {}, dorm: null, foods: null, bikes: null, busy: {}, sheet: null, form: null, hold: 0, asked: 0, w: Math.min(win.innerWidth || 390, 640) };
+
+  // ------------------------------------------------------------ bridge: page → script
+
+  const queue = [];
+  const waits = {};
+  let waiter = null;
+  let calls = 0;
+  const flush = () => { if (!waiter || !queue.length) return; const f = waiter; waiter = null; f(JSON.stringify(queue.splice(0))); };
+  const send = (type, o) => { queue.push({ type, ...o }); flush(); };
+  const call = (type, o) => new Promise((done) => { calls += 1; waits[calls] = done; send(type, { ...o, n: calls }); });
+
+  // A light tap where iOS offers one to web pages (toggling a native switch). Elsewhere nothing happens.
+  const haptic = () => { try { if ('switch' in win.HTMLInputElement.prototype) $('hap').click(); } catch (e) { /* only a nicety */ } };
+
+  // ------------------------------------------------------------ painting
+
+  // parts: [[key, { html }]]. Only sections whose HTML changed are touched, so scrolling, focus and
+  // running transitions survive new data.
+  function put(box, parts) {
+    const had = box._parts || new Map();
+    const next = new Map();
+    let at = box.firstElementChild;
+    for (const [key, x] of parts) {
+      const html = x && x.html;
+      if (!html) continue;
+      const p = had.get(key) || { el: doc.createElement('section'), html: null };
+      if (p.html !== html) { p.el.innerHTML = html; p.html = html; }
+      if (p.el === at) at = at.nextElementSibling;
+      else box.insertBefore(p.el, at || null);
+      next.set(key, p);
+    }
+    for (const [key, p] of had) if (!next.has(key)) p.el.remove();
+    box._parts = next;
+  }
+
+  function tick(box) {
+    const t = now();
+    box.querySelectorAll('[data-t]').forEach((el) => { const s = left(Number(el.dataset.t) - t); if (el.textContent !== s) el.textContent = s; });
+    box.querySelectorAll('[data-bar]').forEach((el) => { const [a, b] = el.dataset.bar.split(',').map(Number); el.style.width = `${(ratio(t, a, b) * 100).toFixed(2)}%`; });
+    box.querySelectorAll('[data-ring]').forEach((el) => { const [a, b] = el.dataset.ring.split(',').map(Number); const p = ratio(t, a, b); el.setAttribute('stroke-dashoffset', (Number(el.getAttribute('stroke-dasharray')) * (1 - p)).toFixed(1)); el.setAttribute('opacity', p > 0 ? 1 : 0); });
+  }
+
+  const here = () => (S.tab === 'more' && S.page ? S.page : S.tab);
+  function paint(id) {
+    const box = $(`in-${id}`);
+    let parts;
+    try {
+      parts = V.panels[id](M, S, { now: now(), w: S.w });
+    } catch (e) {
+      send('log', { text: `${id}: ${e.message}` });
+      parts = [['sorry', { html: `<div class="lt"><p></p><h1>${NAMES[id]}</h1></div><div class="card sorry"><b>這一頁暫時畫不出來</b><p>下拉重新抓一次資料</p></div>` }]];
+    }
+    put(box, parts);
+    if (id === 'weather') sky();
+    tick(box);
+  }
+  function render() {
+    if (Date.now() < S.hold) return;
+    paint(S.tab);
+    if (here() !== S.tab) paint(S.page);
+    if (S.sheet) paintSheet();
+  }
+
+  // ------------------------------------------------------------ springs
+
+  // From x to `to`, starting at v points per second. → stop(). Critically damped unless a flick started it.
+  function spring(x, to, v, set, done, o = {}) {
+    if (calm || !win.requestAnimationFrame) { set(to); if (done) done(); return () => {}; }
+    const w = (2 * Math.PI) / (o.response || 0.38);
+    const z = o.damping || 1;
+    const d0 = x - to;
+    const wd = w * Math.sqrt(Math.max(0, 1 - z * z));
+    const from = win.performance.now();
+    let id = 0;
+    const step = (t) => {
+      const s = Math.max(0, (t - from) / 1000);
+      const e = Math.exp(-z * w * s);
+      const d = z < 1 ? e * (d0 * Math.cos(wd * s) + ((v + z * w * d0) / wd) * Math.sin(wd * s)) : e * (d0 + (v + w * d0) * s);
+      if (s > 0.12 && Math.abs(d) < 0.5 && e < 0.02) { set(to); if (done) done(); return; }
+      set(to + d);
+      id = win.requestAnimationFrame(step);
+    };
+    id = win.requestAnimationFrame(step);
+    return () => win.cancelAnimationFrame(id);
+  }
+
+  // A drag along one axis that hands over its speed. o: { axis, ok(e), start(), move(d), end(d, v), hold: nothing
+  // in it can be tapped }
+  function pan(el, o) {
+    let at = null;
+    const pos = (e) => (o.axis === 'x' ? e.clientX : e.clientY);
+    el.addEventListener('pointerdown', (e) => { if (at || (o.ok && !o.ok(e))) return; at = { id: e.pointerId, from: pos(e), log: [[e.timeStamp, pos(e)]], on: false }; if (o.hold) try { el.setPointerCapture(e.pointerId); } catch (x) { /* already gone */ } });
+    el.addEventListener('pointermove', (e) => {
+      if (!at || e.pointerId !== at.id) return;
+      const d = pos(e) - at.from;
+      if (!at.on) { if (Math.abs(d) < 5) return; at.on = true; at.from = pos(e); try { el.setPointerCapture(e.pointerId); } catch (x) { /* already gone */ } o.start(); }
+      at.log.push([e.timeStamp, pos(e)]);
+      if (at.log.length > 6) at.log.shift();
+      o.move(pos(e) - at.from);
+    });
+    const end = (e) => {
+      if (!at || e.pointerId !== at.id) return;
+      const a = at.log[0];
+      const b = at.log[at.log.length - 1];
+      const v = b[0] > a[0] ? ((b[1] - a[1]) / (b[0] - a[0])) * 1000 : 0;
+      const was = at;
+      at = null;
+      if (was.on) o.end(pos(e) - was.from, e.type === 'pointercancel' ? 0 : v);
+    };
+    el.addEventListener('pointerup', end);
+    el.addEventListener('pointercancel', end);
+  }
+
+  // ------------------------------------------------------------ tabs and pages
+
+  function frame() {
+    const id = here();
+    TABS.forEach((t) => $(`p-${t}`).classList.toggle('on', t === S.tab));
+    ['notices', 'acts', 'bikes', 'tools', 'settings'].forEach((p) => { const el = $(`p-${p}`); el.classList.toggle('on', S.tab === 'more' && S.page === p); el.style.transform = S.page === p ? 'none' : ''; });
+    $('p-more').style.transform = '';
+    $('app').classList.toggle('sub', S.tab === 'more' && !!S.page);
+    $('app').classList.toggle('wea', S.tab === 'weather' && !!M.weather && M.weather.ok);
+    $('bt').textContent = NAMES[id];
+    $('thumb').style.transform = `translateX(${TABS.indexOf(S.tab) * 100}%)`;
+    TABS.forEach((t) => { const b = $(`t-${t}`); b.classList.toggle('on', t === S.tab); b.setAttribute('aria-selected', String(t === S.tab)); });
+    scrolled($(`p-${id}`));
+    sky();
+  }
+  const toTop = (el) => { if (el.scrollTo) el.scrollTo({ top: 0, behavior: calm ? 'auto' : 'smooth' }); else el.scrollTop = 0; };
+
+  function tab(id) {
+    if (id === S.tab) { if (S.page && id === 'more') pop(); else toTop($(`p-${id}`)); return; }
+    S.tab = id;
+    render();
+    frame();
+  }
+
+  let slide = () => {};
+  const shift = (x, w) => { $(`p-${S.page}`).style.transform = `translateX(${x}px)`; $('p-more').style.transform = `translateX(${(-0.28 * (w - x)).toFixed(1)}px)`; };
+  function push(id) {
+    S.page = id;
+    S.tab = 'more';
+    if (id === 'bikes' && !S.bikes) bikes(false);
+    render();
+    frame();
+    $(`p-${id}`).scrollTop = 0;
+    const w = win.innerWidth;
+    slide();
+    shift(w, w);
+    slide = spring(w, 0, 0, (x) => S.page && shift(x, w), () => { $('p-more').style.transform = ''; });
+  }
+  function pop(x = 0, v = 0) {
+    if (!S.page) return;
+    const w = win.innerWidth;
+    slide();
+    paint('more');
+    slide = spring(x, w, v, (n) => S.page && shift(n, w), () => { S.page = null; frame(); });
+    $('app').classList.remove('sub');
+    $('bt').textContent = NAMES.more;
+  }
+
+  function scrolled(el) {
+    const y = el.scrollTop || 0;
+    $('bar').classList.toggle('solid', y > (el.classList.contains('page') ? 44 : 28));
+    if (el.id === 'p-main') { const a = el.querySelector('[data-art]'); if (a) a.style.transform = y > 0 ? `translateY(${(y * 0.34).toFixed(1)}px)` : y < 0 ? `translateY(${y}px) scale(${(1 - y / 440).toFixed(3)})` : ''; }
+    // iOS lets the list be pulled below its top: scrollTop turns negative.
+    if (!S.busy.refresh) { S.pull = y < -72 ? 1 : 0; $('ptr').style.opacity = clamp((-y - 16) / 56, 0, 1); $('ptr').firstElementChild.style.transform = `rotate(${Math.round(-y * 3)}deg)`; }
+  }
+
+  // ------------------------------------------------------------ sheets
+
+  let Y = 0; // how far the open sheet is pulled down
+  let H = 1;
+  let stop = () => {};
+  let glide = () => {};
+  function setY(y) {
+    Y = y;
+    const p = clamp(1 - y / H, 0, 1);
+    $('sheet').style.transform = `translateY(${y.toFixed(1)}px)`;
+    $('dim').style.opacity = (0.56 * p).toFixed(3);
+    const a = $('app').style;
+    a.transform = p > 0.001 ? `translateY(${(10 * p).toFixed(1)}px) scale(${(1 - 0.05 * p).toFixed(4)})` : '';
+    a.borderRadius = p > 0.001 ? `${Math.round(34 * p)}px` : '';
+  }
+  const item = (id) => { const d = M.main; const all = [...(d ? d.groups.flatMap((g) => g.items) : []), ...((M.classes || {}).dates || [])]; return all.find((i) => i.id === id) || (d && d.hero.id === id ? d.hero : null); };
+  const FIND = { item, course: (id) => M.courses[id], stock: (c) => M.stocks && M.stocks.quotes[c], theme: (n) => M.stocks && M.stocks.themes[n], add: () => S.form };
+
+  function paintSheet() {
+    const s = S.sheet;
+    const x = FIND[s.kind] ? FIND[s.kind](s.arg) || s.last : true;
+    if (!x) return;
+    s.last = x;
+    const v = V.sheet[s.kind](M, x, S);
+    const top = K.h`${s.from ? K.raw('<button class="cl" data-a="sheetback" aria-label="返回" style="margin:-6px 0 -6px -8px"><i style="background:none;color:#58aaff">') : ''}${s.from ? K.ic('left', 24) : ''}${s.from ? K.raw('</i></button>') : v.icon || ''}<h2>${v.title}</h2><button class="cl" data-a="close" aria-label="關閉"><i>${K.ic('x', 17)}</i></button>`.html;
+    const g = $('grab');
+    if (g._html !== top) { g.innerHTML = top; g._html = top; }
+    const strip = () => $('body').querySelector('.strip');
+    const x0 = strip() ? strip().scrollLeft : 0;
+    put($('body'), v.parts);
+    fields();
+    const el = strip();
+    if (el) { // the days stay where they were, and glide along when another one is chosen
+      if (el.scrollLeft !== x0) el.scrollLeft = x0;
+      const on = el.querySelector('.on');
+      if (on && S.day !== S.form.key) {
+        const to = clamp(on.offsetLeft - (el.clientWidth - on.offsetWidth) / 2, 0, el.scrollWidth - el.clientWidth);
+        glide();
+        glide = spring(x0, to, 0, (x) => { if (strip()) strip().scrollLeft = x; });
+      }
+      S.day = S.form.key;
+    }
+    tick($('body'));
+  }
+  function open(kind, arg, from) {
+    const was = S.sheet;
+    S.sheet = { kind, arg, from: from || null };
+    if (!FIND[kind] || FIND[kind](arg)) { /* found */ } else { S.sheet = was; return; }
+    paintSheet();
+    $('body').scrollTop = 0;
+    const el = $('sheet');
+    el.style.visibility = 'visible';
+    $('dim').style.pointerEvents = 'auto';
+    const from0 = was ? Y : 1e4;
+    H = el.offsetHeight || 600;
+    stop();
+    stop = spring(Math.min(from0, H), 0, 0, setY, null, { response: 0.42 });
+    sky();
+  }
+  function close(v = 0) {
+    if (!S.sheet) return;
+    if (doc.activeElement && doc.activeElement.blur) doc.activeElement.blur();
+    $('dim').style.pointerEvents = 'none';
+    stop();
+    H = $('sheet').offsetHeight || H;
+    stop = spring(Y, H, v, setY, () => { $('sheet').style.visibility = 'hidden'; $('body')._parts = null; $('body').innerHTML = ''; }, { response: 0.34 });
+    S.sheet = null;
+    S.form = null;
+    sky();
+  }
+
+  let clear = 0;
+  function toast(text, o = {}) {
+    const el = $('toast');
+    if (!text) return;
+    el.firstElementChild.innerHTML = K.h`${o.kind === 'ok' ? K.raw('<span class="ok">') : ''}${o.kind === 'ok' ? K.ic('check', 21) : ''}${o.kind === 'ok' ? K.raw('</span>') : ''}<span class="${o.kind === 'bad' ? 'bad' : ''}">${text}</span>${o.label ? K.h`<button data-a="undo">${o.label}</button>` : ''}`.html;
+    el.classList.add('on');
+    win.clearTimeout(clear);
+    clear = later(() => el.classList.remove('on'), o.ms || (o.label ? 5000 : 3200));
+  }
+
+  // ------------------------------------------------------------ 新增
+
+  const inClass = (f) => { const c = M.courses[f.course]; return !!(c && f.key && c.start && new Date(`${f.key}T00:00:00Z`).getUTCDay() === c.wd); };
+  let turn = 0;
+  // Fills in what the user hasn't chosen, then asks the script for the finished draft.
+  async function remake() {
+    const f = S.form;
+    const c = M.courses[f.course];
+    if (!f.own.key && c) f.key = ((M.add.held || {})[f.course] || [])[0] || f.key;
+    if (!f.own.mode || (f.mode === 'class' && !inClass(f))) f.mode = inClass(f) && f.type !== '作業' ? 'class' : 'all';
+    const mine = (turn += 1);
+    if (!(c || f.name) || !f.key) { f.draft = null; paintSheet(); return; }
+    paintSheet();
+    const set = f.mode === 'set';
+    const sits = f.mode === 'class' && f.type !== '作業'; // in the usual room, until the end of the class
+    const draft = await call('make', { form: { course: c ? f.course : null, name: f.name || (c ? c.short : ''), type: f.type, key: f.key, time: set ? f.time || null : f.mode === 'class' ? c.start : null, endTime: set ? f.end || null : sits ? c.end : null, place: f.place || (sits ? c.room : '') }, allDay: f.mode === 'all' || (set && !f.time) });
+    if (mine !== turn || S.form !== f) return;
+    f.draft = draft;
+    paintSheet();
+  }
+  function add(course) {
+    S.day = null;
+    S.form = { course: course || null, name: '', type: '考試', key: null, mode: 'all', time: '', end: '', place: '', draft: null, busy: false, own: {} };
+    open('add');
+    remake();
+  }
+  // What was typed in one go, from the script's parser.
+  function typed(d) {
+    const f = S.form;
+    if (!f || !d || (!d.title && !d.key)) return;
+    f.course = d.course || (d.title ? 'other' : f.course);
+    f.name = d.title || '';
+    f.type = d.type || null;
+    if (d.key) Object.assign(f, { key: d.key, own: { ...f.own, key: true } });
+    const c = M.courses[f.course];
+    f.own.mode = true;
+    f.mode = d.allDay || !d.time ? 'all' : inClass(f) && d.time === c.start && d.endTime === c.end ? 'class' : 'set';
+    if (f.mode === 'set') Object.assign(f, { time: d.time, end: d.endTime || '' });
+    f.place = d.place && !(c && d.place === c.room) ? d.place : '';
+    turn += 1;
+    f.draft = d;
+    paintSheet();
+  }
+  // Inputs keep their own text while they have the focus.
+  function fields() {
+    if (!S.form) return;
+    doc.querySelectorAll('#body input[data-f]').forEach((el) => { const v = S.form[el.dataset.f] || ''; if (el !== doc.activeElement && el.dataset.f !== 'text' && el.value !== v) el.value = v; });
+  }
+  async function save() {
+    const f = S.form;
+    if (!f || !f.draft || !f.draft.ok || f.busy) return;
+    f.busy = true;
+    paintSheet();
+    const r = (await call('add', { draft: f.draft })) || {};
+    f.busy = false;
+    if (r.ok) { haptic(); if (S.form === f) close(); toast(r.message || '已加進行事曆', { kind: 'ok' }); } else { if (S.form === f) paintSheet(); toast(r.message || '沒有寫進去', { kind: 'bad', ms: 5000 }); }
+  }
+
+  // ------------------------------------------------------------ what the buttons do
+
+  function done(d, el) {
+    const id = d.id;
+    if (S.gone[id] > now()) return;
+    const from = el.closest('.it');
+    const x = item(id);
+    if (S.sheet) close();
+    haptic();
+    el.classList.add('on');
+    S.gone[id] = now() + 20000;
+    S.hold = Date.now() + 850;
+    send('done', { id });
+    if (from) {
+      from.classList.add('bye');
+      later(() => { from.style.height = `${from.offsetHeight}px`; from.style.minHeight = '0'; void from.offsetHeight; from.style.height = '0'; from.style.opacity = '0'; }, 420);
+    }
+    later(() => { S.hold = 0; render(); }, from ? 860 : 300);
+    S.last = id;
+    toast(`完成「${short((x && x.title) || d.name || '')}」`, { label: '復原' });
+  }
+  const short = (t) => (t.length > 13 ? `${t.slice(0, 12)}…` : t);
+
+  async function refresh() {
+    if (S.busy.refresh) return;
+    S.busy.refresh = true;
+    $('ptr').classList.add('spin');
+    const r = await call('refresh');
+    S.busy.refresh = false;
+    $('ptr').classList.remove('spin');
+    $('ptr').style.opacity = 0;
+    render();
+    toast(r && r.ok === false ? r.message || '抓不到新資料' : '已經是最新的', { kind: r && r.ok === false ? 'bad' : 'ok', ms: 1800 });
+  }
+  async function bikes(force) {
+    S.busy.bikes = true;
+    if (S.page === 'bikes') paint('bikes');
+    const r = (await call('bikes', { force })) || {};
+    S.bikes = r.list ? r : { error: r.message || '沒有回應', list: (S.bikes || {}).list || [], updated: (S.bikes || {}).updated || '' };
+    S.busy.bikes = false;
+    if (here() === 'bikes') paint('bikes');
+  }
+
+  // Names fly by, slower and slower, until the script has picked one.
+  async function food() {
+    if (S.rolling) return;
+    const f = (M.tools || {}).food || { list: [] };
+    const list = f.list;
+    S.rolling = true;
+    let ready = false;
+    call('act', { id: 'food:next' }).then(() => { ready = true; });
+    if (!calm && list.length > 1) {
+      S.hold = Date.now() + 9000;
+      let n = Math.floor(Math.random() * list.length);
+      for (let ms = 46; ms < 230 || (!ready && ms < 1200); ms *= 1.14) {
+        n = (n + 1) % list.length;
+        doc.querySelectorAll('[data-pick]').forEach((el) => { el.textContent = list[n]; el.classList.add('roll'); });
+        await new Promise((r) => later(r, ms));
+      }
+      S.hold = 0;
+    }
+    S.rolling = false;
+    render();
+    doc.querySelectorAll('[data-pick]').forEach((el) => { el.textContent = ((M.tools || {}).food || {}).pick || el.textContent; el.classList.remove('roll'); if (el.animate && !calm) el.animate([{ transform: 'scale(.86)' }, { transform: 'scale(1.06)' }, { transform: 'scale(1)' }], { duration: 360, easing: 'ease-out' }); });
+    haptic();
+  }
+
+  let soon = 0;
+  const patch = async (p, after) => { await call('save', { patch: p }); after(); render(); };
+  const foods = (list) => { S.foods = list; render(); patch({ foods: list }, () => { if (S.foods === list) S.foods = null; }); };
+
+  const DO = {
+    tab: (d) => tab(d.to),
+    page: (d) => push(d.to),
+    back: () => pop(),
+    add: (d) => add(d.course),
+    close: () => close(),
+    sheetback: () => open(...S.sheet.from),
+    item: (d) => { const x = item(d.id); if (x && x.course) open('course', x.course); else open('item', d.id); },
+    hero: () => { const x = M.main.hero; if (x.course) open('course', x.course); else if (x.kind === 'term') tab('class'); else if (x.id) open('item', x.id); },
+    course: (d) => { if (d.id) open('course', d.id); },
+    stock: (d) => open('stock', d.id, S.sheet && S.sheet.kind === 'theme' ? ['theme', S.sheet.arg] : null),
+    theme: (d) => open('theme', Number(d.n)),
+    week: (d) => { S.week = Number(d.n); paint('class'); },
+    open: (d) => { if (d.url) send('open', { url: d.url }); },
+    tick: done,
+    undo: () => { if (S.last) delete S.gone[S.last]; S.last = null; $('toast').classList.remove('on'); send('undo'); render(); },
+    refresh,
+    bikes: () => bikes(true),
+    all: () => { S.all = true; paint('notices'); },
+    hidden: () => { S.hidden = !S.hidden; paint('notices'); },
+    len: (d) => { S.len = Number(d.n); paint('tools'); },
+    study: async (d) => { haptic(); const n = Number(d.n) || S.len; await call('act', { id: `study:${n}` }); toast(`開始，${n} 分鐘後叫你`, { kind: 'ok' }); },
+    stop: async () => { await call('act', { id: 'study:stop' }); toast('結束了，時間有記下來', { kind: 'ok' }); },
+    eat: () => { open('eat'); if (!((M.tools || {}).food || {}).pick) food(); },
+    food,
+    foods: () => open('foods', null, S.sheet && S.sheet.kind === 'eat' ? ['eat'] : null),
+    fooddel: (d) => foods((S.foods || M.tools.food.list).filter((x) => x !== d.id)),
+    foodreset: () => patch({ foods: null }, () => { S.foods = null; }),
+    style: async () => { haptic(); await call('style'); toast(`換成「${M.style.name}」`, { kind: 'ok', ms: 2000 }); },
+    preview: (d) => { toast('正在畫…', { ms: 1600 }); send('preview', { name: d.id }); },
+    flag: async (d) => { const k = d.k; S.sw[k] = !(k in S.sw ? S.sw[k] : M.settings.flags[k]); haptic(); render(); const r = await call('flag', { key: k }); delete S.sw[k]; render(); if (r && r.ok === false) toast(r.message, { kind: 'bad', ms: 6000 }); },
+    sw: (d) => {
+      const k = d.k;
+      S.off = S.off || { ...M.settings.off };
+      if (S.off[k]) delete S.off[k]; else S.off[k] = true;
+      S.sw[k] = !S.off[k];
+      haptic();
+      render();
+      const off = S.off;
+      patch({ off: { ...off } }, () => { delete S.sw[k]; if (!Object.keys(S.sw).length) S.off = null; });
+    },
+    dorm: (d) => { S.dorm = d.id; render(); patch({ dorm: d.id }, () => { S.dorm = null; }); },
+    step: (d) => {
+      const b = M.settings.walk.find((x) => x.id === d.id);
+      S.walk[d.id] = clamp((d.id in S.walk ? S.walk[d.id] : b.min) + Number(d.n), 1, 90);
+      paint('settings');
+      win.clearTimeout(soon);
+      soon = later(() => { const mine = { ...S.walk }; patch({ walk: { ...M.settings.own, ...mine } }, () => { for (const k of Object.keys(mine)) if (S.walk[k] === mine[k]) delete S.walk[k]; }); }, 600);
+    },
+    walks: () => { S.moreWalk = !S.moreWalk; paint('settings'); },
+    clear: async () => { await call('clear'); toast('都回來了', { kind: 'ok' }); },
+    update: async () => { if (S.busy.update) return; S.busy.update = true; render(); const r = (await call('update')) || {}; S.busy.update = false; render(); toast(r.message || (r.ok ? '更新好了' : '更新失敗'), { kind: r.ok ? 'ok' : 'bad', ms: 5000 }); },
+    siri: () => open('siri'),
+    subject: (d) => { const f = S.form; Object.assign(f, { course: f.course === d.id ? null : d.id, name: '', place: '' }); if (d.id === 'other') f.own.key = f.own.key || !!f.key; remake(); if (f.course === 'other') later(() => $('f-name') && $('f-name').focus(), 60); },
+    type: (d) => { S.form.type = d.id; if (S.form.course !== 'other') S.form.name = ''; remake(); },
+    date: (d) => { Object.assign(S.form, { key: d.id }); S.form.own.key = true; remake(); },
+    mode: (d) => { S.form.mode = d.id; S.form.own.mode = true; remake(); },
+    save,
+  };
+
+  doc.addEventListener('click', (e) => {
+    const el = e.target.closest && e.target.closest('[data-a]');
+    if (!el || el.disabled) return;
+    const fn = DO[el.dataset.a];
+    if (fn) Promise.resolve(fn(el.dataset, el)).catch((x) => send('log', { text: `${el.dataset.a}: ${x && x.message}` }));
+  });
+  let wait = 0;
+  doc.addEventListener('input', (e) => {
+    const el = e.target;
+    if (el.id === 'q') { S.q = el.value; paint('notices'); return; }
+    const k = el.dataset && el.dataset.f;
+    if (!k || !S.form) return;
+    win.clearTimeout(wait);
+    if (k === 'text') { const text = el.value; if (text.trim()) wait = later(async () => { const d = await call('parse', { text }); if ($('f-text') && $('f-text').value === text) typed(d); }, 240); return; }
+    S.form[k] = el.value;
+    if (k === 'key') S.form.own.key = !!el.value;
+    wait = later(remake, k === 'key' ? 0 : 160);
+  });
+  doc.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const el = $('f-food');
+    const name = el ? el.value.trim().slice(0, 20) : '';
+    const list = S.foods || M.tools.food.list;
+    if (!name) return;
+    el.value = '';
+    if (list.includes(name)) toast('清單裡已經有了');
+    else foods([name, ...list]);
+  });
+  doc.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.blur && e.target.id !== 'f-food') e.target.blur(); if (e.key === 'Escape') close(); });
+
+  // ------------------------------------------------------------ gestures
+
+  doc.addEventListener('touchstart', () => {}, { passive: true }); // without it iOS never shows :active
+  TABS.concat(['notices', 'acts', 'bikes', 'tools', 'settings']).forEach((id) => { const el = $(`p-${id}`); el.addEventListener('scroll', () => { if (here() === id) scrolled(el); }, { passive: true }); });
+  doc.addEventListener('touchend', () => { if (S.pull && !S.busy.refresh) { S.pull = 0; haptic(); refresh(); } }, { passive: true });
+
+  pan($('grab'), {
+    axis: 'y', ok: (e) => !!S.sheet && !e.target.closest('button'),
+    start: () => { stop(); H = $('sheet').offsetHeight || H; },
+    move: (d) => setY(d > 0 ? d : (d * 60) / (60 + Math.abs(d))),
+    end: (d, v) => { if (d + v * 0.18 > H * 0.42 || v > 900) close(Math.max(v, 0)); else stop = spring(Y, 0, v, setY, null, { response: 0.36, damping: 0.86 }); },
+  });
+  pan($('edge'), {
+    axis: 'x', hold: true, ok: () => !!S.page && S.tab === 'more',
+    start: () => { slide(); paint('more'); },
+    move: (d) => shift(Math.max(0, d), win.innerWidth),
+    end: (d, v) => { const w = win.innerWidth; if (d + v * 0.18 > w * 0.42) pop(Math.max(0, d), v); else slide = spring(Math.max(0, d), 0, v, (x) => S.page && shift(x, w), () => { $('p-more').style.transform = ''; }); },
+  });
+  $('dim').addEventListener('click', () => close());
+
+  // A finger on a chart: the hour or day under it, with its numbers in the line above.
+  let plot = null;
+  function scrub(x) {
+    const r = plot.getBoundingClientRect();
+    const rd = plot.previousElementSibling; // the line above the chart
+    if (!rd || !r.width) return;
+    if (plot._rd == null) plot._rd = rd.innerHTML;
+    const near = (xs, at) => xs.reduce((b, q, i) => (Math.abs(q - at) < Math.abs(xs[b] - at) ? i : b), 0);
+    const id = plot.dataset.plot;
+    let i = 0;
+    if (id === 'hours') {
+      const l = M.weather.hours;
+      const w = S.w - 64;
+      const xs = D.hourXs(l.length, w);
+      i = near(xs, ((x - r.left) * w) / r.width);
+      const g = plot.querySelector('.cur');
+      g.style.display = '';
+      g.setAttribute('transform', `translate(${xs[i]} 0)`);
+      g.lastElementChild.setAttribute('cy', D.dayY(l, i));
+      rd.innerHTML = V.hourText(l[i]).html;
+    } else {
+      const q = M.stocks.quotes[id];
+      const v = q.pts.map((p) => p[1]);
+      const xs = v.map((_, k) => 16 + ((r.width - 32) * k) / (v.length - 1));
+      i = near(xs, x - r.left);
+      const lo = Math.min(...v);
+      const hi = Math.max(...v);
+      const c = plot.querySelector('.pc');
+      c.style.display = 'block';
+      c.style.left = `${xs[i]}px`;
+      c.firstElementChild.style.top = `${16 + 138 * (hi === lo ? 0.5 : (hi - v[i]) / (hi - lo))}px`;
+      rd.innerHTML = K.h`<b>${q.pts[i][0]}</b><b class="num">${v[i].toLocaleString('en-US', { maximumFractionDigits: 2 })}</b>`.html;
+    }
+    if (plot._i !== i) { plot._i = i; haptic(); }
+  }
+  const lift = () => { if (!plot) return; const c = plot.querySelector('.cur, .pc'); if (c) c.style.display = 'none'; if (plot._rd != null && plot.previousElementSibling) plot.previousElementSibling.innerHTML = plot._rd; plot._rd = null; plot = null; S.hold = 0; };
+  doc.addEventListener('pointerdown', (e) => { const el = e.target.closest && e.target.closest('.plot'); if (!el) return; plot = el; S.hold = Date.now() + 60000; scrub(e.clientX); });
+  doc.addEventListener('pointermove', (e) => { if (plot) scrub(e.clientX); });
+  doc.addEventListener('pointerup', lift);
+  doc.addEventListener('pointercancel', lift);
+
+  // The keyboard covers the page instead of shrinking it: lift the sheet above it.
+  const vv = win.visualViewport;
+  if (vv) {
+    const fit = () => {
+      const kb = Math.max(0, Math.round(win.innerHeight - vv.height - vv.offsetTop));
+      doc.documentElement.style.setProperty('--kb', `${kb > 80 ? kb : 0}px`);
+      $('sheet').classList.toggle('kb', kb > 80);
+      if (kb > 80) { win.scrollTo(0, 0); const a = doc.activeElement; if (a && a.scrollIntoView && $('body').contains(a)) a.scrollIntoView({ block: 'center' }); }
+    };
+    vv.addEventListener('resize', fit);
+  }
+  win.addEventListener('resize', () => { const w = Math.min(win.innerWidth, 640); if (w && w !== S.w) { S.w = w; render(); } fx.kind = '-'; sky(); }); // the page is loaded before it has a size
+
+  // ------------------------------------------------------------ the sky behind the weather page
+
+  const fx = { id: 0, kind: '' };
+  function sky() {
+    const w = M.weather;
+    const k = w && w.ok ? w.sky : null;
+    $('sky').className = k ? `${k.time} ${k.mood}` : 'off';
+    const kind = !k || calm || S.tab !== 'weather' || S.sheet || doc.hidden ? '' : /rain|storm/.test(k.mood) ? 'rain' : k.time === 'night' && /clear|cloudy/.test(k.mood) ? 'stars' : '';
+    if (kind === fx.kind) return;
+    fx.kind = kind;
+    win.cancelAnimationFrame(fx.id);
+    const c = $('fx');
+    const g = c.getContext && c.getContext('2d');
+    if (!g) return;
+    const [W, T] = [win.innerWidth, win.innerHeight];
+    c.width = W * 2;
+    c.height = T * 2;
+    g.scale(2, 2);
+    if (!kind) return;
+    const many = Array.from({ length: kind === 'rain' ? 80 : 90 }, () => ({ x: Math.random() * W * 1.2, y: Math.random() * T, z: 0.4 + Math.random() * 0.6, p: Math.random() * 6.3 }));
+    let last = 0;
+    const step = (t) => {
+      fx.id = win.requestAnimationFrame(step);
+      if (kind === 'stars' && t - last < 66) return; // slow twinkling needs no more
+      const dt = Math.min(40, t - last || 16);
+      last = t;
+      g.clearRect(0, 0, W, T);
+      for (const d of many) {
+        if (kind === 'rain') {
+          d.y += d.z * dt * 1.05;
+          d.x -= d.z * dt * 0.16;
+          if (d.y > T) { d.y = -20; d.x = Math.random() * W * 1.2; }
+          g.strokeStyle = `rgba(200,225,255,${0.1 + 0.2 * d.z})`;
+          g.lineWidth = d.z * 1.3;
+          g.beginPath();
+          g.moveTo(d.x, d.y);
+          g.lineTo(d.x - 2.6 * d.z, d.y + 17 * d.z);
+          g.stroke();
+        } else {
+          g.fillStyle = `rgba(255,255,255,${(0.18 + 0.6 * d.z * Math.abs(Math.sin(t / 1900 + d.p))).toFixed(2)})`;
+          g.beginPath();
+          g.arc(d.x, d.y * 0.72, d.z * 1.1, 0, 6.3);
+          g.fill();
+        }
+      }
+    };
+    fx.id = win.requestAnimationFrame(step);
+  }
+
+  // ------------------------------------------------------------ time goes on
+
+  // Something the page counted down to has happened, a new day began, or the data got old.
+  function old() {
+    const t = now();
+    const c = (M.classes || {}).top;
+    const list = [M.main && M.main.hero.at, M.leave && M.leave.at, M.leave && M.leave.start, M.ticket && M.ticket.at, M.tools && M.tools.study.to, c && (c.on ? c.to : c.live ? c.from : null)];
+    return clock(t).key !== M.today || t - M.now > 15 * 60000 || list.some((x) => x && x > M.now && x + 1000 < t);
+  }
+  let beat = 0;
+  function loop() {
+    if (!doc.hidden) {
+      beat += 1;
+      tick($(`in-${here()}`));
+      if (S.sheet) tick($('body'));
+      const y = (M.tools || {}).study;
+      if (y && y.on && y.to <= now() && S.rang !== y.to) { S.rang = y.to; toast(`${y.min} 分鐘到了，休息一下`, { kind: 'ok', ms: 8000 }); }
+      if (Date.now() - S.asked > 20000 && old()) { S.asked = Date.now(); send('stale'); }
+      if (beat % 20 === 0) render();
+    }
+    later(loop, 1000 - (now() % 1000) + 5);
+  }
+  doc.addEventListener('visibilitychange', () => { sky(); if (!doc.hidden) { render(); if (old()) { S.asked = Date.now(); send('stale'); } } });
+  win.addEventListener('error', (e) => send('log', { text: String(e.message) }));
+
+  // ------------------------------------------------------------ script → page
+
+  const HUD = {
+    ok: true,
+    next(fn) { waiter = fn; flush(); },
+    reply(n, value) { const f = waits[n]; delete waits[n]; if (f) f(value); },
+    update(model) { M = model; render(); },
+    picture(name, uri) { const el = $('pics'); el.sheet.insertRule(`.pic-${slug(name)}{background-image:url("${uri}");opacity:1!important}`, el.sheet.cssRules.length); },
+    toast: (text, kind) => toast(text, { kind }),
+    state: S,
+  };
+
+  for (const [name, uri] of Object.entries(boot.pics || {})) HUD.picture(name, uri);
+  const want = LINKS[boot.tab] || boot.tab;
+  if (TABS.includes(want)) S.tab = want;
+  else if (NAMES[want]) Object.assign(S, { tab: 'more', page: want });
+  if (S.page === 'bikes') bikes(false);
+  render();
+  frame();
+  if (want === 'add') add();
+  loop();
+  return HUD;
+};
+}, {}],
+
+"src/widget/webapp/css.js": [function (module, exports, require) {
+'use strict';
+// The look of the in-app dashboard: iOS in dark mode, system fonts only. One string, embedded by page.js.
+// --sat / --sab are the safe areas, --kb the height of the keyboard (set by client.js).
+
+module.exports = `
+:root{--sat:env(safe-area-inset-top,0px);--sab:env(safe-area-inset-bottom,0px);--kb:0px;--card:#1c1c1e;--card2:#2c2c2e;--card3:#3a3a3d;--sec:rgba(235,235,245,.66);--ter:rgba(235,235,245,.5);--sep:rgba(120,120,128,.28);--fill:rgba(118,118,128,.26);--blue:#0a84ff;--blu:#58aaff;--red:#ff453a;--orange:#ff9f0a;--yellow:#ffd60a;--green:#30d158;--ease:cubic-bezier(.32,.72,0,1);--pop:cubic-bezier(.34,1.5,.64,1);--num:ui-rounded,"SF Pro Rounded",-apple-system,Inter,"PingFang TC","Noto Sans TC",sans-serif;color-scheme:dark}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;background:#000;overscroll-behavior:none}
+body{position:fixed;inset:0;overflow:hidden;color:#fff;font:400 17px/1.35 -apple-system,BlinkMacSystemFont,Inter,"PingFang TC","Noto Sans TC",sans-serif;-webkit-text-size-adjust:100%;-webkit-font-smoothing:antialiased;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+button{all:unset;box-sizing:border-box;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none}
+button:focus-visible{outline:2px solid var(--blu);outline-offset:2px}.fld:focus-within,.find:focus-within{box-shadow:inset 0 0 0 1.500px var(--blu)!important}
+[data-a]{cursor:pointer}
+input{font:inherit;font-size:17px;color:#fff;background:none;border:0;outline:0;border-radius:0;-webkit-appearance:none;appearance:none;min-width:0;-webkit-user-select:text;user-select:text}
+input::placeholder{color:var(--ter)}
+.sel{-webkit-user-select:text;user-select:text}
+.i{display:block;fill:currentColor;flex:none}.wx{display:block;flex:none;overflow:visible}
+b,h1,h2,h3,h4{font-weight:600}small,em,i{font-style:normal;font-size:inherit}
+.num{font-family:var(--num);font-variant-numeric:tabular-nums}
+
+/* ---- frame */
+#app{position:absolute;inset:0;background:#000;overflow:hidden;transform-origin:50% 0}
+.panel{position:absolute;inset:0;overflow-y:scroll;overflow-x:hidden;overscroll-behavior:contain;visibility:hidden;opacity:0;background:#000;scrollbar-width:none;transition:opacity .16s,visibility 0s .16s}
+.panel::-webkit-scrollbar{display:none}
+.panel.on{visibility:visible;opacity:1;transition:opacity .2s}
+.panel.page{opacity:1;z-index:3;transform:translateX(100%);transition:none}
+.in{position:relative;z-index:0;min-height:calc(100% + 1px);max-width:640px;margin:0 auto;padding-bottom:calc(var(--sab) + 116px)}
+.glow{position:absolute;z-index:-1;left:0;right:0;top:0;height:360px;pointer-events:none;background:radial-gradient(90% 100% at 50% 0,var(--g),transparent 72%);opacity:.3}
+#bar{position:absolute;left:0;right:0;top:0;height:calc(var(--sat) + 56px);padding:var(--sat) 16px 0;z-index:5;pointer-events:none;display:flex;align-items:center;justify-content:space-between}
+#bar::before{content:"";position:absolute;inset:0 0 -14px;background:linear-gradient(rgba(0,0,0,.9) 40%,rgba(0,0,0,.55) 74%,transparent);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);-webkit-mask:linear-gradient(#000 74%,transparent);mask:linear-gradient(#000 74%,transparent);opacity:0;transition:opacity .2s}
+#bar.solid::before{opacity:1}.wea #bar::before{background:linear-gradient(rgba(8,16,40,.62) 40%,rgba(8,16,40,.36) 74%,transparent)}
+#bar span{position:absolute;left:72px;right:72px;text-align:center;font-weight:600;opacity:0;transform:translateY(8px);transition:opacity .2s,transform .3s var(--ease)}
+#bar.solid span{opacity:1;transform:none}
+#bar button{position:relative;width:44px;height:44px;margin:0 -4px;display:grid;place-items:center;pointer-events:auto}
+#bar button i{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;transition:transform .16s}
+#bar button:active i{transform:scale(.88)}
+#plus i{background:linear-gradient(#2f97ff,#0a7bf2);box-shadow:inset 0 .5px 0 rgba(255,255,255,.5),0 4px 14px rgba(10,132,255,.35)}
+#back i{background:rgba(72,72,78,.6);box-shadow:inset 0 0 0 .5px rgba(255,255,255,.16);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
+#back{opacity:0;pointer-events:none!important;transition:opacity .2s}.sub #back{opacity:1;pointer-events:auto!important}
+#tabs{position:absolute;left:0;right:0;bottom:0;z-index:6;padding:30px 14px max(calc(var(--sab) - 10px),12px);background:linear-gradient(transparent,rgba(0,0,0,.72) 42%,#000 78%);pointer-events:none}.wea #tabs{background:linear-gradient(transparent,rgba(5,10,28,.5) 50%,rgba(5,10,28,.82))}
+#tabs nav{position:relative;display:flex;height:64px;max-width:440px;margin:0 auto;padding:4px;border-radius:32px;background:rgba(46,46,50,.68);-webkit-backdrop-filter:blur(26px) saturate(180%);backdrop-filter:blur(26px) saturate(180%);box-shadow:inset 0 0 0 .5px rgba(255,255,255,.16),inset 0 1px .5px rgba(255,255,255,.12),0 10px 34px rgba(0,0,0,.55);pointer-events:auto}
+#tabs button{position:relative;flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;border-radius:28px;font-size:11px;font-weight:600;color:rgba(235,235,245,.72);transition:color .2s,transform .16s}
+#tabs button:active{transform:scale(.93)}#tabs button.on{color:var(--blu)}
+#tabs nav>i{position:absolute;top:4px;bottom:4px;left:4px;width:calc((100% - 8px)/5);border-radius:28px;background:rgba(255,255,255,.12);transition:transform .45s var(--ease)}
+#ptr{position:absolute;left:0;right:0;top:calc(var(--sat) + 14px);z-index:4;display:grid;place-items:center;opacity:0;pointer-events:none}
+#ptr i{width:26px;height:26px;border-radius:50%;border:3px solid rgba(255,255,255,.28);border-top-color:#fff}
+#ptr.spin{opacity:1!important}#ptr.spin i{animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* ---- pieces */
+.lt{position:relative;padding:calc(var(--sat) + 9px) 72px 14px 20px;min-height:calc(var(--sat) + 76px)}
+.lt p{font-size:14px;line-height:19px;min-height:19px;font-weight:600;color:var(--sec);display:flex;align-items:center;gap:8px;white-space:nowrap}
+.lt h1{font-size:34px;line-height:41px;font-weight:700;letter-spacing:-.4px}
+.page .lt{padding-top:calc(var(--sat) + 58px)}.page .lt p{min-height:0}
+.sh{display:flex;align-items:baseline;gap:8px;margin:26px 20px 10px}.sh h2{font-size:21px;font-weight:700;letter-spacing:-.2px}.sh small{font-size:14px;font-weight:500;color:var(--sec)}.sh button{margin-left:auto;color:var(--blu);font-size:16px;padding:6px 0 6px 12px}
+.card{position:relative;background:var(--card);border-radius:24px;margin:0 16px 12px;padding:16px;overflow:hidden}
+.card.flat{padding:0}
+.sorry{display:grid;justify-items:center;gap:6px;text-align:center;padding:30px 24px;color:var(--sec);font-size:15px}.sorry b{color:#fff;font-size:17px}.sorry .i{color:var(--ter);margin-bottom:4px}
+.pill{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:36px;padding:0 16px;border-radius:18px;background:var(--fill);color:#fff;font-size:15px;font-weight:600;transition:transform .16s,background .16s}.pill:active{transform:scale(.95);background:rgba(118,118,128,.42)}.sorry .pill{margin-top:8px;min-height:44px;border-radius:22px;padding:0 20px}
+.btn{display:flex;align-items:center;justify-content:center;gap:8px;min-height:52px;border-radius:26px;background:var(--card3);font-size:17px;font-weight:600;text-align:center;transition:transform .16s,filter .16s,opacity .2s}.btn:active{transform:scale(.97);filter:brightness(1.15)}.btn.main{background:linear-gradient(#2f97ff,#0a7bf2)}.btn[disabled]{opacity:.42;pointer-events:none}.btns{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:10px;margin-top:16px}
+.bdg{display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:var(--tb);color:var(--tc);flex:none}
+.t-red{--tc:#ff7a70;--tb:rgba(255,69,58,.2)}.t-orange{--tc:#ffb340;--tb:rgba(255,159,10,.19)}.t-blue{--tc:#58aaff;--tb:rgba(10,132,255,.22)}.t-green{--tc:#4be07a;--tb:rgba(48,209,88,.18)}.t-pink{--tc:#ff8fb0;--tb:rgba(255,100,130,.18)}.t-sec{--tc:rgba(235,235,245,.78);--tb:rgba(118,118,128,.24)}.t-gray{--tc:rgba(235,235,245,.6);--tb:rgba(118,118,128,.18)}
+.it{position:relative;display:flex;align-items:stretch;min-height:60px;transition:height .34s var(--ease),opacity .24s;overflow:hidden}
+.it+.it::before,.li+.li::before{content:"";position:absolute;left:60px;right:0;top:0;height:.5px;background:var(--sep)}
+.ck{width:58px;flex:none;display:grid;place-items:center;padding-left:4px}
+.ck>i{width:27px;height:27px;border-radius:50%;box-shadow:inset 0 0 0 2px var(--tc);opacity:.95;display:grid;place-items:center;transition:background .18s,transform .3s var(--pop)}.ck>i .i{opacity:0;transform:scale(.4);color:#000;transition:transform .3s var(--pop),opacity .12s}
+.ck.t-sec>i,.ck.t-gray>i{box-shadow:inset 0 0 0 2px rgba(235,235,245,.42)}
+button.ck:active>i{transform:scale(.86)}.ck.on>i{background:var(--green);box-shadow:none}.ck.on>i .i{opacity:1;transform:none}.it.bye .tx{opacity:.45}
+.tx{flex:1;min-width:0;display:flex;align-items:center;gap:12px;padding:10px 16px 10px 0;transition:opacity .2s}.tx:active{opacity:.6}
+.ti{flex:1;min-width:0}.ti b{display:block;font-size:17px;line-height:1.3;font-weight:500;overflow-wrap:anywhere;text-wrap:pretty;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}.ti small{display:block;font-size:14px;color:var(--sec);margin-top:1px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rt{flex:none;text-align:right;color:var(--tc);font-size:13px;line-height:1.25;max-width:38%}.rt.t-sec{color:#fff}.rt b{font-size:19px;font-weight:600}.rt b+em{font-size:14px;margin-left:2px}.rt b.w{font-size:15px}.rt small{display:block;color:var(--sec);font-size:13px}
+.li{position:relative;display:flex;align-items:center;gap:12px;min-height:54px;padding:9px 16px;width:100%}.li>.g{width:31px;height:31px;border-radius:9px;display:grid;place-items:center;flex:none;color:#fff;background:var(--gc,#636366)}button.li:active{background:rgba(118,118,128,.2)}.li .ti b{font-weight:400}.li .ti small{white-space:normal}.li>.i{color:var(--ter)}.li .v{color:var(--sec);font-size:16px}.li.blue .ti b{color:var(--blu)}.li.no::before,.li.no+.li::before{left:16px}
+.sw{flex:none;width:51px;height:31px;border-radius:16px;background:rgba(120,120,128,.36);position:relative;transition:background .25s}.sw::after{content:"";position:absolute;left:2px;top:2px;width:27px;height:27px;border-radius:14px;background:#fff;box-shadow:0 3px 8px rgba(0,0,0,.25);transition:transform .32s var(--ease),width .2s}.sw.on{background:var(--green)}.sw.on::after{transform:translateX(20px)}.li:active .sw::after{width:31px}.li:active .sw.on::after{transform:translateX(16px)}
+.seg{position:relative;display:grid;grid-auto-flow:column;grid-auto-columns:1fr;background:rgba(118,118,128,.24);border-radius:13px;padding:2px;height:40px}.seg button::after,.sp button::after{content:"";position:absolute;inset:-6px 0}.seg button{position:relative;display:grid;place-items:center;font-size:15px;font-weight:500;padding:0 13px;text-align:center;color:rgba(255,255,255,.86)}.seg button.on{font-weight:600;color:#fff}.seg>i{position:absolute;top:2px;bottom:2px;left:2px;width:calc((100% - 4px)/var(--n));border-radius:11px;background:#636368;box-shadow:0 2px 8px rgba(0,0,0,.25);transition:transform .32s var(--ease)}
+.note{margin:10px 22px 0;font-size:13px;line-height:1.45;color:var(--sec)}
+.pb{display:block;height:6px;border-radius:3px;background:rgba(255,255,255,.2);overflow:hidden}.pb>i{display:block;height:100%;border-radius:3px;background:var(--pc,#fff);transition:width 1s linear}
+
+/* ---- 重點 */
+.hero{position:relative;display:flex;flex-direction:column;min-height:calc(var(--sat) + 486px)}
+.art{position:absolute;left:0;right:0;top:0;height:100%;overflow:hidden;transform-origin:50% 0;will-change:transform;-webkit-mask:linear-gradient(#000 58%,transparent 97%);mask:linear-gradient(#000 58%,transparent 97%)}
+.art .scene,.pic{position:absolute;inset:0;width:100%;height:100%}.pic{background-size:cover;background-position:50% 0;opacity:0;transition:opacity .6s}.turn .scene,.turn .pic{transform:rotate(180deg)}.wave .scene{opacity:.55}.soft{position:absolute;inset:-40px;filter:blur(26px) saturate(1.25)}.pic.fit{height:80%;-webkit-mask:linear-gradient(#000 66%,transparent);mask:linear-gradient(#000 66%,transparent)}.px{image-rendering:pixelated}
+.scrim{position:absolute;inset:0;pointer-events:none;background:linear-gradient(rgba(0,0,0,.5),rgba(0,0,0,.05) 26%,rgba(0,0,0,.02) 38%,rgba(0,0,0,.58) 68%,#000 98%)}
+.front{position:absolute;right:14px;top:calc(var(--sat) + 92px);width:148px;height:148px;background-size:contain;background-position:50% 100%;background-repeat:no-repeat;opacity:0;transition:opacity .6s}.f-play{width:126px;height:126px;right:22px;border-radius:16px;background-size:cover;box-shadow:0 16px 44px rgba(0,0,0,.5)}
+.hero .lt p,.hero .lt h1{text-shadow:0 1px 12px rgba(0,0,0,.55)}.hero .lt p{color:rgba(255,255,255,.9)}.gl{display:flex;align-items:center;gap:4px}
+.hb{position:relative;margin-top:auto;padding:30px 20px 18px;display:block;width:100%}
+.tag{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 11px 0 8px;border-radius:14px;font-size:14px;font-weight:600;background:rgba(20,20,24,.5);-webkit-backdrop-filter:blur(14px) saturate(160%);backdrop-filter:blur(14px) saturate(160%);box-shadow:inset 0 0 0 .5px rgba(255,255,255,.2);color:#fff}.tag .i{color:var(--tc)}
+.big{font:700 88px/1 var(--num);font-variant-numeric:tabular-nums;letter-spacing:-3px;margin:8px 0 4px -3px;text-shadow:0 4px 30px rgba(0,0,0,.4);display:flex;align-items:baseline;gap:6px}.big em{font:700 30px/1 var(--num);letter-spacing:0}.big.cjk{font-size:70px;letter-spacing:-1px}
+.hb h2{font-size:27px;line-height:1.2;font-weight:700;letter-spacing:-.2px;text-shadow:0 2px 16px rgba(0,0,0,.5);display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;overflow-wrap:anywhere}
+.hb p{font-size:16px;color:rgba(255,255,255,.82);margin-top:3px}
+.cd{display:flex;align-items:center;gap:12px;margin-top:14px;height:44px;padding:0 16px;border-radius:22px;background:rgba(255,255,255,.13);-webkit-backdrop-filter:blur(18px) saturate(170%);backdrop-filter:blur(18px) saturate(170%);box-shadow:inset 0 0 0 .5px rgba(255,255,255,.2)}.cd b{font-size:20px;font-weight:700}.cd span{font-size:15px;color:rgba(255,255,255,.85);margin-left:-5px;white-space:nowrap}.cd .pb{flex:1}.hb.t-red{--pc:#ff6259}.hb.t-orange{--pc:#ffb340}.hb.t-blue{--pc:#58aaff}
+.okb{position:absolute;right:20px;top:34px;width:54px;height:54px;border-radius:50%;display:grid;place-items:center;background:rgba(255,255,255,.16);box-shadow:inset 0 0 0 .5px rgba(255,255,255,.3);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);transition:transform .16s}.okb:active{transform:scale(.9)}
+.lv{position:relative;margin:2px 16px 8px;width:auto;display:block;border-radius:24px;padding:13px 14px;background:rgba(14,14,18,.62);-webkit-backdrop-filter:blur(22px) saturate(170%);backdrop-filter:blur(22px) saturate(170%);box-shadow:inset 0 0 0 .5px rgba(255,255,255,.2),0 10px 30px rgba(0,0,0,.3)}.lv>div{display:flex;align-items:center;gap:12px}.lv .w{width:44px;height:44px;border-radius:50%;background:linear-gradient(#ffc24b,#ff9500);color:#201300;display:grid;place-items:center;flex:none}.lv.late .w{background:linear-gradient(#ff7a6b,#ff3b30);color:#fff}.lv b{display:block;font-size:18px;font-weight:700}.lv small{display:block;font-size:14px;color:rgba(255,255,255,.8)}.lv .c{margin-left:auto;text-align:right;flex:none}.lv .c b{font-size:22px}.way{margin-top:11px;font-size:13px;font-weight:600;color:rgba(255,255,255,.85);gap:9px!important}.way i{flex:1;height:4px;background:radial-gradient(circle,#ffc24b 1.700px,transparent 2px) 0 50%/9px 4px repeat-x}.way u{width:9px;height:9px;border-radius:50%;background:#fff;text-decoration:none;flex:none}.way u+i+u{background:#ffc24b}
+.tk{position:relative;margin:2px 16px 10px;display:flex;width:auto;color:#1d1b18;filter:drop-shadow(0 8px 18px rgba(0,0,0,.4))}.tk .a,.tk .b{--c:#fbf6ec;padding:13px 16px 13px 18px;background:radial-gradient(circle at 100% 0,transparent 8px,var(--c) 8.500px) top/100% 51% no-repeat,radial-gradient(circle at 100% 100%,transparent 8px,var(--c) 8.500px) bottom/100% 51% no-repeat}.tk .a{flex:1;min-width:0;border-radius:16px 0 0 16px;overflow:hidden}.tk .b{--c:#ff7a1a;color:#fff;width:104px;flex:none;border-radius:0 16px 16px 0;padding:13px 8px;display:grid;align-content:center;justify-items:center;text-align:center;font-size:13px;font-weight:600;background:radial-gradient(circle at 0 0,transparent 8px,var(--c) 8.500px) top/100% 51% no-repeat,radial-gradient(circle at 0 100%,transparent 8px,var(--c) 8.500px) bottom/100% 51% no-repeat;position:relative}.tk .b::before{content:"";position:absolute;left:-1px;top:12px;bottom:12px;border-left:2px dotted rgba(29,27,24,.4)}.tk .b b{font-size:19px;font-weight:800}.tk .h{display:flex;gap:8px;font-size:14px;font-weight:600;color:#6a6259}.tk .h b{color:#c94808;font-weight:800}.tk .m{display:flex;align-items:baseline;gap:10px;white-space:nowrap}.tk .m b{font-size:36px;line-height:1.15;font-weight:800;letter-spacing:-1px}.tk .m span{font-size:18px;font-weight:700}.tk .f{display:flex;gap:7px;font-size:14px;font-weight:700;margin-top:4px}.tk .f span{background:#eadfcb;border-radius:7px;padding:2px 9px}
+.qa{position:relative;display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:0 16px}.qa button{height:88px;border-radius:24px;background:var(--card);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px;font-size:13px;font-weight:600;text-align:center;transition:transform .18s,background .18s}.qa button:active{transform:scale(.94);background:var(--card2)}.qa button>span{white-space:nowrap}.qa .bdg{width:38px;height:38px}.qa .ring{margin:-1px}
+.rg{position:relative;display:grid;place-items:center}.rg>b{position:absolute}
+
+/* ---- 課表 */
+.term{display:flex;gap:3px;margin:0 20px 14px}.term i{flex:1;height:6px;border-radius:3px;background:rgba(255,255,255,.13)}.term i.d{background:rgba(255,255,255,.44)}.term i.n{background:var(--blue);box-shadow:0 0 10px rgba(10,132,255,.8)}.term i.e{background:rgba(255,69,58,.45)}.term i.e.d{background:rgba(255,69,58,.8)}.term i.e.n{background:var(--red);box-shadow:0 0 12px rgba(255,69,58,.9)}
+.now{display:block;width:calc(100% - 32px);color:#fff;background:linear-gradient(150deg,color-mix(in srgb,var(--c) 62%,#101014),color-mix(in srgb,var(--c) 26%,#101014));box-shadow:inset 0 0 0 .5px color-mix(in srgb,var(--c) 60%,transparent),0 12px 34px color-mix(in srgb,var(--c) 22%,transparent);--pc:#fff}.now.lt1{background:linear-gradient(150deg,color-mix(in srgb,var(--c) 45%,#101014),color-mix(in srgb,var(--c) 20%,#101014))}.now .r{display:flex;align-items:center;justify-content:space-between;font-size:15px;font-weight:600}.now .r b{font-size:22px;font-weight:700}.now .r .l{display:flex;align-items:center;gap:7px}.now .r .l::before{content:"";width:8px;height:8px;border-radius:50%;background:#fff}.now.on .r .l::before{animation:beat 2s infinite}@keyframes beat{50%{opacity:.3}}.now h3{font-size:26px;font-weight:700;margin:8px 0 1px;letter-spacing:-.2px}.now p{font-size:16px;color:rgba(255,255,255,.88)}.now .pb{margin:13px 0 6px}.now .k{display:flex;justify-content:space-between;font-size:13px;font-weight:600;color:rgba(255,255,255,.85)}
+.wh{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;gap:10px}.wh b{font-size:17px}.wh small{color:var(--sec);font-size:14px;margin-left:7px}.wh .seg{width:136px;height:36px}.wh .seg button{font-size:14px;padding:0}
+.tt{display:grid;grid-template-columns:28px repeat(5,minmax(0,1fr));gap:0 5px;margin:0 -4px 0 -6px}.tt .d{text-align:center;font-size:13px;font-weight:600;color:var(--sec);padding-bottom:8px}.tt .d b{display:grid;place-items:center;width:32px;height:32px;margin:1px auto 0;border-radius:50%;font:600 18px/1 var(--num);color:#fff}.tt .d.today{color:var(--blu)}.tt .d.today b{background:var(--blue)}.tt .d.past b{color:var(--sec)}.tt .d i{display:block;width:5px;height:5px;border-radius:50%;margin:2px auto -7px;background:var(--red)}
+.ax{position:relative}.ax span{position:absolute;right:1px;transform:translateY(-50%);font:500 12px/1 var(--num);color:var(--sec);font-variant-numeric:tabular-nums}.ax span.n{color:#ff6b61;font-weight:700;background:var(--card);padding:2px 0;z-index:3}
+.co{position:relative;border-radius:13px;background:rgba(255,255,255,.035)}.co.today{background:rgba(10,132,255,.13)}.co.off{background:repeating-linear-gradient(135deg,rgba(255,255,255,.07) 0 5px,rgba(255,255,255,.02) 5px 11px);display:grid;place-items:center}.co.off span{writing-mode:vertical-rl;letter-spacing:3px;font-size:14px;font-weight:600;color:var(--sec);max-height:96%}
+.bk{position:absolute;left:0;right:0;border-radius:12px;padding:8px 4px 8px 7px;display:flex;flex-direction:column;align-items:flex-start;justify-content:space-between;overflow:hidden;background:linear-gradient(168deg,color-mix(in srgb,var(--c) 50%,#131316),color-mix(in srgb,var(--c) 25%,#131316));box-shadow:inset 0 0 0 .5px color-mix(in srgb,var(--c) 55%,transparent);transition:transform .16s,filter .16s}.bk:active{transform:scale(.95);filter:brightness(1.25)}.bk b{font-size:16px;line-height:1.24;font-weight:700}.bk em{font:600 13px/1.2 var(--num);color:color-mix(in srgb,var(--c) 38%,#fff);display:block}.bk em u{display:block;text-decoration:none;color:#fff;font-weight:700}
+.bk.past{opacity:.62}.bk.live{background:linear-gradient(168deg,var(--c),color-mix(in srgb,var(--c) 66%,#000));box-shadow:0 6px 24px color-mix(in srgb,var(--c) 48%,transparent);z-index:1}.bk.live em{color:#fff}.bk.live.lt1,.bk.live.lt1 em,.bk.live.lt1 u{color:#16140a}.bk.ex{box-shadow:inset 0 0 0 2px var(--red)}
+.nl{position:absolute;left:0;right:-1px;height:2px;margin-top:-1px;background:#ff453a;border-radius:1px;z-index:2;pointer-events:none}.nl::before{content:"";position:absolute;left:-4px;top:-3px;width:8px;height:8px;border-radius:50%;background:#ff453a}
+.wait{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:18px;background:linear-gradient(150deg,#1b3f86,#1a1f4a);padding:20px}.wait .rg>b{font-size:44px;font-weight:700;letter-spacing:-1px}.wait h3{font-size:24px;font-weight:700}.wait p{color:rgba(255,255,255,.82);font-size:16px}
+.db{width:46px;flex:none;text-align:center;border-radius:13px;background:rgba(118,118,128,.22);padding:6px 0 5px;line-height:1.1}.db b{display:block;font:700 16px/1.15 var(--num);letter-spacing:-.3px}.db small{font-size:12px;color:var(--sec)}.db.hot{background:rgba(255,159,10,.2)}.db.hot b,.db.hot small{color:#ffb84d}
+.dl{display:flex;align-items:center;gap:13px;padding:10px 16px;min-height:62px;position:relative;width:100%}.dl+.dl::before{content:"";position:absolute;left:75px;right:0;top:0;height:.5px;background:var(--sep)}button.dl:active{background:rgba(118,118,128,.2)}.dl .ti b{font-size:16px}.dl .ti small{white-space:normal}.dl .x{flex:none;font-size:15px;font-weight:600;color:var(--sec);text-align:right}.dl .x.hot{color:#ffb340}.dl .x.new{color:var(--blu)}
+
+/* ---- 台股 */
+.up{--q:#ff6a60;--qb:255,69,58}.down{--q:#3ddc6c;--qb:48,209,88}.flat{--q:rgba(235,235,245,.7);--qb:142,142,147}
+.q2{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:0 16px 12px}.qt{position:relative;border-radius:24px;padding:15px 15px 13px;background:linear-gradient(180deg,rgba(var(--qb),.2),rgba(var(--qb),.05) 70%),var(--card);display:flex;flex-direction:column;overflow:hidden;min-height:190px;transition:transform .18s}.qt:active{transform:scale(.97)}.qt>b{font-size:15px}.qt .p{font:700 27px/1.15 var(--num);font-variant-numeric:tabular-nums;letter-spacing:-.8px;margin-top:4px;white-space:nowrap}.qt .c{display:flex;gap:7px;align-items:baseline;font:600 16px/1.3 var(--num);color:var(--q);font-variant-numeric:tabular-nums}.qt .c small{font-size:14px}.qt .spark{margin:10px -15px 8px;width:calc(100% + 30px);flex:1}.qt .z{margin-top:auto}
+.dr{position:relative;height:4px;border-radius:2px;background:rgba(255,255,255,.18);margin:2px 0 6px}.dr i{position:absolute;top:-3px;width:10px;height:10px;margin-left:-5px;border-radius:50%;background:#fff;box-shadow:0 0 0 2px var(--card)}.dk{display:flex;justify-content:space-between;font:500 12px/1.2 var(--num);color:var(--sec);font-variant-numeric:tabular-nums}
+.heat{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;margin:0 16px}.heat button{grid-column:span 2;border-radius:18px;padding:11px 12px;min-height:92px;display:flex;flex-direction:column;justify-content:space-between;transition:transform .18s;box-shadow:inset 0 0 0 .5px rgba(255,255,255,.1)}.heat button:active{transform:scale(.95)}.heat .w3{grid-column:span 3}.heat b{font-size:14px;line-height:1.25}.heat .num{font-size:21px;font-weight:700;letter-spacing:-.4px}.heat .w3 .num{font-size:25px}.heat small{font-size:12px;color:rgba(255,255,255,.86);display:block}
+.qr{position:relative;display:grid;grid-template-columns:minmax(0,1fr) 64px 92px;align-items:center;gap:10px;padding:10px 16px;min-height:62px;width:100%}.qr+.qr::before{content:"";position:absolute;left:16px;right:0;top:0;height:.5px;background:var(--sep)}.qr:active{background:rgba(118,118,128,.2)}.qr b{display:block;font-size:17px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.qr small{font-size:13px;color:var(--sec)}.qr .e{text-align:right}.qr .e b{font-family:var(--num);font-variant-numeric:tabular-nums}.qp{display:inline-block;min-width:78px;text-align:center;border-radius:8px;padding:2px 7px;background:rgba(var(--qb),.24);color:var(--q);font:600 14px/1.35 var(--num);font-variant-numeric:tabular-nums}
+.mv{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:12px 16px 0}.mv>div{background:var(--card);border-radius:22px;padding:12px 0 6px}.mv h4{font-size:14px;color:var(--sec);padding:0 14px 4px}.mv button{display:flex;justify-content:space-between;align-items:center;width:100%;min-height:44px;padding:0 14px;font-size:16px;gap:8px}.mv button:active{opacity:.6}.mv button span:last-child{color:var(--q);font:600 15px var(--num);font-variant-numeric:tabular-nums}
+.us{font-size:12px;font-weight:600;border-radius:5px;padding:1px 5px;background:rgba(125,122,255,.24);color:#b3b1ff;margin-right:6px}
+.st{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px 8px;margin-top:14px}.st div{font-size:13px;color:var(--sec)}.st b{display:block;color:#fff;font:600 17px/1.3 var(--num);font-variant-numeric:tabular-nums}
+.plot{position:relative;touch-action:pan-y;-webkit-user-select:none;user-select:none;cursor:crosshair}.plot svg{display:block}.pc{position:absolute;top:0;bottom:0;width:1.500px;background:rgba(255,255,255,.75);display:none;pointer-events:none}.pc i{position:absolute;left:-5px;width:11px;height:11px;margin-top:-5.500px;border-radius:50%;background:#fff}
+
+/* ---- 天氣 */
+.sky{position:sticky;top:0;height:0;z-index:0}.sky>div{position:absolute;left:0;right:0;top:0;height:100vh;height:100dvh;overflow:hidden;background:linear-gradient(var(--a),var(--b));transition:background .6s}.sky canvas{position:absolute;inset:0;width:100%;height:100%}.sky u{position:absolute;border-radius:50%;filter:blur(34px);background:#fff;opacity:var(--o,.2);animation:drift 60s linear infinite alternate}@keyframes drift{to{transform:translateX(90px)}}
+.day{--a:#1257b8;--b:#4c97dd}.day.cloudy{--a:#2a5e9e;--b:#7ea3c4;--o:.3}.day.overcast{--a:#3c4a5d;--b:#74818f;--o:.22}.day.rain{--a:#1d2b3e;--b:#46596e;--o:.12}.day.storm{--a:#131826;--b:#363f55;--o:.1}.day.fog{--a:#4b5662;--b:#7f8991;--o:.3}.night{--a:#040919;--b:#1b2456;--o:.05}.night.cloudy{--a:#080d1e;--b:#26304d;--o:.08}.night.overcast{--a:#0c111c;--b:#2a3141;--o:.08}.night.rain,.night.storm{--a:#070b15;--b:#222b3c;--o:.07}.night.fog{--a:#12161e;--b:#353b45;--o:.12}.dusk{--a:#2b2a6d;--b:#d9694f;--o:.14}.dawn{--a:#2a3a78;--b:#d98c78;--o:.16}.dusk.rain,.dawn.rain,.dusk.storm{--a:#262a48;--b:#6b5160}.off{--a:#17233a;--b:#0a0f1a;--o:0}
+#p-weather .in{z-index:1}#p-weather .lt p{color:rgba(255,255,255,.85)}
+#p-weather .card{background:rgba(6,14,32,.32);box-shadow:inset 0 0 0 .5px rgba(255,255,255,.14)}#p-weather .card h4{font-size:14px;color:rgba(255,255,255,.8);display:flex;align-items:center;gap:6px;margin-bottom:10px}#p-weather{--sec:rgba(255,255,255,.8);--ter:rgba(255,255,255,.6)}
+.wn{position:relative;display:flex;align-items:center;justify-content:space-between;padding:0 22px 20px;text-shadow:0 2px 16px rgba(0,0,0,.2)}.wn .t{font:200 104px/1 -apple-system,Inter,sans-serif;letter-spacing:-5px;margin-left:-5px}.wn p{font-size:20px;font-weight:600;margin-top:4px}.wn small{font-size:16px;font-weight:500;color:rgba(255,255,255,.88);display:block}.wn .wx{margin-right:-4px;filter:drop-shadow(0 8px 22px rgba(0,0,0,.28))}
+.um{display:flex;align-items:center;gap:14px}.um .bdg{width:46px;height:46px;background:rgba(255,255,255,.16);color:#fff}.um.need .bdg{background:#0a84ff}.um b{display:block;font-size:19px}.um small{font-size:15px;color:var(--sec)}
+.ct{font:500 13px var(--num);fill:rgba(255,255,255,.82);font-variant-numeric:tabular-nums}.ct.b{font-weight:700;fill:#fff}
+.rd{display:flex;justify-content:space-between;align-items:baseline;font-size:14px;font-weight:600;min-height:24px;margin-bottom:6px;gap:8px;white-space:nowrap}.rd b{font-size:17px}.rd span{color:var(--sec)}
+.lg{display:flex;gap:16px;font-size:13px;color:var(--sec);margin-top:8px;flex-wrap:wrap}.lg span{display:flex;align-items:center;gap:6px}.lg i{width:9px;height:9px;border-radius:3px;background:#5cc0ff}.lg i.u{width:22px;height:6px;background:linear-gradient(90deg,#30d158,#ffd60a,#ff9f0a,#ff453a,#bf5af2)}
+.fd{display:grid;grid-template-columns:46px 30px 42px 34px 1fr 34px;align-items:center;gap:8px;min-height:46px;font-size:17px;font-weight:500;position:relative}.fd+.fd::before{content:"";position:absolute;left:0;right:0;top:0;height:.5px;background:rgba(255,255,255,.16)}.fd small{font:600 13px var(--num);color:#8fd6ff}.fd .num{text-align:right}.fd .cool{color:var(--sec)}.fd .tr{height:5px;border-radius:3px;background:rgba(0,0,0,.26);position:relative}.fd .tr i{position:absolute;top:0;bottom:0;border-radius:3px;background:linear-gradient(90deg,#7ccbff,#ffe08a,#ffb84d)}
+.w2{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:0 16px 12px}.w2 .card{margin:0}.aq b{font:700 34px/1.1 var(--num)}.aq p{font-size:16px;font-weight:600}.aq small{font-size:13px;color:var(--sec);display:block;margin-top:6px}.aq .g{height:6px;border-radius:3px;margin:12px 0 0;position:relative;background:linear-gradient(90deg,#30d158,#ffd60a 25%,#ff9f0a 45%,#ff453a 60%,#bf5af2 80%,#8a2f4a)}.aq .g i{position:absolute;top:-3px;width:12px;height:12px;margin-left:-6px;border-radius:50%;background:#fff;box-shadow:0 0 0 2px rgba(0,0,0,.35)}
+.ss{background:linear-gradient(165deg,#2c2263,#b0405f 58%,#ff9b4d)!important;color:#fff}.ss .r{display:flex;justify-content:space-between;gap:14px}.ss .s{font:700 64px/1 var(--num);letter-spacing:-2px}.ss .s em{font-size:20px;letter-spacing:0;margin-left:3px}.ss p{font-size:18px;font-weight:700;margin-top:4px}.ss small{font-size:14px;color:rgba(255,255,255,.9)}.ss .bars{display:flex;align-items:flex-end;gap:9px;height:112px}.ss .bars div{display:grid;justify-items:center;gap:4px;font-size:12px;font-weight:600;color:rgba(255,255,255,.88);text-align:center}.ss .bars i{width:17px;border-radius:6px;background:rgba(255,255,255,.42)}.ss .bars .on{color:#fff}.ss .bars .on i{background:#fff}.ss .bars b{font:700 12px var(--num)}
+.sn{display:flex;justify-content:space-between;font-size:15px;color:var(--sec)}.sn b{display:block;color:#fff;font:600 20px var(--num)}
+
+/* ---- 更多 and its pages */
+.mo{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:0 16px}.mo button{position:relative;border-radius:24px;padding:15px;min-height:132px;display:flex;flex-direction:column;background:var(--card);overflow:hidden;transition:transform .18s}.mo button:active{transform:scale(.97)}.mo .wide{grid-column:span 2}.mo .top{display:flex;align-items:center;justify-content:space-between}.mo .g{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;background:var(--gc);box-shadow:inset 0 .5px 0 rgba(255,255,255,.35)}.mo h3{font-size:19px;font-weight:700;margin-top:auto;padding-top:12px}.mo p{font-size:15px;color:var(--sec);line-height:1.35;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}.mo .n{font-size:14px;font-weight:700;background:var(--red);border-radius:13px;min-width:26px;height:26px;padding:0 8px;display:grid;place-items:center}.mo .ln{display:flex;gap:9px;font-size:15px;color:var(--sec);margin-top:5px;width:100%;min-width:0}.mo .ln b{flex:none;color:#ffb340;font-family:var(--num);font-variant-numeric:tabular-nums}.mo .ln b.f{color:var(--blu)}.mo .ln span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.mo .mini{display:flex;align-items:flex-end;gap:5px;height:40px}.mo .mini i{width:9px;border-radius:4px;background:rgba(255,159,10,.4);min-height:4px}.mo .mini i.on{background:var(--orange)}.mo .low{min-height:0;flex-direction:row;align-items:center;gap:14px}.mo .low h3{margin:0;padding:0}.mo .low .ti{min-width:0}
+.find{display:flex;align-items:center;gap:8px;margin:0 16px 4px;height:44px;border-radius:22px;padding:0 14px;background:var(--fill)}.find .i{color:var(--ter)}.find input{flex:1;height:100%}
+.nt b{font-size:16px!important;-webkit-line-clamp:3!important}.dotn{width:9px;height:9px;border-radius:50%;background:var(--blue);flex:none;margin-left:-2px}.dl.pl{padding-left:20px}.dl.pl+.dl.pl::before{left:40px}.dl.pl .o{width:9px;flex:none}
+.bi{display:grid;grid-template-columns:64px 1fr auto;align-items:center;gap:14px;padding:12px 16px;position:relative}.bi+.bi::before{content:"";position:absolute;left:94px;right:0;top:0;height:.5px;background:var(--sep)}.bi .n{font:700 34px/1 var(--num);text-align:center}.bi .n small{display:block;font:500 12px/1.4 -apple-system,Inter,sans-serif;color:var(--sec)}.bi b{font-size:17px}.bi .pb{margin-top:8px;height:5px;--pc:var(--green)}.bi.low .n{color:#ffb340}.bi.low .pb{--pc:#ff9f0a}.bi.old{opacity:.5}.bi>small{font-size:13px;color:var(--sec);text-align:right}.bi u{color:var(--yellow);text-decoration:none;margin-right:4px}
+.sy{display:grid;justify-items:center;padding:22px 16px 18px}.sy .rg>div{position:absolute;text-align:center}.sy .rg .num{font-size:54px;font-weight:700;letter-spacing:-1.500px;line-height:1.1}.sy .rg small{font-size:15px;color:var(--sec)}.sy .btns{width:100%;margin-top:18px}
+.wb{display:grid;grid-template-columns:repeat(7,1fr);gap:8px;height:104px;margin-top:4px}.wb div{display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:5px;font-size:13px;color:var(--sec)}.wb i{width:100%;max-width:26px;border-radius:7px;background:rgba(255,159,10,.42);min-height:4px}.wb .on{color:#fff;font-weight:600}.wb .on i{background:var(--orange)}.wb b{font:600 12px var(--num);color:#fff}
+.wt{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:8px}.wt b{font-size:17px}.wt small{font-size:14px;color:var(--sec)}
+.fo{background:linear-gradient(150deg,#1f5f3a,#14301f);text-align:center;padding:22px 16px 16px}.fo>small{font-size:15px;color:rgba(255,255,255,.85);font-weight:600}.fo .pick{font-size:36px;line-height:1.2;font-weight:700;min-height:88px;display:grid;place-items:center;letter-spacing:-.3px;overflow-wrap:anywhere}.fo .pick.roll{filter:blur(1.200px);opacity:.86}.fo .btn{background:rgba(255,255,255,.18)}
+.ga{background:#1b1035;box-shadow:inset 0 0 0 2px rgba(190,133,255,.35)}.ga .r{display:flex;align-items:center;gap:12px}.ga .lv1{font:800 26px/1 var(--num);color:#ffd23f}.ga .xp{flex:1}.ga .xp .pb{height:14px;border-radius:4px;background:#0a0518;box-shadow:inset 0 0 0 2px #fff;padding:3px}.ga .xp .pb i{border-radius:1px;background:repeating-linear-gradient(90deg,#3be57d 0 7px,#22b85d 7px 9px)}.ga .xp small{font:600 13px var(--num);color:#d6c8ff;display:block;margin-top:4px}.ga .fl{display:flex;align-items:center;gap:6px;font-size:14px;font-weight:600}.ga .fl b{font:800 22px var(--num)}.lo{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:14px}.lo div{background:#0f0823;border-radius:14px;box-shadow:inset 0 0 0 1.500px #4c3a86;display:grid;justify-items:center;align-content:center;gap:5px;padding:11px 3px 9px;min-height:100px;text-align:center}.lo b{font-size:13px;line-height:1.2}.lo small{font-size:12px;color:#c9bbf0;line-height:1.25;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}.lo .q{box-shadow:inset 0 0 0 1.500px #ffd23f}.lo .q small{color:#ffd23f}.lo .e{opacity:.4;border:0}
+.sg{display:grid;grid-template-columns:repeat(4,1fr);gap:14px 12px}.sg button{display:grid;gap:6px;justify-items:center;font-size:13px;font-weight:500;transition:transform .18s;color:rgba(255,255,255,.88)}.sg button:active{transform:scale(.93)}.sg span{display:block;width:100%;aspect-ratio:1;border-radius:20px;overflow:hidden;position:relative;box-shadow:inset 0 0 0 .5px rgba(255,255,255,.2)}.sg span .scene{width:100%;height:100%;display:block}.sg .on{font-weight:700;color:#fff}.sg .on span{box-shadow:0 0 0 2.500px var(--card),0 0 0 5px var(--blue)}
+.sp{display:flex;align-items:center;background:var(--fill);border-radius:18px;height:36px;flex:none}.sp button{position:relative;width:44px;height:36px;display:grid;place-items:center;border-radius:18px}.sp button:active{background:rgba(118,118,128,.35)}.sp b{min-width:46px;text-align:center;font:600 16px var(--num);font-variant-numeric:tabular-nums}
+
+/* ---- sheets and toast */
+#dim{position:absolute;inset:0;background:#000;opacity:0;pointer-events:none;z-index:10}
+#sheet{position:absolute;left:0;right:0;bottom:var(--kb);z-index:11;max-width:640px;margin:0 auto;max-height:calc(100% - var(--sat) - 12px - var(--kb));display:flex;flex-direction:column;background:#1c1c1e;border-radius:32px 32px 0 0;visibility:hidden;transform:translateY(100%);box-shadow:inset 0 .5px 0 rgba(255,255,255,.2),0 -10px 50px rgba(0,0,0,.45)}#sheet::after{content:"";position:absolute;left:0;right:0;top:100%;height:200px;background:#1c1c1e}
+.gr{position:relative;flex:none;padding:20px 16px 8px;touch-action:none;display:flex;align-items:center;gap:12px;min-height:60px}.gr::before{content:"";position:absolute;left:50%;top:7px;width:38px;height:5px;margin-left:-19px;border-radius:3px;background:rgba(235,235,245,.28)}.gr h2{flex:1;font-size:22px;line-height:1.25;font-weight:700;min-width:0;overflow-wrap:anywhere}.gr h2 small{display:block;font-size:14px;font-weight:500;color:var(--sec)}.gr .cl{width:44px;height:44px;margin:-6px -6px -6px 0;display:grid;place-items:center;flex:none}.gr .cl i{width:31px;height:31px;border-radius:50%;background:var(--card3);display:grid;place-items:center;color:var(--sec)}
+.sb{overflow-y:auto;overscroll-behavior:contain;padding:4px 16px calc(max(var(--sab),14px) + 8px);scrollbar-width:none}.sb::-webkit-scrollbar{display:none}.sb .card{margin:0 0 12px}.sb .card:not(.fo){background:var(--card2)}
+.kv div{display:flex;gap:14px;padding:11px 0;font-size:17px}.kv div+div{border-top:.5px solid var(--sep)}.kv dt{color:var(--sec);width:64px;flex:none}.kv dd{flex:1;min-width:0;overflow-wrap:anywhere}
+.ntx{white-space:pre-wrap;overflow-wrap:anywhere;font-size:16px;line-height:1.5;color:rgba(255,255,255,.9)}
+.hd{border-radius:22px;padding:16px;margin-bottom:12px;background:linear-gradient(150deg,color-mix(in srgb,var(--c) 60%,#101014),color-mix(in srgb,var(--c) 24%,#101014))}.hd b{font:700 34px/1.15 var(--num);display:block}.hd p{font-size:16px;color:rgba(255,255,255,.9)}
+.sb h4{font-size:14px;color:var(--sec);margin:14px 2px 7px}
+.fld{display:flex;align-items:center;gap:10px;height:50px;border-radius:16px;background:var(--card2);padding:0 14px;margin-top:10px}.fld .i{color:var(--ter)}.fld input{flex:1;height:100%}.fld.mag{background:linear-gradient(100deg,rgba(10,132,255,.26),rgba(191,90,242,.26));box-shadow:inset 0 0 0 1px rgba(255,255,255,.13);margin-top:2px}.fld.mag .i{color:#b9a6ff}.fld.mag input::placeholder{color:rgba(235,235,245,.62)}
+.chips{display:flex;flex-wrap:wrap;gap:7px}.chip{display:inline-grid;place-items:center;height:44px;min-width:50px;padding:0 10px;border-radius:14px;font-size:15px;font-weight:600;background:color-mix(in srgb,var(--c,#8e8e93) 24%,#1c1c1e);color:color-mix(in srgb,var(--c,#c7c7cc) 45%,#fff);transition:transform .16s,background .16s}.chip:active{transform:scale(.94)}.chip.on{background:var(--c,#8e8e93);color:#fff}.chip.on.lt1{color:#17140a}
+.strip{display:flex;gap:7px;overflow-x:auto;margin:0 -16px;padding:0 16px;scrollbar-width:none;overscroll-behavior:contain}.strip::-webkit-scrollbar{display:none}.strip>*{position:relative;flex:none;width:52px;height:64px;border-radius:16px;background:var(--card2);display:grid;align-content:center;justify-items:center;gap:1px;font-size:13px;font-weight:500;color:var(--sec);transition:background .16s,transform .16s}.strip>*:active{transform:scale(.94)}.strip b{font:600 20px/1.2 var(--num);color:#fff}.strip b.s{font-size:16px;line-height:24px}.strip .we{color:rgba(235,235,245,.42)}.strip .on{background:var(--blue);color:rgba(255,255,255,.92)}.strip i{position:absolute;bottom:5px;width:5px;height:5px;border-radius:50%;background:var(--c)}.strip .on i{background:#fff}.strip input{position:absolute;inset:0;opacity:0;width:100%;height:100%}
+.tms{display:flex;gap:8px;flex-wrap:wrap}.tms .fld{height:46px;margin:0;flex:1;min-width:0;color:var(--sec)}.tms input{text-align:center;font-family:var(--num);flex:1}
+.say{display:flex;gap:12px;align-items:stretch;border-radius:18px;background:var(--card2);padding:12px 14px;margin-top:14px;min-height:68px}.say>i{width:4px;border-radius:2px;background:var(--c,#0a84ff);flex:none}.say b{display:block;font-size:18px;overflow-wrap:anywhere}.say small{font-size:15px;color:var(--sec)}.say .q{align-self:center;color:var(--sec)}
+.sb>section:has(.go){position:sticky;bottom:0;z-index:2}.kb.kb{--sab:0px}.kb .sb>section:has(.go){position:static}.go{position:relative;padding-top:12px}.go::before{content:"";position:absolute;inset:-6px -16px -60px;background:linear-gradient(transparent,#1c1c1e 26px)}.go .btn{position:relative}.steps{counter-reset:s}.steps li{list-style:none;counter-increment:s;display:flex;gap:12px;padding:11px 0;font-size:17px}.steps li::before{content:counter(s);width:27px;height:27px;border-radius:50%;background:var(--blue);font:700 15px/27px var(--num);text-align:center;flex:none}.steps li+li{border-top:.5px solid var(--sep)}
+#toast{position:absolute;left:16px;right:16px;bottom:calc(max(calc(var(--sab) - 10px),12px) + 76px);z-index:20;display:flex;justify-content:center;pointer-events:none;opacity:0;transform:translateY(24px) scale(.96);transition:opacity .2s,transform .42s var(--ease)}#toast.on{opacity:1;transform:none}#toast>div{display:flex;align-items:center;gap:12px;max-width:440px;min-height:50px;padding:8px 18px;border-radius:25px;background:rgba(58,58,62,.92);-webkit-backdrop-filter:blur(24px) saturate(180%);backdrop-filter:blur(24px) saturate(180%);box-shadow:inset 0 0 0 .5px rgba(255,255,255,.18),0 12px 34px rgba(0,0,0,.5);font-size:16px;font-weight:500}#toast.on>div{pointer-events:auto}#toast button{color:#ffd23f;font-weight:700;padding:10px 4px 10px 8px;margin:-6px -4px -6px 0;white-space:nowrap}#toast .bad{color:#ff8a80}#toast .ok{color:#4be07a}
+#edge{position:absolute;left:0;top:calc(var(--sat) + 70px);bottom:120px;width:18px;z-index:7;touch-action:pan-y;display:none}.sub #edge{display:block}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition-duration:.01ms!important}.panel,#toast,.pic,.front{transition:opacity .2s!important}}
+@media (prefers-reduced-transparency:reduce){#tabs nav,#toast>div,.lv,.cd,.tag{-webkit-backdrop-filter:none;backdrop-filter:none;background:#2c2c2e}}
+`;
+}, {}],
+
+"src/widget/webapp/draw.js": [function (module, exports, require) {
+'use strict';
+// Drawings for the page as SVG text: weather icons, charts, pixel treasures and one small scene per style.
+// Runs inside the web view (see kit.js), so it only uses its parameters. K = kit(), PX = styles/rpg-loot.json.
+
+module.exports = function draw(K, PX) {
+  const { raw, esc, clamp } = K;
+  const f1 = (n) => Math.round(n * 10) / 10;
+
+  // ------------------------------------------------------------ weather icons
+
+  const rays = (x, y, a, b, w) => Array.from({ length: 8 }, (_, i) => { const r = (i * Math.PI) / 4; return `M${f1(x + a * Math.cos(r))} ${f1(y + a * Math.sin(r))}L${f1(x + b * Math.cos(r))} ${f1(y + b * Math.sin(r))}`; }).join('').replace(/^/, `<path stroke="#FFC933" stroke-width="${w}" stroke-linecap="round" d="`) + '"/>';
+  const sun = (x, y, r) => `<circle cx="${x}" cy="${y}" r="${r}" fill="#FFC933"/>${rays(x, y, r * 1.5, r * 2, r * 0.34)}`;
+  const moon = (x, y, k) => `<path transform="translate(${x} ${y}) scale(${k})" fill="#F3E3A8" d="M3-14.500A14.800 14.800 0 1 0 14.500 4 12.200 12.200 0 0 1 3-14.500Z"/>`;
+  const CLOUD = 'M20 50a10.500 10.500 0 0 1-1.500-20.900 14.500 14.500 0 0 1 28-2.600A11.800 11.800 0 0 1 46 50z';
+  const drops = (xs, y, len, w, c) => `<path stroke="${c}" stroke-width="${w}" stroke-linecap="round" d="${xs.map((x) => `M${x} ${y}l${f1(-len * 0.35)} ${len}`).join('')}"/>`;
+
+  function wxBody(name) {
+    const n = String(name || 'cloud.fill');
+    const has = (x) => n.includes(x);
+    const wet = /rain|drizzle|snow|fog|bolt/.test(n);
+    if (!has('cloud')) return has('moon') ? `${moon(31, 32, 1.35)}${has('stars') ? '<path fill="#fff" d="M46 14l1.600 4.400L52 20l-4.400 1.600L46 26l-1.600-4.400L40 20l4.400-1.600ZM53 32l1 2.700 2.700 1-2.700 1L53 39.400l-1-2.700-2.700-1 2.700-1Z"/>' : ''}` : sun(32, 32, 12.5);
+    let o = has('sun') ? sun(23, wet ? 16 : 23, 8.6) : has('moon') ? moon(24, wet ? 16 : 23, 0.92) : '';
+    o += `<path transform="translate(${/sun|moon/.test(n) ? 4 : 0} ${wet ? -9 : 2})" fill="#EEF3F9" d="${CLOUD}"/>`;
+    if (has('drizzle')) o += drops([22, 33, 44], 48, 4, 4, '#5CC8FF');
+    else if (has('heavyrain')) o += drops([19, 28, 37, 46], 47, 12, 4.2, '#3FB2FF');
+    else if (has('bolt')) o += `<path fill="#FFC933" d="M35 44h-9l-4 11h6l-3 9 13-13h-7Z"/>${drops([17, 47], 47, 9, 4, '#3FB2FF')}`;
+    else if (has('rain')) o += drops([22, 33, 44], 47, 9, 4.2, '#5CC8FF');
+    else if (has('snow')) o += '<g fill="#fff"><circle cx="21" cy="50" r="3"/><circle cx="32" cy="55" r="3"/><circle cx="43" cy="50" r="3"/></g>';
+    else if (has('fog')) o += '<path stroke="#C5D0DC" stroke-width="4" stroke-linecap="round" d="M14 48h36M20 56h26"/>';
+    return o;
+  }
+  const wx = (name, size, at) => raw(`<svg class="wx" ${at ? `x="${at[0]}" y="${at[1]}" ` : ''}width="${size}" height="${size}" viewBox="0 0 64 64" aria-hidden="true">${wxBody(name)}</svg>`);
+
+  // ------------------------------------------------------------ charts
+
+  // A smooth line through the points that never overshoots (monotone cubic).
+  function smooth(p) {
+    const n = p.length;
+    if (n < 2) return '';
+    const d = p.slice(1).map((q, i) => (q[1] - p[i][1]) / (q[0] - p[i][0] || 1));
+    const m = p.map((_, i) => (i === 0 ? d[0] : i === n - 1 ? d[n - 2] : d[i - 1] * d[i] <= 0 ? 0 : (2 * d[i - 1] * d[i]) / (d[i - 1] + d[i])));
+    return p.slice(1).reduce((s, q, i) => { const k = (q[0] - p[i][0]) / 3; return `${s}C${f1(p[i][0] + k)} ${f1(p[i][1] + m[i] * k)} ${f1(q[0] - k)} ${f1(q[1] - m[i + 1] * k)} ${f1(q[0])} ${f1(q[1])}`; }, `M${f1(p[0][0])} ${f1(p[0][1])}`);
+  }
+
+  const TREND = { up: '#FF5A50', down: '#30D158', flat: '#98989F' };
+
+  // Closing prices. id keeps gradients apart; dots = mark every close (the large chart).
+  function spark(values, o) {
+    if (!values || values.length < 3) return raw('');
+    const { w, h, id } = o;
+    const pad = o.pad == null ? 5 : o.pad;
+    const lo = Math.min(...values);
+    const hi = Math.max(...values);
+    const y = (v) => pad + (h - 2 * pad) * (hi === lo ? 0.5 : (hi - v) / (hi - lo));
+    const p = values.map((v, i) => [pad + ((w - 2 * pad) * i) / (values.length - 1), y(v)]);
+    const c = TREND[o.dir] || TREND.flat;
+    const line = smooth(p);
+    const end = p[p.length - 1];
+    return raw(`<svg class="spark" width="100%" height="${h}" viewBox="0 0 ${w} ${h}" ${o.stretch ? 'preserveAspectRatio="none" ' : ''}aria-hidden="true"><defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${c}" stop-opacity=".42"/><stop offset="1" stop-color="${c}" stop-opacity="0"/></linearGradient></defs><path d="${line}L${f1(end[0])} ${h}L${pad} ${h}Z" fill="url(#${id})"/><path d="${line}" fill="none" stroke="${c}" stroke-width="${o.line || 2}" stroke-linecap="round" stroke-linejoin="round"/>${o.dots ? p.map((q) => `<circle cx="${f1(q[0])}" cy="${f1(q[1])}" r="2.200" fill="${c}"/>`).join('') : ''}${o.end === false ? '' : `<circle cx="${f1(end[0])}" cy="${f1(end[1])}" r="6" fill="${c}" opacity=".3"/><circle cx="${f1(end[0])}" cy="${f1(end[1])}" r="3.200" fill="${c}"/>`}</svg>`);
+  }
+
+  const uvColor = (u) => (u >= 11 ? '#BF5AF2' : u >= 8 ? '#FF453A' : u >= 6 ? '#FF9F0A' : u >= 3 ? '#FFD60A' : u >= 1 ? '#30D158' : 'rgba(255,255,255,.16)');
+
+  // 24 hours in one picture: icons, temperature, hours, chance of rain, UV. xs() is shared with the finger.
+  const hourXs = (n, w) => Array.from({ length: n }, (_, i) => 14 + ((w - 28) * i) / Math.max(1, n - 1));
+  function dayChart(hours, w) {
+    const n = hours.length;
+    const xs = hourXs(n, w);
+    const t = hours.map((x) => x.t);
+    const lo = Math.min(...t);
+    const hi = Math.max(...t);
+    const y = (v) => 60 + 58 * (hi === lo ? 0.5 : (hi - v) / (hi - lo));
+    const p = hours.map((x, i) => [xs[i], y(x.t)]);
+    const line = smooth(p);
+    const mark = (i, dy) => `<circle cx="${f1(xs[i])}" cy="${f1(p[i][1])}" r="4" fill="#fff"/><text x="${f1(clamp(xs[i], 16, w - 16))}" y="${f1(p[i][1] + dy)}" text-anchor="middle" class="ct b">${Math.round(t[i])}°</text>`;
+    const a = t.indexOf(hi);
+    const b = t.indexOf(lo);
+    const step = w / n;
+    const top = Math.max(...hours.map((x) => x.pop));
+    const wet = hours.findIndex((x) => x.pop === top);
+    let o = `<defs><linearGradient id="tl" gradientUnits="userSpaceOnUse" x1="0" y1="56" x2="0" y2="122"><stop offset="0" stop-color="#FFB84D"/><stop offset=".55" stop-color="#FFE08A"/><stop offset="1" stop-color="#7CCBFF"/></linearGradient><linearGradient id="tf" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFC668" stop-opacity=".38"/><stop offset="1" stop-color="#7CCBFF" stop-opacity="0"/></linearGradient></defs>`;
+    hours.forEach((x, i) => {
+      if (i % 3 === 0) {
+        if (i < n - 1 || n < 4) o += wx(x.icon, 24, [f1(clamp(xs[i] - 12, 0, w - 24)), 4]).html;
+        o += `<text x="${f1(clamp(xs[i], 12, w - 8))}" y="158" text-anchor="middle" class="ct">${i ? x.h : '現在'}</text>`;
+      }
+      if (x.h === 0 && i) o += `<path d="M${f1(xs[i])} 34V142" stroke="rgba(255,255,255,.22)" stroke-dasharray="2 4"/>`;
+      const bh = Math.max(2, (x.pop / 100) * 34);
+      o += `<rect x="${f1(xs[i] - step * 0.31)}" y="${f1(208 - bh)}" width="${f1(step * 0.62)}" height="${f1(bh)}" rx="${f1(Math.min(step * 0.31, 3, bh / 2))}" fill="${x.wet ? '#4DB8FF' : 'rgba(120,200,255,.5)'}"/>`;
+      if (x.uv != null) o += `<rect x="${f1(xs[i] - step * 0.42)}" y="216" width="${f1(step * 0.84)}" height="6" rx="3" fill="${uvColor(x.uv)}"/>`;
+    });
+    o += `<path d="${line}L${f1(xs[n - 1])} 130L${f1(xs[0])} 130Z" fill="url(#tf)"/><path d="${line}" fill="none" stroke="url(#tl)" stroke-width="3.200" stroke-linecap="round"/>${mark(a, -11)}${b !== a ? mark(b, 19) : ''}`;
+    if (top >= 20) o += `<text x="${f1(clamp(xs[wet], 16, w - 16))}" y="${f1(202 - Math.max(2, (top / 100) * 34))}" text-anchor="middle" class="ct b" fill="#8FD6FF">${top}%</text>`;
+    return raw(`<svg class="day" width="100%" height="226" viewBox="0 0 ${w} 226" aria-hidden="true">${o}<g class="cur" style="display:none"><path d="M0 34V224" stroke="#fff" stroke-width="1.500"/><circle cx="0" cy="0" r="6" fill="#fff" stroke="rgba(0,0,0,.4)" stroke-width="2"/></g></svg>`);
+  }
+  const dayY = (hours, i) => { const t = hours.map((x) => x.t); const lo = Math.min(...t); const hi = Math.max(...t); return 60 + 58 * (hi === lo ? 0.5 : (hi - t[i]) / (hi - lo)); };
+
+  // A ring from the top, clockwise. Inside: any HTML the caller puts over it.
+  function ring(p, o) {
+    const r = (o.size - o.w) / 2;
+    const c = 2 * Math.PI * r;
+    return raw(`<svg class="ring" width="${o.size}" height="${o.size}" viewBox="0 0 ${o.size} ${o.size}" aria-hidden="true"><defs><linearGradient id="${o.id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${o.from}"/><stop offset="1" stop-color="${o.to}"/></linearGradient></defs><g transform="rotate(-90 ${o.size / 2} ${o.size / 2})" fill="none" stroke-width="${o.w}"><circle cx="${o.size / 2}" cy="${o.size / 2}" r="${r}" stroke="${o.track || 'rgba(120,120,128,.24)'}"/><circle ${o.live ? `data-ring="${o.live}" ` : ''}cx="${o.size / 2}" cy="${o.size / 2}" r="${r}" stroke="url(#${o.id})" stroke-linecap="round" stroke-dasharray="${f1(c)}" stroke-dashoffset="${f1(c * (1 - clamp(p, 0, 1)))}"${p <= 0 ? ' opacity="0"' : ''}/></g></svg>`);
+  }
+
+  // The way of the sun from sunrise to sunset; p = 0–1, or null at night.
+  function arc(p, w) {
+    const r = w / 2 - 16;
+    const [cx, cy] = [w / 2, 78];
+    const k = 58 / r;
+    const at = (q) => { const a = Math.PI * (1 - q); return [cx + r * Math.cos(a), cy - r * k * Math.sin(a)]; };
+    const [x, y] = at(p == null ? 0 : p);
+    const path = `M${f1(cx - r)} ${cy}A${f1(r)} 58 0 0 1 ${f1(cx + r)} ${cy}`;
+    const len = 400;
+    return raw(`<svg width="100%" height="92" viewBox="0 0 ${w} 92" aria-hidden="true"><path d="M0 ${cy}H${w}" stroke="rgba(255,255,255,.18)"/><path d="${path}" fill="none" stroke="rgba(255,255,255,.22)" stroke-width="3" stroke-dasharray="1 7" stroke-linecap="round"/>${p == null ? '' : `<path d="${path}" pathLength="${len}" fill="none" stroke="#FFC933" stroke-width="3" stroke-linecap="round" stroke-dasharray="${f1(len * p)} ${len}"/><circle cx="${f1(x)}" cy="${f1(y)}" r="15" fill="#FFC933" opacity=".22"/><circle cx="${f1(x)}" cy="${f1(y)}" r="8" fill="#FFC933"/>`}</svg>`);
+  }
+
+  // ------------------------------------------------------------ pixel treasures
+
+  function pixel(id, size) {
+    const map = PX.maps[id] || PX.maps.gem;
+    const side = Math.max(map.length, ...map.map((r) => r.length));
+    let o = '';
+    map.forEach((row, y) => { for (let x = 0; x < row.length;) { let e = x; while (e < row.length && row[e] === row[x]) e++; if (PX.colors[row[x]]) o += `<path fill="${PX.colors[row[x]]}" d="M${x} ${y}h${e - x}v1h${x - e}z"/>`; x = e; } });
+    return raw(`<svg width="${size}" height="${size}" viewBox="${(Math.max(...map.map((r) => r.length)) - side) / 2} ${map.length - side} ${side} ${side}" shape-rendering="crispEdges" aria-hidden="true">${o}</svg>`);
+  }
+
+  // ------------------------------------------------------------ one scene per style
+  // The previews in the settings, and the background of the big card while there is no picture.
+
+  const grad = (id, stops, xy) => `<linearGradient id="${id}" ${xy || 'x1="0" y1="0" x2="0" y2="1"'}>${stops.map(([o, c, a]) => `<stop offset="${o}" stop-color="${c}"${a == null ? '' : ` stop-opacity="${a}"`}/>`).join('')}</linearGradient>`;
+  const glow = (d, c, w) => `<path d="${d}" fill="none" stroke="${c}" stroke-width="${w * 3.2}" opacity=".2" stroke-linejoin="round"/><path d="${d}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linejoin="round"/>`;
+  const stars = (list, c) => `<g fill="${c || '#fff'}">${list.map(([x, y, r, a]) => `<circle cx="${x}" cy="${y}" r="${r}" opacity="${a || 0.8}"/>`).join('')}</g>`;
+  const house = (x, y, w, d, hh) => { // a lit block seen from above
+    const [a, b] = [w * 0.5, d * 0.5];
+    let win = '';
+    for (let i = 0; i < 3; i++) for (let j = 0; j < 2; j++) win += `M${f1(x - w + a * 0.55 * (i + 0.5))} ${f1(y - hh + a * 0.3 * (i + 0.5) + 1.6 + j * hh * 0.42)}h2.200v1.500h-2.200z`;
+    for (let i = 0; i < 2; i++) for (let j = 0; j < 2; j++) win += `M${f1(x + 2 + b * 0.75 * i)} ${f1(y - hh + w * 0.5 - b * 0.42 * i + 1.6 + j * hh * 0.42)}h2.200v1.500h-2.200z`;
+    return `<path fill="#24405a" d="M${x - w} ${y}L${x} ${y + a}V${y + a - hh}L${x - w} ${y - hh}Z"/><path fill="#1a3148" d="M${x} ${y + a}L${x + d} ${y + a - b}V${y + a - b - hh}L${x} ${y + a - hh}Z"/><path fill="#48637c" d="M${x - w} ${y - hh}L${x} ${y + a - hh}L${x + d} ${y + a - b - hh}L${x + d - w} ${y - b - hh}Z"/><path fill="#FFD98A" d="${win}"/>`;
+  };
+
+  const SCENES = {
+    aurora: (u) => `<defs>${grad(`${u}a`, [[0, '#051320'], [0.55, '#0a3a3c'], [1, '#03100f']])}${grad(`${u}b`, [[0, '#2affc0', 0], [0.55, '#2affa8', 0.75], [1, '#46ffc4', 0]])}</defs><rect width="100" height="100" fill="url(#${u}a)"/>${stars([[12, 9, 0.5], [31, 14, 0.4], [58, 7, 0.5], [81, 12, 0.4], [92, 22, 0.5]])}${[[4, 9, 0.35], [15, 12, 0.6], [30, 7, 0.45], [40, 14, 0.8], [57, 9, 0.5], [68, 13, 0.75], [84, 10, 0.4]].map(([x, w, a]) => `<path d="M${x} 0q7 30-3 60h${w}q8-30 3-60z" fill="url(#${u}b)" opacity="${a}"/>`).join('')}<path d="M0 63 12 55l10 6 15-12 14 12 12-8 13 9 12-10 12 7v41H0Z" fill="#06191b"/><path d="M0 75l20-7 26 8 24-9 30 8v25H0Z" fill="#030c0d"/>`,
+    wave: (u) => `<defs>${grad(`${u}a`, [[0, '#0b2028'], [1, '#050e14']])}</defs><rect width="100" height="100" fill="url(#${u}a)"/><path d="M20 0V100M40 0V100M60 0V100M80 0V100M0 20H100M0 40H100M0 60H100M0 80H100" stroke="#8fd3e6" stroke-width=".4" opacity=".16"/><path d="M8 28V18h6v10h6V18h6v10h6V18h6v10h6V18h6v10h6V18h6v10h6V18h6v10h6V18h6v10h6" fill="none" stroke="#7f9ba6" stroke-width="1.200"/>${glow('M8 46H38V34H60V46H94', '#FF3D77', 1.7)}${glow('M8 62H30V50H72V62H94', '#FFC24B', 1.7)}${glow('M8 78V66H66V78H94', '#3FE0C8', 1.7)}<path d="M38 10V92" stroke="#FF3D77" stroke-width=".8" stroke-dasharray="2 2"/>`,
+    orbit: (u) => `<defs><radialGradient id="${u}a" cx=".75" cy=".25" r=".9"><stop offset="0" stop-color="#274a9c"/><stop offset=".5" stop-color="#2a1550"/><stop offset="1" stop-color="#070512"/></radialGradient><radialGradient id="${u}b" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#FFE9A0"/><stop offset=".6" stop-color="#FF9D2E"/><stop offset="1" stop-color="#D4480F"/></radialGradient><radialGradient id="${u}c" cx=".35" cy=".3" r=".9"><stop offset="0" stop-color="#ffb19a"/><stop offset="1" stop-color="#5b1420"/></radialGradient></defs><rect width="100" height="100" fill="url(#${u}a)"/>${stars([[14, 16, 0.6], [32, 30, 0.4], [57, 11, 0.5], [88, 14, 0.7], [71, 45, 0.4], [92, 62, 0.6], [44, 52, 0.4]])}<g fill="none" stroke="#fff" stroke-dasharray="1.500 2.500" opacity=".35"><circle cx="8" cy="96" r="48"/><circle cx="8" cy="96" r="74"/></g><circle cx="8" cy="96" r="38" fill="#FF9D2E" opacity=".16"/><circle cx="8" cy="96" r="26" fill="url(#${u}b)"/><circle cx="47" cy="66" r="10" fill="url(#${u}c)"/><circle cx="74" cy="34" r="6" fill="#e9d2a6"/><ellipse cx="74" cy="34" rx="12" ry="3" fill="none" stroke="#cfae78" stroke-width="1.600" transform="rotate(-18 74 34)"/>`,
+    campus: (u) => `<defs>${grad(`${u}a`, [[0, '#0b2430'], [1, '#061019']])}${grad(`${u}b`, [[0, '#FFD98A', 0], [1, '#FFE7A8', 0.75]])}</defs><rect width="100" height="100" fill="url(#${u}a)"/><path d="M0 52Q24 60 42 74T70 100H0Z" fill="#0b2340"/><path d="M0 52Q24 60 42 74T70 100" fill="none" stroke="#C79A5B" stroke-width="2.400"/><path d="M0 56Q22 64 39 77T64 100" fill="none" stroke="#fff" stroke-width=".6" opacity=".4"/>${house(26, 34, 14, 12, 11)}${house(76, 28, 15, 13, 10)}${house(84, 62, 14, 14, 11)}<path d="M50 0h7v38h-7z" fill="url(#${u}b)"/>${house(54, 48, 16, 15, 14)}<circle cx="17" cy="84" r="1.300" fill="#FFD98A"/><path d="M12 86h11l-2 3h-7z" fill="#2c3f52"/>`,
+    metro: () => `<rect width="100" height="100" fill="#101d3a"/><path d="M0 74H34L62 100H0Z" fill="#16305c"/><g fill="none" stroke-width="8" stroke-linejoin="round"><path d="M-6 34H16L74 92V110" stroke="#13B37E"/><path d="M78 110V62L110 30" stroke="#F0384F"/><path d="M62 110L88 78H110" stroke="#2E7BFF"/><path d="M-6 58H12L30 40H46L70 70H110" stroke="#FF9F1C" stroke-width="10"/></g><g fill="#fff" stroke="#101d3a" stroke-width="2.200"><circle cx="38" cy="40" r="7.500"/><circle cx="60" cy="57.500" r="4.600"/><circle cx="83" cy="70" r="4.600"/></g><circle cx="38" cy="40" r="3.400" fill="#101d3a"/>`,
+    neon: (u) => `<defs>${grad(`${u}a`, [[0, '#1d0d33'], [0.62, '#0b0716'], [1, '#150a28']])}${grad(`${u}b`, [[0, '#FF3D9A', 0.55], [1, '#FF3D9A', 0]])}${grad(`${u}c`, [[0, '#29E6E0', 0.5], [1, '#29E6E0', 0]])}</defs><rect width="100" height="100" fill="url(#${u}a)"/><path d="M0 0h16l22 62H0ZM100 0H84L62 62h38Z" fill="#160b28"/><path d="M36 62h28l24 38H12Z" fill="#0a0613"/><path d="M12 66h13v34H12z" fill="url(#${u}c)"/><path d="M46 66h34v30H46z" fill="url(#${u}b)"/>${glow('M12 13h12v42H12z', '#29E6E0', 1.6)}${glow('M42 12h42v18H42z', '#FF3D9A', 1.8)}${glow('M70 38h9v20h-9z', '#FFB13D', 1.4)}${glow('M34 40h8v14h-8z', '#7CFF6B', 1.2)}<path d="M8 6l-3 9M30 20l-3 9M54 36l-3 9M66 8l-3 9M92 40l-3 9M20 62l-3 9M86 70l-3 9M58 80l-3 9" stroke="#cfe6ff" stroke-width=".7" opacity=".45"/>`,
+    bay: (u) => `<defs>${grad(`${u}a`, [[0, '#26235e'], [0.45, '#a2446f'], [0.62, '#ff9b5c'], [0.63, '#33376d'], [1, '#0d1330']])}</defs><rect width="100" height="100" fill="url(#${u}a)"/><circle cx="68" cy="54" r="7" fill="#FFE1A3"/><circle cx="68" cy="54" r="15" fill="#FFC477" opacity=".28"/><path d="M61 66h14M58 71h20M62 76h12M60 82h16M64 88h8" stroke="#FFD08A" stroke-width="1.600" stroke-linecap="round" opacity=".75"/><path d="M0 63c8-9 18-14 27-14 6 0 14 8 22 14Z" fill="#1c1733"/><path d="M22 50l1-8h3l1 8Z" fill="#efe5f0"/><circle cx="24.500" cy="41" r="2" fill="#FFF1B8"/><path d="M24.500 41 0 34v11z" fill="#FFF1B8" opacity=".3"/><path d="M0 92q26-7 50-3t50-2v13H0Z" fill="#070918"/>`,
+    rpg: () => `<rect width="100" height="100" fill="#2f1f5c"/><path d="M0 14H100M0 30H100M0 46H100M0 62H100M20 0V14M62 0V14M40 14V30M84 14V30M18 30V46M64 30V46M42 46V62M86 46V62" stroke="#1b1138" stroke-width="2"/><rect y="68" width="100" height="32" fill="#1a1035"/><ellipse cx="50" cy="80" rx="38" ry="8" fill="#7a3cf0" opacity=".5"/><svg x="21" y="16" width="60" height="60" viewBox="0 0 16 16" shape-rendering="crispEdges">${pixel('chest', 16).html.replace(/^<svg[^>]*>|<\/svg>$/g, '')}</svg><path d="M8 88h84v6H8z" fill="#fff"/><path d="M10 90h52v2H10z" fill="#FF3B5C"/>`,
+    play: (u) => `<defs>${grad(`${u}a`, [[0, '#e5452f'], [0.5, '#7a25c9'], [1, '#1c6fc4']], 'x1="0" y1="0" x2="1" y2="1"')}</defs><rect width="100" height="100" fill="url(#${u}a)"/><rect x="22" y="12" width="56" height="56" rx="7" fill="#FF6A3D"/><circle cx="50" cy="42" r="19" fill="#221a5e"/><circle cx="50" cy="42" r="12" fill="#FFC21F"/><circle cx="50" cy="42" r="5" fill="#FF5533"/><path d="M14 78H86" stroke="#fff" stroke-width="2" stroke-linecap="round" opacity=".35"/><path d="M14 78H56" stroke="#fff" stroke-width="2" stroke-linecap="round"/><circle cx="56" cy="78" r="2.800" fill="#fff"/><path d="M46 85v11l9-5.500z" fill="#fff"/>`,
+    poster: (u, t) => { const m = /^(\d{1,2}):(\d\d)$/.exec(t || ''); const [a, b] = m ? [K.p2(Number(m[1])), m[2]] : ['23', '日']; return `<rect width="100" height="100" fill="#FF3B1C"/><g font-family="Impact,ui-rounded,-apple-system,Inter,sans-serif" font-weight="900" font-size="62" letter-spacing="-4"><text x="3" y="51" fill="#0c0a09">${esc(a)}</text><text x="97" y="94" text-anchor="end" fill="#FFF4E4">${esc(b)}</text></g><path d="M66 12h28M66 18h20M8 66h24M8 72h16" stroke="#0c0a09" stroke-width="2.600"/>`; },
+    bento: (u) => `<defs>${grad(`${u}a`, [[0, '#7d1420'], [1, '#ff8a2b']], 'x1="0" y1="0" x2="1" y2="1"')}${grad(`${u}b`, [[0, '#2b6fd8'], [1, '#6fb2f5']])}</defs><rect width="100" height="100" fill="#0b0b0d"/><rect x="7" y="7" width="54" height="40" rx="9" fill="url(#${u}a)"/><path d="M14 32h26M14 38h16" stroke="#fff" stroke-width="3" stroke-linecap="round"/><rect x="66" y="7" width="27" height="40" rx="9" fill="#232327"/><circle cx="79.500" cy="24" r="8" fill="none" stroke="#5a2a2c" stroke-width="3"/><path d="M79.500 16a8 8 0 1 1-8 8" fill="none" stroke="#FF453A" stroke-width="3" stroke-linecap="round"/><rect x="7" y="52" width="41" height="41" rx="9" fill="url(#${u}b)"/><circle cx="34" cy="66" r="6" fill="#FFC933"/><path d="M20 80h15a5 5 0 0 0 0-10 7 7 0 0 0-13-1 5.500 5.500 0 0 0-2 11z" fill="#fff"/><rect x="53" y="52" width="40" height="18" rx="7" fill="#232327"/><rect x="53" y="75" width="40" height="18" rx="7" fill="#232327"/><circle cx="62" cy="61" r="2.600" fill="#FFD60A"/><circle cx="62" cy="84" r="2.600" fill="#30D158"/><path d="M69 61h16M69 84h12" stroke="#6a6a70" stroke-width="2.600" stroke-linecap="round"/>`,
+    night: () => `<rect width="100" height="100" fill="#030304"/>${stars([[12, 16, 0.6, 0.5], [22, 10, 0.5, 0.4], [20, 27, 0.6, 0.5], [30, 20, 0.5, 0.4], [55, 12, 0.5, 0.4], [90, 46, 0.6, 0.4], [68, 60, 0.5, 0.3]])}<path d="M12 16l10-6 8 10-10 7z" fill="none" stroke="#55555c" stroke-width=".5"/><path d="M-4 62Q50 14 104 46" fill="none" stroke="#3a3a40" stroke-width="1"/><circle cx="74" cy="34" r="12" fill="#8d8d92"/><g fill="#6c6c72"><circle cx="70" cy="30" r="3"/><circle cx="78" cy="37" r="2.200"/><circle cx="72" cy="40" r="1.600"/><circle cx="79" cy="29" r="1.500"/></g>`,
+    xmas: (u) => `<defs>${grad(`${u}a`, [[0, '#26315a'], [1, '#5a2f1d']])}</defs><rect width="100" height="100" fill="url(#${u}a)"/><g fill="#FFCB6B" opacity=".5"><circle cx="12" cy="18" r="6"/><circle cx="30" cy="10" r="4"/><circle cx="80" cy="14" r="7"/><circle cx="92" cy="34" r="5"/><circle cx="8" cy="46" r="4"/></g><circle cx="50" cy="46" r="29" fill="#3f5c94" stroke="#dfe9ff" stroke-width="1.600"/><path d="M22 54a29 29 0 0 0 56 0q-14-6-28-4t-28 4Z" fill="#fff"/><path d="M50 22 62 40h-5l9 13H34l9-13h-5Z" fill="#1f8a4c"/><path d="M50 16l1.800 4.200 4.600.4-3.500 3 1.100 4.400-4-2.400-4 2.400 1.100-4.400-3.500-3 4.600-.4Z" fill="#FFD23F"/><path d="M26 72h48l6 13H20Z" fill="#8a4a22"/>${stars([[36, 34, 1], [64, 30, 1], [40, 26, 0.8], [66, 44, 1], [33, 46, 0.9]])}`,
+    fire: (u) => `<defs>${grad(`${u}a`, [[0, '#160a2c'], [0.7, '#2a1546'], [1, '#0b0716']])}</defs><rect width="100" height="100" fill="url(#${u}a)"/>${[[30, 28, 20, '#FFC94A'], [70, 24, 17, '#FF5D8F'], [54, 46, 13, '#6BE3FF']].map(([x, y, r, c]) => `<g stroke="${c}" stroke-width="1.300" stroke-linecap="round">${Array.from({ length: 14 }, (_, i) => { const a = (i * Math.PI) / 7; return `<path d="M${f1(x + r * 0.35 * Math.cos(a))} ${f1(y + r * 0.35 * Math.sin(a))}L${f1(x + r * Math.cos(a))} ${f1(y + r * Math.sin(a))}"/>`; }).join('')}</g>`).join('')}<path d="M0 76V68h8v-5h7v7h9v-9h6v12h10V60h3V44h2v16h3v14h9v-9h8v7h10v-9h9v6h9v7Z" fill="#050309"/><path d="M0 76H100V100H0Z" fill="#0c0820"/><path d="M22 82h14M60 86h18M40 92h12" stroke="#FFC94A" stroke-width="1.200" opacity=".5"/>`,
+    spring: () => `<rect width="100" height="100" fill="#C41A1A"/><circle cx="50" cy="44" r="27" fill="#DC2A22" stroke="#F2C465" stroke-width="2"/><text x="50" y="57" text-anchor="middle" font-size="38" font-weight="800" fill="#F6D27C">春</text><path d="M14 0V14M88 0V10" stroke="#F2C465"/><ellipse cx="14" cy="22" rx="9" ry="8" fill="#F0412F" stroke="#F2C465" stroke-width="1.200"/><ellipse cx="88" cy="18" rx="8" ry="7" fill="#F0412F" stroke="#F2C465" stroke-width="1.200"/><path d="M0 84q10-12 20 0 10-12 20 0 10-12 20 0 10-12 20 0 10-12 20 0v16H0Z" fill="#E8432C"/><path d="M0 84q10-12 20 0 10-12 20 0 10-12 20 0 10-12 20 0 10-12 20 0" fill="none" stroke="#F2C465" stroke-width="1.300"/>`,
+    school: () => `<rect width="100" height="100" fill="#3E8EF7"/><rect x="18" y="18" width="36" height="46" rx="4" fill="#1E3A78" transform="rotate(-14 36 41)"/><rect x="27" y="29" width="18" height="10" rx="1.500" fill="#fff" transform="rotate(-14 36 41)"/><g transform="rotate(24 70 52)"><path d="M64 22h12v48l-6 11-6-11Z" fill="#FFC42E"/><path d="M64 70h12l-6 11Z" fill="#FFE7C2"/><path d="M64 16h12v7H64z" fill="#FF7B9C"/></g><g fill="#fff" opacity=".7"><circle cx="14" cy="80" r="2.200"/><circle cx="88" cy="18" r="2.600"/><circle cx="58" cy="86" r="1.800"/></g>`,
+    leave: (u) => `${SCENES.campus(u)}<path d="M82 78 70 60 58 66 46 54 28 46" fill="none" stroke="#FFE0A6" stroke-width="2.600" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray=".1 5"/><circle cx="82" cy="78" r="4" fill="#fff"/><circle cx="28" cy="46" r="4" fill="#FFC46B"/>`,
+    ticket: () => `<rect width="100" height="100" fill="#2a2622"/><g transform="rotate(-9 50 50)"><path d="M8 30h58v40H8a4 4 0 0 1-4-4V34a4 4 0 0 1 4-4Z" fill="#FBF6EC"/><path d="M68 30h22a4 4 0 0 1 4 4v32a4 4 0 0 1-4 4H68Z" fill="#FF7A1A"/><path d="M12 40h20" stroke="#D9500B" stroke-width="3.500"/><path d="M12 52h34" stroke="#1D1B18" stroke-width="6"/><path d="M12 62h14M30 62h12" stroke="#b9ab94" stroke-width="4"/><path d="M75 44h12M77 54h8" stroke="#fff" stroke-width="4"/></g>`,
+  };
+  const scene = (id, u, text) => raw(`<svg class="scene" viewBox="0 0 100 100" preserveAspectRatio="xMidYMin slice" aria-hidden="true">${(SCENES[id] || SCENES.bento)(u, text)}</svg>`);
+
+  return { wx, smooth, spark, dayChart, hourXs, dayY, uvColor, ring, arc, pixel, scene, SCENES };
+};
+}, {}],
+
+"src/widget/webapp/icons.js": [function (module, exports, require) {
+'use strict';
+// Icon shapes on a 56 × 56 grid. From framework7-icons 5.0.5 (MIT, © Vladimir Kharlampidi), minified, plus a
+// few drawn for this page (from "plus" on).
+
+module.exports = {
+  star: '<path d="M12 52.3q1.4 1 3.6-.6l12.4-9 12.4 9q2.2 1.6 3.7.6 1.5-1.1.5-3.6L39.7 34l12.6-9q2.1-1.5 1.6-3.3T50.6 20l-15.3.1-4.7-14.6Q29.8 3 28 3q-1.7 0-2.6 2.6l-4.7 14.6H5.4q-2.8 0-3.3 1.6-.6 1.8 1.7 3.3l12.5 9-5 14.6q-.8 2.5.7 3.6"/>',
+  cal: '<path d="M12 49.6h32q7.4 0 7.4-7.3V13.7q0-7.2-7.4-7.3H12q-7.4 0-7.4 7.3v28.6q0 7.3 7.4 7.3m-.3-3.8q-3.2 0-3.3-3.3v-22q0-3.4 3.3-3.4h32.6q3.2 0 3.3 3.3v22.1q0 3.3-3.3 3.3Zm11.7-20.2h1.4q1.1 0 1-1.1v-1.4q.1-1.1-1-1h-1.4q-1.1-.1-1 1v1.4q-.1 1.1 1 1m7.8 0h1.4q1.1 0 1-1.1V23q.1-1.1-1-1h-1.4q-1.1-.1-1 1v1.4q-.1 1.1 1 1m7.8 0h1.4q1.1 0 1-1.1v-1.4q.1-1.1-1-1H39q-1.2-.1-1.1 1v1.4q0 1.1 1 1m-23.4 7.6H17q1.1.1 1.1-1v-1.4q0-1.1-1-1h-1.5q-1.1-.1-1 1v1.4q-.1 1.1 1 1m7.8 0h1.4q1.1.1 1-1v-1.4q.1-1.1-1-1h-1.4q-1.1-.1-1 1v1.4q-.1 1.1 1 1m7.8 0h1.4q1.1.1 1-1v-1.4q.1-1.1-1-1h-1.4q-1.1-.1-1 1v1.4q-.1 1.1 1 1m7.8 0h1.4q1.1.1 1-1v-1.4q.1-1.1-1-1H39q-1.2-.1-1.1 1v1.4q0 1.1 1 1M15.6 41H17q1.1 0 1.1-1v-1.5q0-1.1-1-1h-1.5q-1.1-.1-1 1v1.4q-.1 1.1 1 1.1m7.8 0h1.4q1.1 0 1-1v-1.5q.1-1.1-1-1h-1.4q-1.1-.1-1 1v1.4q-.1 1.1 1 1.1m7.8 0h1.4q1.1 0 1-1v-1.5q.1-1.1-1-1h-1.4q-1.1-.1-1 1v1.4q-.1 1.1 1 1.1"/>',
+  chart: '<path d="M44.7 49.3h6.7q4.5 0 4.6-4.4V12.5Q56 8 51.4 8h-6.7q-4.5 0-4.6 4.5v32.4q0 4.4 4.6 4.4m-20 0h6.6q4.6 0 4.7-4.4v-26q0-4.3-4.7-4.3h-6.6q-4.5 0-4.6 4.4v25.9q0 4.4 4.6 4.4m-20 0h6.6q4.6 0 4.6-4.4V25.5q0-4.5-4.6-4.5H4.6Q.1 21 0 25.5v19.4q0 4.4 4.6 4.4"/>',
+  cloudsun: '<path d="M36 17.8q1.5-.1 1.6-1.6V12a1.6 1.6 0 1 0-3.2 0v4.2q.1 1.5 1.6 1.6m-11.2 3.7c.6.7 1.7.7 2.3 0s.6-1.6 0-2.2l-3-3a1.6 1.6 0 1 0-2.3 2.3Zm20.1 0c.6.7 1.7.7 2.3 0l3-3c.6-.5.6-1.6 0-2.2q-1.2-.9-2.3 0l-3 3q-.9 1.1 0 2.2m-4 17.3a10 10 0 0 0 4.7-8.3 9.5 9.5 0 0 0-17.8-5q1.3 1.3 2.1 3a11 11 0 0 1 11 10.3M8 49.4h21c5.4 0 9.7-4.1 9.7-9.5 0-5.3-4.4-9.3-10.1-9.4A12.2 12.2 0 0 0 5.4 35 7 7 0 0 0 0 42.1c0 4.3 3.3 7.3 8 7.3m42.2-17.3h4.2q1.5-.1 1.6-1.6-.1-1.5-1.6-1.6h-4.2q-1.5.1-1.6 1.6.1 1.5 1.6 1.6M48 44.7q1 .9 2.3 0 .9-1.2 0-2.3l-3-3q-1.2-.9-2.3 0-.9 1.2 0 2.3Z"/>',
+  grid: '<path d="M34.4 26h10.7q4.5 0 4.5-4.5V11q0-4.6-4.5-4.6H34.4Q30 6.4 30 11v10.5q0 4.5 4.4 4.6M11 26h10.7q4.5 0 4.5-4.5V11q0-4.6-4.5-4.6H10.9q-4.5 0-4.5 4.6v10.5Q6.4 26 11 26m0 23.6h10.7q4.5 0 4.5-4.6V34.5q0-4.5-4.5-4.6H10.9q-4.5 0-4.5 4.6V45q0 4.6 4.5 4.6m23.5 0h10.7q4.5 0 4.5-4.6V34.5q0-4.5-4.5-4.6H34.4Q30 30 30 34.5V45q0 4.6 4.4 4.6"/>',
+  bell: '<path d="M9.4 43.2h37.2q3.4-.1 3.5-2.8c0-2.3-2.4-4.4-4.4-6.5-1.5-1.6-2-5-2.1-7.7-.2-9-2.6-15.2-8.8-17.4A7 7 0 0 0 28 3.3a7 7 0 0 0-6.8 5.5c-6.2 2.2-8.6 8.4-8.8 17.4-.1 2.7-.5 6-2.1 7.7-2 2-4.4 4.2-4.4 6.5q.1 2.7 3.5 2.8M21 46.4a7 7 0 0 0 7.1 6.3 7 7 0 0 0 7.2-6.3Z"/>',
+  people: '<path d="M38.7 28.5c4.4 0 8.2-3.9 8.2-9s-3.8-8.9-8.2-8.9a8.6 8.6 0 0 0-8.2 9c0 5 3.8 9 8.2 9m-23.6.5c3.8 0 7.1-3.4 7.1-7.9s-3.3-7.7-7.1-7.7a7.5 7.5 0 0 0-7.2 7.8c0 4.4 3.3 7.8 7.2 7.8M3.6 47.6h15.6c-2.1-3.1.5-9.4 5-12.8a16 16 0 0 0-9.1-2.6C5.8 32.2 0 39 0 44.7q-.2 2.8 3.6 2.9m22.2 0h25.8c3.2 0 4.4-1 4.4-2.8 0-5.3-6.6-12.6-17.3-12.6-10.6 0-17.3 7.3-17.3 12.6q-.2 2.8 4.4 2.8"/>',
+  timer: '<path d="M28 52a24 24 0 0 0 24-24A24 24 0 0 0 28 4q-1.8.1-1.8 2v9.2a1.7 1.7 0 1 0 3.4 0v-7a19.8 19.8 0 1 1-16.8 7q1.1-1.5 0-2.9c-.8-.8-2.1-.8-3 .3A24 24 0 0 0 4.2 28 24 24 0 0 0 28 52m3.7-20.4c1.9-2 1.5-4.5-.7-6l-12.4-8.7c-1.2-.9-2.4.4-1.6 1.5l8.7 12.4c1.5 2.3 4.2 2.7 6 .8"/>',
+  gear: '<path fill-rule="evenodd" d="M22.8 51.4q-3.8-.7-6.9-2.7l.1-2.4a5.3 5.3 0 0 0-5.6-5.7l-2.7.2q-2-3-2.9-6.5l2.1-2a5.3 5.3 0 0 0 0-8l-2.2-2q.8-3.4 2.6-6.4l3 .1c3.4.2 6-2.3 5.7-5.6V7.3q3-1.7 6.4-2.6l2 2.2a5.3 5.3 0 0 0 8 0l2-2q3.5.8 6.5 2.8l-.2 2.7a5.3 5.3 0 0 0 5.7 5.6h2.4q2 3 2.7 6.8l-1.7 1.5a5.3 5.3 0 0 0 0 8l1.6 1.5q-.9 3.7-3 7l-2-.2a5.3 5.3 0 0 0-5.7 5.7l.1 2a24 24 0 0 1-7 3l-1.3-1.6a5.3 5.3 0 0 0-8 0zM28 38a10 10 0 1 0 0-20 10 10 0 0 0 0 20"/>',
+  book: '<path d="M17 44.9c4 0 6.6 1.5 7.7 2.3.5.2 1.6 1 2 1V12.6c-1.7-2.7-6.1-5-10.7-5-6 0-11 3.3-12 5.6v33.1c0 1.6 1 2.1 2 2.1a3 3 0 0 0 2-.7c1.5-1.3 4.7-2.8 9-2.8m22 0c4.3 0 7.5 1.5 9 2.8a3 3 0 0 0 2 .7c1 0 2-.5 2-2.1v-33c-1.1-2.4-6-5.7-12-5.7-4.6 0-9 2.3-10.6 5.1v35.5c.3 0 1.5-.8 2-1a13 13 0 0 1 7.5-2.3"/>',
+  brush: '<path d="M19.3 22.7 35 38.4q2.7 2.5 5.2-.2l11.6-11.5q2.7-2.6.2-5.3l-2.4-2.3c-2.8 2.5-10.6 8-11.8 6.8q-.4-.6.1-1c2.6-2.6 6-6.8 6.5-11L32 1.4a4 4 0 0 0-4.7.2c-2.4 3.4-2.4 9-8 15.7-1.5 1.9-1.8 3.5 0 5.3M5.5 52.8c3 3 7 3.2 9.7.4 2.2-2.1 4.5-8 6-10.6l6.6 6.5q3 2.9 5.7.2l1.5-1.5q2.6-2.9-.1-5.7L16.3 23.5q-3-3-5.7-.2L9 24.8q-2.7 2.8.1 5.7l6.6 6.6C13 38.6 7.3 40.9 5 43c-2.8 2.8-2.7 6.7.4 9.7m3.2-3.3a2 2 0 1 1 2.9 0 2 2 0 0 1-3 0"/>',
+  clock: '<path d="M28 52a24 24 0 0 0 24-24C52 15 41 4 28 4A24 24 0 0 0 4 28a24 24 0 0 0 24 24M15.7 30.4q-1.5-.1-1.6-1.6.1-1.6 1.6-1.6h10.7V13q.1-1.5 1.6-1.6 1.5.1 1.6 1.6v15.8q-.1 1.5-1.6 1.6Z"/>',
+  flag: '<path d="M9 51q1.7-.1 1.8-1.8v-13a16 16 0 0 1 6.2-1c8.7 0 14 4.2 22.3 4.2 3.7 0 5-.4 6.8-1.2q2.6-1 2.7-4.1V10.2q-.1-1.9-2.4-2c-1.2 0-3.3 1-7.4 1C30.8 9.3 25.4 5 16.7 5c-3.7 0-5 .4-6.8 1.2q-2.6 1-2.7 4v39Q7.3 51 9 51"/>',
+  doc: '<path d="M15.6 53.1h24.8q7.3 0 7.3-7.3V24.5h-17q-4.4 0-4.4-4.4V2.9H15.6q-7.3 0-7.3 7.3v35.6q0 7.3 7.3 7.3m15.2-31.8h16.7q-.3-1.4-2-3L32.5 5q-1.5-1.7-3-2v17q0 1.2 1.3 1.2M19 34.7q-1.6-.1-1.7-1.6.1-1.6 1.7-1.6h18a1.6 1.6 0 1 1 0 3.2Zm0 8.9q-1.6-.1-1.7-1.6.1-1.6 1.7-1.6h18a1.6 1.6 0 1 1 0 3.2Z"/>',
+  tram: '<path d="M10.4 53.6q-.4.5-.4 1 0 1.3 1.4 1.4.8 0 1.4-.8l.7-1.3h28l.7 1.3q.5.8 1.3.8 1.5-.1 1.4-1.3 0-.6-.4-1.1l-6.1-9.7q1.2 0 2.3-.3c3-.3 4.5-2.4 4.7-5.4a210 210 0 0 0 0-32q-.3-4.6-4.7-5.4a102 102 0 0 0-26.5 0c-2.9.4-4.5 2.5-4.7 5.5a211 211 0 0 0 0 32c.2 2.9 1.8 5 4.7 5.3l2.3.3Zm6.7-43q-2.2-.1-2.3-2.2Q15 6.2 17 6h20.8q2.1.1 2.3 2.3-.2 2.1-2.3 2.3Zm10.4 17.7c-3.9 0-8.2-.3-11.5-.7q-1.5-.2-1.7-1.6a65 65 0 0 1 0-9.2q.2-1.3 1.7-1.6a104 104 0 0 1 23 0q1.6.3 1.6 1.6a53 53 0 0 1 0 9.2q-.1 1.4-1.6 1.6c-3.2.4-7.4.7-11.5.7m-8 10.5a3.4 3.4 0 0 1-3.6-3.5 3.5 3.5 0 1 1 7 0c0 2-1.5 3.5-3.5 3.5m16.1 0c-2 0-3.5-1.5-3.5-3.5s1.5-3.6 3.5-3.6 3.6 1.6 3.6 3.6-1.6 3.5-3.6 3.5M27 44.5q4.1 0 8.2-.3l1.6 2.5H18l1.6-2.5zm-12 7 1.4-2.4h21.9l1.5 2.4Z"/>',
+  loc: '<path d="M5.1 28.2c.9.8 1.7 1.1 3.3 1.1H26q.3 0 .4.2l.1.3v17.8c.1 1.6.4 2.4 1.2 3.3 1 1 2.6.9 3.8-.2q.8-1 1.5-2.6L51 9.4q1.3-3-.2-4.3-1.5-1.5-4.3-.2L7.9 23q-1.6.7-2.6 1.5-1.7 2-.2 3.8"/>',
+  umbrella: '<path d="M7.8 30.7q1 0 1.6-1.2a6 6 0 0 1 5.2-3.2q3.3.1 4.8 3.2.5 1.1 1.5 1.2t1.5-1.2a7 7 0 0 1 3.6-3v19.9c0 1.8-1.3 3.2-3.2 3.2s-3.2-1.4-3.2-3.2c0-1.5-1-2.3-2-2.3q-1.9 0-2 2.3c0 4 3 7.1 7.2 7.1a7 7 0 0 0 7.2-7.1V26.5a7 7 0 0 1 3.6 3q.4 1.1 1.5 1.2 1 0 1.5-1.2 1.5-3.1 4.8-3.2 3.5.2 5.2 3.4.6 1 1.6 1a2 2 0 0 0 1.9-2c0-8.4-6.3-20-20.1-21V4.4a2 2 0 0 0-2-2 2 2 0 0 0-2 2v3.1a21.4 21.4 0 0 0-20 21q.1 2 1.8 2"/>',
+  refresh: '<path d="M27.1 26.2q.9 0 1.4-.6l9.7-9.7q.5-.5.5-1.4t-.5-1.4l-9.7-9.8q-.5-.5-1.4-.5-1.7.1-1.8 1.9 0 .8.5 1.3l6.3 6.2q-2.1-.4-4.1-.4a20.6 20.6 0 1 0 0 41.4c11.5 0 20.7-9.2 20.7-20.7q-.1-1.8-2-2-1.6.2-1.8 2a16.9 16.9 0 1 1-17-17q2.8 0 5 .5l-7 7q-.6.5-.6 1.3.1 1.7 1.8 1.9"/>',
+  trash: '<path d="m11.6 14.7 1.5 34.2q.4 4.5 4.8 4.5h20.2q4.6 0 4.8-4.5l1.5-34.2H47q1.6-.2 1.7-1.8-.2-1.7-1.7-1.8h-9.7V7.8c0-3.2-2-5.2-5.1-5.2h-8.6a5 5 0 0 0-5.2 5.2V11H9q-1.5.2-1.7 1.8.2 1.7 1.7 1.8Zm10.1-7q.1-2 2.4-2.2H32q2.3.2 2.4 2.3V11H21.7Zm14 41q-1.6-.1-1.6-1.8l1-27.2q.2-1.6 1.5-1.7 1.5.1 1.6 1.7l-1 27.2q-.2 1.6-1.6 1.7m-15.3 0q-1.4-.1-1.5-1.8l-1-27.2q0-1.6 1.5-1.7 1.3.2 1.6 1.7l1 27.2q-.1 1.6-1.6 1.7m9.2-1.8q-.1 1.6-1.6 1.7c-.8 0-1.6-.7-1.6-1.7v-27q.2-1.6 1.6-1.7 1.5.2 1.6 1.7Z"/>',
+  pencil: '<path d="m43.3 17 2.4-2.4q1.8-1.9.1-3.6l-.7-.8q-1.7-1.5-3.6.3l-2.4 2.3ZM15.7 44.4l25.5-25.6-4-4-25.7 25.5-2.2 5.2q-.1 1.1 1 1Z"/>',
+  flame: '<path d="M8.1 37.4c0 9.5 7.8 16.2 18.8 16.2 12.4 0 21-8 21-21.2 0-20.6-18.1-30-31.3-30q-3.1.2-3.1 2.2 0 1.3 1.3 2.8c1.8 2.6 5 6.4 5 11v1.3a7 7 0 0 0-6.5-4.2q-1.2 0-1.2 1.2c0 .8.2 1.4.2 4 0 4.8-4.2 8.1-4.2 16.7m19.2 9.7c-4.6 0-7.8-2.9-7.8-7.1 0-4.4 3.2-6 3.6-8.9q0-.4.4-.1a9 9 0 0 1 2.4 3.7q.2.4.4.1a18 18 0 0 0 1.3-9.8q0-.4.3-.3c5.5 2.6 8.4 8 8.4 13s-3 9.4-9 9.4"/>',
+  mic: '<path d="M35.1 28V11.3A7 7 0 0 0 28 3.7a7 7 0 0 0-7.1 7.6V28a7 7 0 1 0 14.2 0m-18 20.7c-1 0-1.8.9-1.8 1.8q.1 1.6 1.8 1.8h21.8q1.6-.1 1.8-1.8-.1-1.6-1.8-1.8h-9.1v-5A15 15 0 0 0 43.9 28v-5.5q-.2-1.6-1.7-1.7-1.6.2-1.7 1.7V28A12 12 0 0 1 28 40.4 12 12 0 0 1 15.5 28v-5.5q-.2-1.6-1.7-1.7-1.6.2-1.7 1.7V28a15 15 0 0 0 14.1 15.6v5.1Z"/>',
+  warn: '<path d="M9.6 50.2h36.8c3.5 0 5.7-2.5 5.7-5.7q0-1.6-.7-2.8l-18.5-33c-1-2-3-3-4.9-3q-3.2 0-5 3l-18.4 33Q4 43 4 44.5c0 3.2 2.2 5.7 5.7 5.7m18.4-16q-1.9-.1-2-2l-.3-11.6q.2-2 2.3-2.2 2.1.2 2.3 2.2L30 32.2q0 2-1.9 2m0 8.6a2.6 2.6 0 1 1 0-5.1 2.6 2.6 0 1 1 0 5.1"/>',
+  undo: '<path d="M50.1 35c0-9-6-15.2-16.7-15.2H17.7l-5.5.2 4.4-3.8 6.8-6.6q.5-.5.5-1.4a2 2 0 0 0-2-2q-1 0-1.6.6L6.6 20.3q-.7.7-.7 1.6 0 .7.7 1.5L20.3 37q.6.6 1.6.6a2 2 0 0 0 2-2q0-1-.5-1.5l-6.8-6.6-4.4-3.8 5.5.3h16c8 0 12.3 4.4 12.3 10.7s-4.3 11-12.3 11h-5.3a2 2 0 0 0-2.2 2q.1 2 2.2 2.2h5.4c10.5 0 16.3-6 16.3-15"/>',
+  phone: '<path d="M38 2a4 4 0 0 1 4 4v44a4 4 0 0 1-4 4H18a4 4 0 0 1-4-4V6a4 4 0 0 1 4-4zm-1 7H19a1 1 0 0 0-1 1v39q0 1 1 1h18q1 0 1-1V10q0-1-1-1m-4 37a1 1 0 0 1 0 2H23a1 1 0 0 1 0-2zM31.5 5h-5a.5.5 0 1 0 0 1h5a.5.5 0 1 0 0-1m-7 0a.5.5 0 1 0 0 1 .5.5 0 0 0 0-1"/>',
+  house: '<path d="M.6 27.8c0 1.1 1 1.8 2 1.8q1 0 1.7-.8L27.2 8q.3-.4.8-.4t.8.4l22.9 20.8q.7.8 1.7.8c1 0 2-.7 2-1.8a2 2 0 0 0-.7-1.5l-8.1-7.4V5q-.1-1.6-1.7-1.6h-3.1q-1.6 0-1.7 1.6v8l-9.3-8.5A4 4 0 0 0 28 3.4q-1.5 0-2.8 1.1L1.3 26.3a2 2 0 0 0-.7 1.5m6.7 19.7q.2 5 5.3 5.1h9.5V36q0-1.7 1.8-1.8h8.3q1.6 0 1.8 1.8v16.6h9.4q5.1-.1 5.3-5.1V30.3l-20-17.9q-.3-.3-.7-.3-.5 0-.8.3l-19.9 18Z"/>',
+  person: '<path d="M28 27.4c5 0 9.4-4.5 9.4-10.4 0-5.8-4.4-10-9.4-10s-9.4 4.3-9.4 10A10 10 0 0 0 28 27.5M13.3 49h29.4c3.7 0 5-1 5-3.1 0-6-7.5-14.4-19.7-14.4S8.3 39.9 8.3 46c0 2 1.3 3 5 3"/>',
+  bolt: '<path d="M13.2 32.5h13.2l-7 19c-.9 2.4 1.6 3.7 3.2 1.7L44 26.6q.6-.7.6-1.5-.1-1.5-1.7-1.6H29.6l7-19c.9-2.4-1.6-3.7-3.2-1.7L12.1 29.4q-.6.8-.6 1.5.1 1.5 1.7 1.6"/>',
+  pin: '<path d="M28 4c9.4 0 17 7 17 19 0 9.1-9.8 22.3-14.5 28.1a3 3 0 0 1-5 0A59 59 0 0 1 11 23c0-12 7.6-19 17-19m0 11a6 6 0 1 0 0 12 6 6 0 0 0 0-12"/>',
+  mega: '<path d="M46 9c-1-.4-2 0-3 .8-4.5 3.7-10 6.2-17 7.2H15C9.5 17 5 21 5 27s4.5 10 10 10h1l3 10.5c.5 1.6 1.6 2.5 3 2.5h3.5c2 0 3-1.6 2.5-3.5L25.5 37.2C32.5 38.2 38.5 40.5 43 44.2c1 .8 2 1.2 3 .8 1.2-.5 2-1.6 2-3V12c0-1.4-.8-2.5-2-3Z"/>',
+  cap: '<path d="M28 9 3 21.5 28 34l21-10.5V37c0 1.2.9 2 2 2s2-.8 2-2V21.5Z"/><path d="M13 30.5V40c0 3.5 7 7.5 15 7.5S43 43.5 43 40v-9.5L28 38Z"/>',
+  bike: '<g fill="none" stroke="currentColor" stroke-width="4"><circle cx="14" cy="36" r="9.5"/><circle cx="42" cy="36" r="9.5"/><path d="M14 36l8-17h13l7 17M22 19l8 17H14M30 36l6-14M19 15h6M35 19l-2-6h6" stroke-linecap="round" stroke-linejoin="round"/></g>',
+  search: '<path d="M24 41.8a18 18 0 0 0 10.4-3.4l11.1 11.1a2.7 2.7 0 0 0 3.8-3.8l-11-11a18 18 0 1 0-14.3 7m0-4a14.1 14.1 0 1 1 14-14C38 31.5 31.8 38 24 38"/>',
+  arrowup: '<path d="M44 36.2v-22a2 2 0 0 0-2.2-2.2h-22a2 2 0 0 0-2.2 2 2 2 0 0 0 2 2.1h7l11.2-.4-4.2 3.8-21 21a2 2 0 0 0-.6 1.4c0 1 1 2.1 2.1 2.1q.8 0 1.5-.6l21-21 3.7-4.2-.4 10.6v7.5c0 1 1 2 2 2a2 2 0 0 0 2.1-2"/>',
+  today: '<path d="M12 50h32q7.4 0 7.4-7.3V14.1q0-7.2-7.4-7.3H12q-7.4 0-7.4 7.3v28.6Q4.6 50 12 50m-.3-3.8q-3.2 0-3.3-3.3V21q0-3.4 3.3-3.4h32.6q3.2 0 3.3 3.3V43q0 3.3-3.3 3.3zm11.7-20.3h1.4q1.1.1 1-1v-1.4q.1-1.1-1-1h-1.4q-1.1-.1-1 1V25q-.1 1.1 1 1m7.8 0h1.4q1.1.1 1-1v-1.4q.1-1.1-1-1h-1.4q-1.1-.1-1 1V25q-.1 1.1 1 1m7.8 0h1.4q1.1.1 1-1v-1.4q.1-1.1-1-1H39q-1.2-.1-1.1 1V25q0 1.1 1 1m-23.4 7.7H17q1.1.1 1.1-1v-1.4q0-1.1-1-1h-1.5q-1.1-.1-1 1v1.4q-.1 1.1 1 1m7.8 0h1.4q1.1.1 1-1v-1.4q.1-1.1-1-1h-1.4q-1.1-.1-1 1v1.4q-.1 1.1 1 1m8.5 2a3.6 3.6 0 1 0 0-7.4 3.6 3.6 0 0 0 0 7.3m7-2h1.5q1.1.1 1-1v-1.4q.1-1.1-1-1H39q-1.2-.1-1.1 1v1.4q0 1.1 1 1m-23.3 7.7H17q1.1 0 1.1-1v-1.5q0-1.1-1-1h-1.5q-1.1-.1-1 1v1.4q-.1 1.1 1 1.1m7.8 0h1.4q1.1 0 1-1v-1.5q.1-1.1-1-1h-1.4q-1.1-.1-1 1v1.4q-.1 1.1 1 1.1m7.8 0h1.4q1.1 0 1-1v-1.5q.1-1.1-1-1h-1.4q-1.1-.1-1 1v1.4q-.1 1.1 1 1.1"/>',
+  map: '<path d="M34.2 51.4V12.2l-11.6-7q-.6-.4-1.3-.6v39.7L33.1 51zm-28-.7a4 4 0 0 0 2-.6l9.9-5.3V5l-1.3.7-11.1 6.4q-2.1 1.2-2.1 3.5V48q0 2.7 2.7 2.7m31.2.7.7-.4 12.3-7q2-1 2-3.4V8.1q0-2.6-2.7-2.7-.9 0-2 .6l-10.3 5.8Z"/>',
+  leaf: '<path fill-rule="evenodd" d="M31.8 36.2a14 14 0 0 0 0 8.6c1.5 4.2 7.1 5.4 7.4 6.5S31.7 53 27.4 53s-9.8-.8-9.8-1.7 5.1-2 6.7-6.6q1.3-4-.3-9.3l-.9.1q-2-.1-2.4-1.7-1.2.8-3 .9a5 5 0 0 1-4.8-3.5l-1 .1C9.7 31.3 8 29.8 8 28q.1-1.9 2-2.9a2 2 0 0 1-1-1.7l.1-.7q-1-.5-1.1-1.4.1-1.1 1.6-1.5-1.6-1-1.6-2.6c0-1.7 1.6-3 3.7-3.3q-.8-1-.8-2.2c0-2 2-3.7 4.4-3.7h.7a4 4 0 0 1 4.2-2.5q.8 0 1.5.2A4 4 0 0 1 25.6 3c2 0 3.5 1.2 3.8 2.8q1.1-1 3-1.1c2.1 0 3.9 1.5 3.9 3.3a3 3 0 0 1-.6 1.7h.6c2 0 3.7 1.3 3.9 3q.9-.6 2-.5c2.1 0 3.8 1.5 3.8 3.3q-.1 2-2 3 1.9.9 2 2.8 0 1.7-1.5 2.7a2 2 0 0 1 .5 2.1 5 5 0 0 1 3 4.4c0 2.8-2.6 5-5.9 5q-1.2 0-2.3-.4-1.4 1.2-3.5 1.2-1.6 0-3-.8-.7.5-1.5.7"/>',
+  sunset: '<path d="M28 24.2q.5 0 1.2-.5l6.8-6.4q.5-.5.5-1.2 0-1.3-1.5-1.4-.6 0-1.1.5L31 17.9l-1.6 2 .3-3.4V8.3c0-1-.8-2-1.8-2s-1.8 1-1.8 2v8.2l.3 3.3-1.4-1.7-3-3q-.5-.3-1.1-.4-1.4.1-1.5 1.4 0 .7.5 1.2l6.8 6.4q.7.5 1.2.5m11.3 6q1.2 1 2.6-.1l3.8-3.8c.8-.8.8-2 .1-2.6-.6-.7-1.8-.7-2.6 0l-3.8 3.9c-.8.8-.8 2-.1 2.6M14 30.1c.8.8 2 .8 2.6.1q1-1.2 0-2.6l-3.9-3.8c-.8-.8-2-.8-2.6-.1-.7.6-.7 1.8 0 2.6ZM1.9 52h52.2q1.7-.2 1.9-1.8-.2-1.6-1.9-1.7H37.5q2.3-3 2.4-7A12 12 0 0 0 28 29.6a11.7 11.7 0 0 0-9.5 18.9H2q-1.7.2-1.9 1.7Q.3 51.9 2 52m2.8-9.3h5.4q1.9-.1 2-1.8-.1-1.6-2-1.8H4.7a2 2 0 0 0-1.9 1.8q.1 1.6 2 1.8m41.2 0h5.4c1 0 2-.8 2-1.8s-1-1.8-2-1.8H46a2 2 0 0 0-2 1.8q.2 1.6 2 1.8"/>',
+  eye: '<path d="M28 46.4c16.6 0 28-13.4 28-17.6 0-4.1-11.5-17.5-28-17.5-16.4 0-28 13.4-28 17.5C0 33 11.7 46.4 28 46.4m0-6a11.5 11.5 0 1 1 0-23.1 11.5 11.5 0 1 1 0 23m0-7.4a4.2 4.2 0 1 0-4.2-4.2c0 2.3 1.9 4.2 4.2 4.2"/>',
+  plus: '<path d="M28 11v34M11 28h34" fill="none" stroke="currentColor" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>',
+  minus: '<path d="M12 28h32" fill="none" stroke="currentColor" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>',
+  x: '<path d="M15 15l26 26M41 15 15 41" fill="none" stroke="currentColor" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"/>',
+  right: '<path d="M21 12l16 16-16 16" fill="none" stroke="currentColor" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"/>',
+  left: '<path d="M35 11 18 28l17 17" fill="none" stroke="currentColor" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>',
+  down: '<path d="M12 21l16 16 16-16" fill="none" stroke="currentColor" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"/>',
+  check: '<path d="M12 30l11 11 21-26" fill="none" stroke="currentColor" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/>',
+  tick: '<circle cx="28" cy="28" r="19" fill="none" stroke="currentColor" stroke-width="4.5"/><path d="M19.5 28.5l6.2 6.2 11-13" fill="none" stroke="currentColor" stroke-width="4.6" stroke-linecap="round" stroke-linejoin="round"/>',
+  fork: '<path d="M13 7a2 2 0 0 1 4 0v11h2.7V7a2 2 0 0 1 4 0v11h2.7V7a2 2 0 0 1 4 0v13c0 4-2.3 6.5-5.2 7.4V46a3.5 3.5 0 0 1-7 0V27.4C15.3 26.5 13 24 13 20ZM37 10c0-3 1.5-4.6 3.5-4 3.4 1.6 5.5 8 5.5 15.5 0 5-1.2 8.3-3 9.5v15a3.5 3.5 0 0 1-6 2.3Z"/>',
+  walk: '<circle cx="31" cy="8.5" r="5.2"/><path d="M29 18 26 33M26 33l8.5 6.5L37 51M26 33l-4 9-7.5 8M28.5 19l-9 5.5-2 9M30 20l5.5 7.5 8 2.5" fill="none" stroke="currentColor" stroke-width="5.2" stroke-linecap="round" stroke-linejoin="round"/>',
+  spark: '<path d="M28 5c1.8 13.6 7.4 19.6 21 23-13.6 3.4-19.2 9.4-21 23-1.8-13.6-7.4-19.6-21-23C20.6 24.6 26.2 18.6 28 5Z"/>',
+  play: '<path d="M17 11.5c0-2.3 2.4-3.7 4.4-2.6l25 16.5a3 3 0 0 1 0 5.2l-25 16.5c-2 1.1-4.4-.3-4.4-2.6Z"/>',
+  stop: '<rect x="14" y="14" width="28" height="28" rx="6"/>',
+};
+}, {}],
+
+"src/widget/webapp/kit.js": [function (module, exports, require) {
+'use strict';
+// Small helpers for the page. Runs inside the web view: page.js embeds the function's source, so it must
+// not use anything from outside itself.
+
+module.exports = function kit() {
+  const esc = (s) => String(s).replace(/[&<>"'`]/g, (c) => `&#${c.charCodeAt(0)};`);
+  // h`…${value}…`: every value is escaped unless it is itself made with h or raw. Missing ones leave nothing.
+  const show = (v) => (v == null || v === true || v === false || v !== v ? '' : Array.isArray(v) ? v.map(show).join('') : typeof v === 'object' ? String(v.html || '') : esc(v));
+  const raw = (s) => ({ html: String(s == null ? '' : s) });
+  const h = (s, ...v) => raw(s.reduce((a, t, i) => a + t + (i < v.length ? show(v[i]) : ''), ''));
+
+  const p2 = (n) => String(n).padStart(2, '0');
+  const TPE = 8 * 3600000; // the page thinks in Taiwan time, wherever the phone is
+  const clock = (t) => { const d = new Date(t + TPE); return { key: d.toISOString().slice(0, 10), min: d.getUTCHours() * 60 + d.getUTCMinutes(), hm: `${p2(d.getUTCHours())}:${p2(d.getUTCMinutes())}` }; };
+  const wd = (key) => '日一二三四五六'[new Date(`${key}T00:00:00Z`).getUTCDay()] || '';
+  const md = (key) => `${Number(key.slice(5, 7))}/${Number(key.slice(8, 10))}`;
+  // 1:02:03, or 2:03 in the last hour
+  const left = (ms) => { const s = Math.max(0, Math.ceil(ms / 1000)); const hh = Math.floor(s / 3600); return `${hh ? `${hh}:${p2(Math.floor((s % 3600) / 60))}` : Math.floor(s / 60)}:${p2(s % 60)}`; };
+  const rel = (ms) => { const m = Math.round(ms / 60000); return m < 1 ? '現在' : m < 60 ? `${m} 分後` : `${Math.floor(m / 60)} 小時${m % 60 >= 30 && m < 600 ? '半' : ''}後`; };
+  const clamp = (n, a, b) => Math.min(b, Math.max(a, n));
+  const ratio = (t, a, b) => (b > a ? clamp((t - a) / (b - a), 0, 1) : 0);
+
+  const ic = (name, size, cls) => raw(`<svg class="i${cls ? ` ${cls}` : ''}" width="${size || 24}" height="${size || 24}" viewBox="0 0 56 56" aria-hidden="true"><use href="#i-${name}"/></svg>`);
+  const slug = (file) => String(file || '').replace(/[^a-z0-9]+/gi, '-');
+  // Is dark text easier to read on this colour?
+  const light = (hex) => { const n = parseInt(String(hex).slice(1), 16); return 0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255) > 145; };
+  return { h, raw, esc, show, ic, clock, wd, md, left, rel, clamp, ratio, slug, light, p2 };
+};
+}, {}],
+
+"src/widget/webapp/model.js": [function (module, exports, require) {
+'use strict';
+// Everything the in-app dashboard shows, worked out from the widget's context as plain JSON: texts are
+// final, moments are epoch milliseconds. A part that fails is null and only blanks itself. Pure.
+
+const T = require('../../lib/time');
+const M = require('../../lib/macro');
+const S = require('../schedule');
+const W = require('../weather');
+const K = require('../stocks');
+const F = require('../feeds');
+const A = require('../activities-view');
+const C = require('../countdown');
+const { describe, baseName } = require('../focus');
+const { shortTitle } = require('../notice-view');
+const { buildingOf, dormOf, walkMinutes } = require('../leave');
+const { NAMES, rotationOf, styleFor } = require('../rotation');
+const { hueOf } = require('../pages/look');
+const TT = require('../pages/timetable-model');
+const { stocksModel, lastCloses } = require('../pages/stocks-model');
+const { nowOf, umbrellaAdvice, popOf } = require('../pages/weather-model');
+const { neededArt } = require('../large');
+const HIDDEN = require('../hidden');
+
+const safe = (fn) => { try { return fn(); } catch (e) { return null; } };
+const ms = (d) => (d instanceof Date && !isNaN(d.getTime()) ? d.getTime() : null);
+const join = (list, by = '・') => list.filter(Boolean).join(by);
+const isWeb = (url) => (/^https?:\/\//i.test(String(url || '')) ? String(url) : null);
+const isKey = (k) => /^\d{4}-\d{2}-\d{2}$/.test(String(k || ''));
+
+const ICONS = { exam: 'cap', now: 'book', class: 'book', deadline: 'clock', opening: 'bell', event: 'today', todo: 'tick', ride: 'tram', activity: 'people', review: 'doc', date: 'flag', term: 'flag', notice: 'mega', market: 'chart', macro: 'chart', free: 'leaf' };
+const iconOf = (kind) => ICONS[kind] || 'today';
+const toneOf = (color) => (['red', 'orange', 'blue', 'gray'].includes(color) ? color : 'sec');
+
+// ---------------------------------------------------------------- today's style and its picture
+
+// How a style's picture sits behind the big card: turn = upside down (the star of 星球軌道 goes to the
+// top right), pixel = keep hard edges, y / zoom = which part is shown, fit = smaller, so that the lettering in
+// the festival pictures stays above the big number.
+const FEST = { fit: true };
+const SET = { orbit: { turn: true }, rpg: { pixel: true, y: 60 }, neon: { zoom: 1.35, y: 100 }, xmas: FEST, fire: FEST, spring: FEST, school: FEST };
+
+// The variant counter isn't passed on by main.js, but rotation.js tells which tap gives this style.
+function dayOf(name, ctx) {
+  const n = rotationOf(ctx.cfg.styles).length;
+  for (let i = 0; i < n; i++) {
+    const s = styleFor(ctx.today, ctx.cfg.styles, { style: { date: ctx.today, n: i } });
+    if (s.name === name) return s.day;
+  }
+  return Math.abs(T.diffDays('2026-12-23', ctx.today));
+}
+
+function artOf(name, ctx) {
+  const files = safe(() => neededArt(ctx, { name, day: dayOf(name, ctx) }, 'main', { done: {} })) || [];
+  const back = files.find((f) => /-(?:bg|sky)-/.test(f)) || files.find((f) => /\.jpg$/.test(f)) || null;
+  const front = name === 'play' ? files.find((f) => f !== back && /\.jpg$/.test(f)) : name === 'rpg' ? files.find((f) => f !== back && /\.png$/.test(f)) : null;
+  return { back, front: front || null, ...(SET[name] || {}) };
+}
+
+function styleModel(ctx, x) {
+  const id = x.styleName || 'bento';
+  let look = id;
+  let art = artOf(id, ctx);
+  // Time to go and the ticket have a card of their own here: behind it stays the picture of the day.
+  if ((id === 'leave' || id === 'ticket') && !art.back) { look = styleFor(ctx.today, ctx.cfg.styles, {}).name; art = artOf(look, ctx); }
+  const extra = ['night', 'xmas', 'fire', 'spring', 'school', ...(ctx.leave ? ['leave'] : []), ...(ctx.ticket ? ['ticket'] : [])];
+  return {
+    id, name: NAMES[id] || '原本的版面', reason: x.styleReason || null, look, art,
+    list: rotationOf(ctx.cfg.styles).map((k) => ({ id: k, name: NAMES[k] })), extra: extra.filter((k) => NAMES[k] && !HIDDEN.has(k)).map((k) => ({ id: k, name: NAMES[k] })),
+  };
+}
+
+// ---------------------------------------------------------------- 重點
+
+const NO_TICK = new Set(['exam', 'class', 'now', 'term', 'opening', 'free', 'macro', 'market', 'activity']);
+const FIXED = new Set(['date:term', 'date:break', 'setup:term']);
+
+// The calendar entry behind a list item: exact time, calendar and notes for the details.
+function entries(ctx) {
+  const map = new Map();
+  for (const e of [...ctx.agenda.tomorrow, ...ctx.agenda.today, ...ctx.countdown.items]) map.set(`cal:${e.title}|${e.startKey}`, e);
+  return map;
+}
+
+function rangeOf(e) {
+  if (e.allDay) return `${T.mdw(e.startKey)}${e.lastKey !== e.startKey ? `–${T.mdw(e.lastKey)}` : ''} 全天`;
+  const end = T.dateKey(e.end) === e.startKey ? T.hm(e.end) : `${T.mdw(T.dateKey(e.end))}${T.hm(e.end)}`;
+  return `${T.mdw(e.startKey)}${T.hm(e.start)}${e.end > e.start ? `–${end}` : ''}`;
+}
+
+const placeText = (place, note) => (place ? `${place}${note === '平常教室' ? '（平常上課的教室）' : note === '教室有改' ? '（教室有改）' : ''}` : null);
+const notesOf = (e) => (e && e.notes ? String(e.notes).slice(0, 1500) : null);
+
+function itemOf(i, ctx, raw) {
+  const e = raw.get(i.id);
+  const group = i.days <= 0 ? 'today' : i.days === 1 ? 'tomorrow' : 'later';
+  const usual = i.note === '平常教室';
+  const running = i.until && i.until !== '現在';
+  let main = i.time || '全天';
+  if (i.overdue) main = '過期';
+  else if (i.until) main = i.until;
+  else if (group === 'later') main = `${i.tentative ? '約 ' : ''}${i.days} 天`;
+  else if (i.tentative) main = '未定';
+  else if (!i.time && i.kind === 'notice') main = '截止';
+  else if (!i.time && (i.kind === 'todo' || i.kind === 'deadline')) main = group === 'today' ? '今天內' : '明天內';
+  const date = i.dateText || T.mdw(i.key);
+  const when = group === 'later' && !running ? `${date}${i.time || ''}` : null;
+  return {
+    id: i.id, kind: i.kind, icon: iconOf(i.kind), tone: toneOf(i.color), title: i.title || '沒有標題', group,
+    sub: join([when, i.place, usual ? '平常教室' : i.note, i.tentative && group !== 'later' ? '日期還沒確定' : null]),
+    main, at: !i.overdue && !i.tentative && i.time && i.at > ctx.now && i.at - ctx.now < 24 * 3600000 ? ms(i.at) : null,
+    tick: !!i.canDone, url: isWeb(i.url), go: i.tab === 'class' ? 'class' : i.tab === 'stocks' ? 'stocks' : null,
+    course: i.kind === 'class' ? i.id.split(':').slice(2).join(':') : null,
+    rows: [
+      ['時間', e ? rangeOf(e) : running ? i.until : `${date}${i.time || ''}`],
+      ['地點', placeText(i.place, i.note)],
+      ['補充', usual ? null : i.note],
+      ['行事曆', e && e.calendar],
+      ['狀態', i.tentative ? '日期還沒確定' : i.overdue ? '已經過期' : null],
+    ].filter((r) => r[1]),
+    notes: notesOf(e),
+  };
+}
+
+function heroModel(ctx, raw) {
+  const h = ctx.focus.hero;
+  const at = ms(h.target);
+  const now = ctx.now.getTime();
+  const p = Math.min(1, Math.max(0, Number(h.progress) || 0));
+  const e = raw.get(h.id);
+  const day = T.addDays(ctx.today, h.days || 0);
+  const inClass = h.kind === 'now' || h.kind === 'class';
+  return {
+    kind: h.kind, id: h.id, icon: iconOf(h.kind), label: h.label, title: h.course && inClass ? h.course.name : h.title || h.name, big: h.big, unit: h.unit, tone: toneOf(h.color), place: h.place, note: h.placeNote,
+    when: h.kind === 'now' || h.kind === 'free' ? null : T.mdw(day),
+    at, verb: h.verb, from: at && p < 1 ? Math.round(at - (at - now) / (1 - p)) : null, p, bar: at || h.kind !== 'exam' ? h.progressLabel || '' : h.days > 0 ? `還有 ${h.days} 天` : '就是今天',
+    tick: !!h.id && !NO_TICK.has(h.kind) && !FIXED.has(h.id), url: isWeb(h.url), course: h.course && inClass ? h.course.id : null,
+    rows: [['時間', e ? rangeOf(e) : `${T.mdw(day)}${/^\d{1,2}:\d{2}$/.test(h.big) ? h.big : ''}`], ['地點', placeText(h.place, h.placeNote)], ['行事曆', e && e.calendar]].filter((r) => r[1]),
+    notes: notesOf(e),
+  };
+}
+
+function todayModel(ctx) {
+  const raw = entries(ctx);
+  const all = ctx.focus.items.map((i) => ({ i, m: itemOf(i, ctx, raw) }));
+  const by = (g) => all.filter((o) => o.m.group === g).sort((a, b) => (b.i.late || 0) - (a.i.late || 0) || a.i.at - b.i.at).slice(0, 60).map((o) => o.m);
+  const w = ctx.focus.weather;
+  return {
+    hero: heroModel(ctx, raw),
+    line: join([ctx.focus.date, ctx.focus.tag]),
+    glance: w ? { icon: ctx.focus.tempIcon || w.icon, temp: ctx.focus.temp || w.range, text: w.umbrella ? `${w.day === '明天' ? '明天' : ''}${w.umbrella}` : w.text } : null,
+    error: ctx.countdown.error ? String(ctx.countdown.error) : null,
+    groups: [
+      { key: 'today', name: '今天', date: T.mdw(ctx.today), items: by('today') },
+      { key: 'tomorrow', name: '明天', date: T.mdw(ctx.tomorrow), items: by('tomorrow') },
+      { key: 'later', name: '接下來', date: null, items: by('later') },
+    ],
+  };
+}
+
+function leaveModel(ctx) {
+  const l = ctx.leave;
+  if (!l || !l.active) return null;
+  return { at: ms(l.at), start: ms(l.startAt), time: T.hm(l.at), minutes: l.minutes, to: l.to.name, from: l.from.short, what: l.title, room: l.room || '', begins: l.start, exam: l.kind === 'exam', late: !!l.late };
+}
+
+function ticketModel(ctx) {
+  const t = ctx.ticket;
+  if (!t || !t.active) return null;
+  return { id: t.id, train: t.train, from: t.from, to: t.to, depart: t.time, arrive: t.arriveAt ? T.hm(t.arriveAt) : null, car: t.car, seat: t.seat, date: T.mdw(t.key), day: T.relDayLabel(ctx.today, t.key), at: ms(t.departAt), gone: !!t.gone };
+}
+
+// ---------------------------------------------------------------- 課表
+
+function walkOf(room, ctx, settings) {
+  const campus = ctx.cfg.campus;
+  const dorm = dormOf(campus, settings);
+  const id = dorm && buildingOf(room, campus);
+  const minutes = id ? walkMinutes(id, dorm, campus, settings) : null;
+  return minutes == null ? null : { minutes, to: campus.buildings[id].name, from: dorm.short };
+}
+
+const periodText = (p) => { const s = String(p || ''); return s.length > 1 ? `第 ${s[0]}–${s[s.length - 1]} 節` : s ? `第 ${s} 節` : ''; };
+
+// The following term's timetable is attached to this one's until its first day.
+const nextTerm = (ctx) => ((ctx.cfg.semester || {}).next && ctx.courses.next && (ctx.courses.next.courses || []).length ? ctx.courses.next : null);
+
+function courseMap(ctx, settings) {
+  const out = {};
+  const table = S.periodTable(ctx.courses.periods);
+  const exams = ctx.countdown.items.filter((e) => e.kind === 'exam').map((e) => ({ e, d: describe(e, ctx.courses) }));
+  const next = nextTerm(ctx);
+  for (const [c, list] of [...(next ? next.courses.map((x) => [x, next]) : []), ...(ctx.courses.courses || []).map((x) => [x, ctx.courses])]) {
+    const blocks = S.courseBlocks(c, table);
+    out[c.id] = {
+      id: c.id, name: c.name, short: c.short || baseName(c.name), en: c.nameEn || null, teacher: c.teacher || null, room: c.room || null, was: c.roomChanged ? c.configRoom : null, hue: hueOf(c, list),
+      wd: c.weekday % 7, start: blocks[0] ? blocks[0].start : null, end: blocks[0] ? blocks[0].end : null,
+      when: blocks.map((b) => `週${T.WEEKDAY_NAMES[c.weekday % 7]} ${b.start}–${b.end}`).join('、') || null, periods: blocks.map((b) => periodText(b.periods)).join('、'),
+      walk: safe(() => walkOf(c.room, ctx, settings)),
+      exams: exams.filter(({ d }) => d.course && d.course.id === c.id).slice(0, 4).map(({ e, d }) => ({ title: d.title, when: `${T.mdw(e.startKey)}${e.allDay ? '' : T.hm(e.start)}`, left: e.days <= 0 ? '今天' : e.days === 1 ? '明天' : `${e.days} 天` })),
+    };
+  }
+  return out;
+}
+
+const examOf = (x) => (x ? { type: x.type || '考試', name: x.name || '', start: T.hm(x.start), end: T.hm(x.end), own: !!x.own } : null);
+
+function weekOf(now, key, label) {
+  const n = (now.cfg.semester || {}).next;
+  const ctx = n && T.addDays(T.weekStart(key), 4) >= n.classesStart ? { ...now, courses: now.courses.next || { ...now.courses, courses: [] }, cfg: { ...now.cfg, semester: n } } : now;
+  const m = TT.weekModel(ctx, key);
+  return {
+    label, range: `${T.md(m.monday)}–${T.md(T.addDays(m.monday, 4))}`, exam: m.examWeek,
+    days: m.days.map((d) => ({
+      key: d.key, name: d.name, date: Number(d.key.slice(8)), today: d.today, past: d.past, off: d.off, mark: d.mark,
+      blocks: d.cells.flat().map((b) => ({ id: b.course.id, name: TT.shortOf(b.course), room: TT.roomShort(b.course.room), s: b.startMin, e: b.endMin, from: ms(b.startAt), to: ms(b.endAt), hue: hueOf(b.course, ctx.courses), changed: !!b.course.roomChanged, exam: examOf(b.exam) })),
+    })),
+  };
+}
+
+// The class (or exam) of this moment, or the next one.
+function topClass(ctx, settings) {
+  const { now } = ctx;
+  const day = safe(() => TT.timelineDay(ctx));
+  const b = day && day.blocks.find((x) => x.endAt > now);
+  if (!b) return null;
+  const x = b.exam;
+  const from = x ? x.start : b.startAt;
+  const to = x ? x.end : b.endAt;
+  const on = from <= now;
+  const first = !day.blocks.some((y) => y.endAt <= now);
+  const place = x ? x.place || (x.own ? b.course.room : null) : b.course.room;
+  return {
+    on, id: b.course.id || null, hue: b.course.id ? hueOf(b.course, nextTerm(ctx) && nextTerm(ctx).courses.some((c) => c.id === b.course.id) ? nextTerm(ctx) : ctx.courses) : '#FF453A', exam: x ? x.type : null,
+    label: on ? (x ? '考試中' : '上課中') : day.today ? (x ? '等一下考試' : first ? '第一堂' : '下一堂') : `${T.relDayLabel(ctx.today, day.key)}${x ? '的考試' : '第一堂'}`,
+    name: x && !x.own ? x.name : b.course.name, place, changed: !!b.course.roomChanged && !x, teacher: x ? null : b.course.teacher || null,
+    start: T.hm(from), end: T.hm(to), from: ms(from), to: ms(to), verb: on ? (x ? '後考完' : '後下課') : x ? '後開始' : '後上課', live: on || from - now < 36 * 3600000,
+    walk: on ? null : safe(() => walkOf(place, ctx, settings)),
+  };
+}
+
+function classModel(ctx, settings) {
+  const info = ctx.todayInfo;
+  const monday = T.weekStart(ctx.today);
+  const weekend = T.weekdayOf(ctx.today) % 6 === 0;
+  let weeks = [weekOf(ctx, monday, '這週'), weekOf(ctx, T.addDays(monday, 7), '下週')];
+  if (!weeks.some((w) => w.days.some((d) => d.blocks.length))) weeks = ctx.status.next ? [weekOf(ctx, ctx.status.next.dateKey, `${T.md(T.weekStart(ctx.status.next.dateKey))} 那週`)] : [];
+  const blocks = weeks.flatMap((w) => w.days.flatMap((d) => d.blocks));
+  const brk = safe(() => TT.breakModel(ctx));
+  const term = safe(() => TT.termOf(ctx));
+  const raw = entries(ctx);
+  const starts = (ctx.cfg.semester || {}).classesStart;
+  // Exams of the week shown, also those outside class hours (Saturdays, evenings).
+  const exams = weeks.length ? C.examsInWeek(ctx.countdown.items, weekend ? T.addDays(monday, 7) : monday) : [];
+  return {
+    top: topClass(ctx, settings), weeks, pick: weekend && weeks.length > 1 ? 1 : 0,
+    from: blocks.length ? Math.floor(Math.min(...blocks.map((y) => y.s)) / 60) : 9, to: blocks.length ? Math.ceil(Math.max(...blocks.map((y) => y.e)) / 60) : 16,
+    line: brk ? `${ctx.breakName || '寒假'}第 ${brk.day} 天` : term ? (term.week ? `第 ${term.week} 週${info.exam ? `・${info.exam.label}` : term.text ? `・${term.text}` : ''}` : term.start) : info.offLabel || '',
+    term: term && term.week ? { week: term.week, total: term.total, exams: term.exams } : null,
+    wait: brk ? { days: brk.days, label: `${ctx.breakName || '寒假'}第 ${brk.day} 天`, name: '開學', when: brk.when, week: brk.term.week, total: brk.term.total }
+      : info.beforeStart && term ? { days: T.diffDays(ctx.today, starts), label: '還沒開學', name: '開學', when: T.mdw(starts), week: 0, total: 0 } : null,
+    unset: !!info.afterTerm,
+    dates: brk || !weeks.length ? TT.comingDates(ctx, 8).map((i) => itemOf({ ...i, days: i.days || 0 }, ctx, raw)) : [],
+    exams: exams.map((e) => { const d = describe(e, ctx.courses); return { title: d.title, md: T.md(e.startKey), wd: T.weekdayName(e.startKey), when: e.allDay ? '全天' : `${T.hm(e.start)}–${T.hm(e.end)}`, place: d.place || null, hue: d.course ? hueOf(d.course, ctx.courses) : '#FF453A', tentative: !!e.uncertain }; }),
+    changes: ((ctx.courseState && ctx.courseState.changes) || []).slice(0, 5).map((c) => { const at = T.parseTime(c.at); return { text: String(c.message || ''), when: at ? `${T.mdw(T.dateKey(at))} 發現` : '' }; }).filter((c) => c.text),
+  };
+}
+
+// ---------------------------------------------------------------- 台股
+
+// Closes the phone has collected, with their dates, ending with the price on the tile.
+function closesOf(history, q) {
+  if (!q || !Number.isFinite(q.price)) return [];
+  const by = {};
+  for (const [key, day] of Object.entries(history || {})) {
+    const v = day && day[q.code] && day[q.code].close;
+    if (isKey(key) && (!q.dateKey || key <= q.dateKey) && Number.isFinite(v) && v > 0) by[key] = v;
+  }
+  if (q.dateKey) by[q.dateKey] = q.price;
+  const keys = Object.keys(by).sort();
+  return keys.length < 3 ? [] : keys.map((k) => [T.mdw(k), by[k]]);
+}
+
+function quoteOf(q, name, s, waiting) {
+  if (!q || !Number.isFinite(q.price)) return null;
+  const pct = waiting ? null : q.changePct;
+  const c = waiting ? null : q.change;
+  const money = (n) => (Number.isFinite(n) && n > 0 ? K.formatPrice(n) : null);
+  const inDay = [q.low, q.high].every((n) => Number.isFinite(n) && n > 0) && q.high > q.low;
+  return {
+    code: q.code, name: name || q.name || q.code, price: K.formatPrice(q.price), pct: Number.isFinite(pct) ? K.formatPct(pct) : '—', dir: { up: 'up', down: 'down' }[K.trendColor(Number.isFinite(pct) ? pct : null)] || 'flat',
+    chg: Number.isFinite(c) ? `${c > 0 ? '+' : c < 0 ? '−' : ''}${K.formatPrice(Math.round(Math.abs(c) * 100) / 100)}` : null,
+    lim: K.limitText(q.limit), src: { bid: '買一價', ask: '賣一價', prev: '昨收價' }[q.priceSource] || null,
+    open: money(q.open), high: money(q.high), low: money(q.low), prev: money(q.prev), vol: q.code === 't00' || !(q.volume > 0) ? null : K.formatVolume(q.volume),
+    week: s.weekly && Number.isFinite(s.weekly[q.code]) ? K.formatPct(s.weekly[q.code]) : null, at: inDay ? Math.min(1, Math.max(0, (q.price - q.low) / (q.high - q.low))) : null, pts: closesOf(s.history, q),
+  };
+}
+
+function stockModel(ctx) {
+  const s = ctx.stocks;
+  const list = ctx.cfg.watchlist || {};
+  const m = stocksModel(ctx);
+  const before = s.ok ? lastCloses(s, ctx.today, ctx.p.minutes) : null;
+  const raw = before ? before.quotes : s.quotes || {};
+  const quotes = {};
+  for (const x of K.symbolsOf(list)) { const q = quoteOf(raw[x.code], x.name, s, m.waiting); if (q) quotes[x.code] = q; }
+  const index = list.index && list.index.code;
+  const dates = [
+    ...((ctx.market && ctx.market.events) || []).map((e) => ({ key: e.key, title: e.title, note: e.note === T.mdw(e.key) ? null : e.note, us: false })),
+    ...M.upcoming(ctx.cfg.macro, ctx.now).slice(0, 6).map((e) => ({ key: T.dateKey(e.time), title: e.title, note: `${T.hm(e.time)}${e.confirmed === false ? '・預估，還沒公布' : ''}`, us: true })),
+  ].sort((a, b) => a.key.localeCompare(b.key)).slice(0, 14);
+  return {
+    ok: s.ok, error: s.error ? String(s.error) : null, status: m.status, waiting: m.waiting, quotes,
+    tiles: m.tiles.map((t) => t.code).filter((c) => quotes[c]).sort((a, b) => Number(b === index) - Number(a === index)),
+    themes: (s.ok ? m.themes : []).map((t, i) => { const th = (list.themes || [])[i] || {}; return { name: th.name || t.name, pct: m.waiting || t.pct == null ? '—' : K.formatPct(t.pct), dir: m.waiting ? 'flat' : t.dir, k: m.waiting ? 0 : t.depth, lead: m.waiting || !t.lead ? null : t.lead.name, stocks: (th.stocks || []).map((x) => ({ code: x.code, name: x.name })) }; }),
+    up: m.waiting ? [] : m.movers.up.map((x) => x.code), down: m.waiting ? [] : m.movers.down.map((x) => x.code),
+    dates: dates.map((d) => ({ md: T.md(d.key), wd: T.weekdayName(d.key), title: d.title, note: d.note, us: d.us, left: d.key <= ctx.today ? '今天' : d.key === ctx.tomorrow ? '明天' : `${T.diffDays(ctx.today, d.key)} 天` })),
+  };
+}
+
+// ---------------------------------------------------------------- 天氣
+
+const moodOf = (code) => (code == null ? 'cloudy' : code >= 95 ? 'storm' : code >= 51 ? 'rain' : code >= 45 ? 'fog' : code === 3 ? 'overcast' : code === 2 ? 'cloudy' : 'clear');
+
+function skyOf(ctx, code) {
+  const s = ctx.sun;
+  const h = T.parts(ctx.now).hh;
+  let time = h >= 6 && h < 18 ? 'day' : 'night';
+  if (s) {
+    const near = (d) => Math.abs(ctx.now - d) < 40 * 60000;
+    time = near(s.sunset) ? 'dusk' : near(s.sunrise) ? 'dawn' : s.isUp ? 'day' : 'night';
+  }
+  return { time, mood: moodOf(code) };
+}
+
+function sunsetModel(ctx) {
+  const s = ctx.sunset;
+  if (!s || !Number.isFinite(s.score)) return null;
+  const time = (d) => { const t = T.parseTime(d); return t ? T.hm(t) : null; };
+  const at = T.parseTime(s.at);
+  const key = s.key || (at ? T.dateKey(at) : ctx.today);
+  const word = (k) => (k === ctx.today ? '今天' : k === ctx.tomorrow ? '明天' : null);
+  const score = (n) => Math.round(Math.min(100, Math.max(0, Number(n) || 0)));
+  return {
+    score: score(s.score), time: at ? T.hm(at) : null, at: ms(at), day: word(key) || T.mdw(key), label: s.label || '', reason: s.reason || '',
+    days: (Array.isArray(s.days) ? s.days : []).filter((d) => d && Number.isFinite(d.score)).slice(0, 5).map((d) => ({ name: word(d.key) || (isKey(d.key) ? `週${T.weekdayName(d.key)}` : String(d.wd || '')), score: score(d.score), time: time(d.at), label: d.label || '', reason: d.reason || '' })),
+  };
+}
+
+function weatherModel(ctx) {
+  const w = ctx.weather;
+  const span = (d) => (d && d.min != null && d.max != null ? { hi: Math.round(d.max), lo: Math.round(d.min) } : null);
+  const hours = !w.ok ? [] : W.hoursBetween(w.wx, ctx.now, new Date(ctx.now.getTime() + 24 * 3600000)).filter((h) => h.temp != null).slice(0, 25).map((h) => {
+    const d = W.describeCode(h.code, h.isDay);
+    return { h: h.hour, day: h.key === ctx.today ? '今天' : '明天', t: Math.round(h.temp * 10) / 10, pop: Math.round(popOf(h)), mm: h.precip, uv: h.uv == null ? null : Math.round(h.uv), icon: d.symbol, text: d.text === '—' ? '' : d.text, wet: W.isWet(h) };
+  });
+  const a = ctx.airNow;
+  const s = ctx.sun;
+  const t = w.tomorrow;
+  const plan = w.notification;
+  return {
+    ok: w.ok, error: w.error ? String(w.error) : null, place: ctx.place && ctx.place.name ? ctx.place.name : '西子灣', here: !!(ctx.place && ctx.place.name),
+    updated: w.fetchedAt ? `${T.dateKey(w.fetchedAt) === ctx.today ? '' : `${T.md(T.dateKey(w.fetchedAt))} `}${T.hm(w.fetchedAt)} 更新` : '', stale: !!w.stale,
+    now: safe(() => nowOf(w.wx, ctx.now)), span: span(w.today), umbrella: safe(() => umbrellaAdvice(ctx)), hours, sky: skyOf(ctx, w.current ? w.current.code : null), sunshine: w.sun ? { text: w.sun.text, strong: w.sun.kind === 'strong' } : null,
+    tomorrow: t ? { ...(span(t) || {}), text: t.text === '—' ? '' : t.text, icon: t.symbol, pop: t.popMax == null ? null : Math.round(t.popMax), uv: t.uvMax == null ? null : Math.round(t.uvMax), date: T.mdw(ctx.tomorrow), need: !!(w.umbrellaTomorrow && w.umbrellaTomorrow.need) } : null,
+    air: a && a.level ? { aqi: a.aqi, pm: a.pm25 == null ? null : Math.round(a.pm25), label: a.level.label, color: a.level.color, peak: a.peak && a.peak.aqi > a.aqi + 5 ? `今天最高 ${a.peak.aqi}（${a.peak.hour} 點）` : null } : null,
+    sun: s ? { rise: T.hm(s.sunrise), set: T.hm(s.sunset), up: s.isUp, from: ms(s.sunrise), to: ms(s.sunset), next: s.next === 'sunset' ? '日落' : '日出', nextAt: ms(s.nextAt), cloud: s.cloud } : null,
+    sunset: safe(() => sunsetModel(ctx)),
+    days: safe(() => w.wx.days.filter((d) => d.key >= ctx.today).map((d) => ({ d: W.daySummary(w.wx, d.key), key: d.key })).filter(({ d }) => span(d)).slice(0, 6).map(({ d, key }) => ({ name: key === ctx.today ? '今天' : key === ctx.tomorrow ? '明天' : `週${T.weekdayName(key)}`, ...span(d), icon: d.symbol, pop: Math.round(d.popMax || 0) }))) || [],
+    plan: plan ? (plan.action === 'schedule' ? `${plan.dayWord} 07:30 會提醒你帶傘` : '明早不用帶傘，不會提醒') : null,
+  };
+}
+
+// ---------------------------------------------------------------- 公告, 活動, 單車
+
+function noticeModel(ctx) {
+  const n = ctx.notices;
+  const every = F.sortedNotices(n.feed);
+  const fresh = new Set((n.recent || []).map((x) => x.id));
+  const row = (x) => ({ id: String(x.id || x.url), title: shortTitle(x.title), full: String(x.title), from: join([x.group, x.unit]), date: isKey(x.date) ? T.md(x.date) : '', url: isWeb(x.url), fresh: fresh.has(x.id), due: isKey(x.deadline) && x.deadline >= ctx.today ? T.md(x.deadline) : null });
+  return {
+    ok: !!n.feed, text: n.feed ? null : n.missing ? '公告還沒準備好，晚點再看' : '公告暫時抓不到', checked: n.checkedAt ? `${T.dateKey(n.checkedAt) === ctx.today ? '' : `${T.md(T.dateKey(n.checkedAt))} `}${T.hm(n.checkedAt)} 檢查過` : '', fresh: fresh.size,
+    errors: ((n.feed && n.feed.errors) || []).map((e) => `${e.name || e.source || '某個來源'}：${e.message || '抓不到'}`),
+    due: (n.deadlines || []).slice(0, 10).map((x) => ({ ...row(x), title: x.short, md: T.md(x.deadline), wd: T.weekdayName(x.deadline), left: x.deadline === ctx.today ? '今天' : x.deadline === ctx.tomorrow ? '明天' : `${T.diffDays(ctx.today, x.deadline)} 天`, hot: T.diffDays(ctx.today, x.deadline) <= 2 })),
+    list: every.filter((x) => !x.hidden).slice(0, 200).map(row), hidden: every.filter((x) => x.hidden).slice(0, 60).map(row),
+  };
+}
+
+function activityModel(ctx) {
+  const a = ctx.activities;
+  const o = a.opening;
+  return {
+    ok: !!a.feed, url: isWeb(a.booking), opening: o ? { name: o.name, at: ms(o.openAt), when: `${T.mdw(T.dateKey(o.openAt))}${T.hm(o.openAt)}`, slot: `${T.mdw(o.dateKey)}${o.start}` } : null,
+    list: (a.upcoming || []).slice(0, 60).map((s) => {
+      const opened = !s.openAt || s.openAt <= ctx.now;
+      return { name: s.name, no: !!s.declined, md: T.md(s.dateKey), wd: T.weekdayName(s.dateKey), time: `${s.start}${s.end ? `–${s.end}` : ''}`, place: s.location || '', clash: s.conflict || null, spots: opened ? A.spotsText(s) || null : null, full: s.avail === 0, few: s.avail != null && s.avail > 0 && s.avail <= 3, opens: opened ? null : `${T.mdw(T.dateKey(s.openAt))}${T.hm(s.openAt)} 開放預約` };
+    }),
+  };
+}
+
+/** What deps.loadLiveYoubike() gave → rows for the page. */
+function bikeModel(live, now) {
+  const list = live && Array.isArray(live.stations) ? live.stations : [];
+  const at = live && live.updatedAt ? T.parseTime(live.updatedAt) : null;
+  const num = (n) => (Number.isFinite(n) && n >= 0 ? n : null);
+  return {
+    error: live && live.error ? String(live.error) : null, updated: at ? `${T.hm(at)} 更新` : '',
+    list: list.slice().sort((a, b) => Number(!!b.favorite) - Number(!!a.favorite)).map((s) => {
+      const upd = F.stationUpdatedAt(s, live);
+      return { name: F.shortStationName(s.name), star: !!s.favorite, bikes: num(s.bikes), docks: num(s.docks), total: num(s.total), stale: F.isStationStale(s, live, now), closed: s.status != null && s.status !== 1, time: upd ? T.hm(upd) : '' };
+    }),
+  };
+}
+
+// ---------------------------------------------------------------- 工具, 設定, 新增
+
+function toolsModel(ctx, settings) {
+  const s = ctx.study || {};
+  const g = ctx.game || {};
+  const f = ctx.food || {};
+  const week = (s.week || []).map((d) => ({ day: d.day, min: d.minutes || 0, today: d.key === ctx.today }));
+  const chest = g.chest;
+  return {
+    study: { on: !!s.running, from: ms(s.startedAt), to: ms(s.endsAt), min: s.minutes || null, today: s.today || 0, week, sum: week.reduce((a, d) => a + d.min, 0), lengths: s.lengths || [25, 50] },
+    food: { pick: f.pick || null, n: f.count || 0, list: f.list || [], meal: f.meal || '今晚', own: !!(settings.foods && settings.foods.length) },
+    game: { level: g.level || 1, have: g.have || 0, need: g.need || 200, streak: g.streak || 0, alive: !!g.alive, best: g.best || 0, chest: chest ? { name: chest.name, left: chest.days <= 0 ? '今天' : chest.days === 1 ? '明天' : `${chest.days} 天後` } : null, loot: (g.loot || []).slice(0, 40).map((l) => ({ item: l.item, label: l.label || '寶物', name: l.name || '', md: isKey(l.key) ? T.md(l.key) : '' })) },
+  };
+}
+
+const SWITCHES = [
+  ['leave', '該出門了', '每天第一堂或考試，算好走路時間'], ['sunset', '夕陽', '70 分以上，日落前 40 分鐘'], ['close', '收盤小卡', '收盤後第一次更新時傳一則'],
+  ['word', '天氣一句話', '前一晚 20:30，明天特別不一樣才傳'], ['select', '選課提醒', '開始前 10 分鐘、截止前 1 小時'],
+];
+
+function statusOf(ctx, last) {
+  const r = last && last.json;
+  const at = last && T.parseTime(last.savedAt);
+  if (!r || !at) return { title: '還沒在主畫面上畫過', sub: '把大尺寸小工具放到主畫面，這裡就會有紀錄', bad: false };
+  const day = T.dateKey(at) === ctx.today ? '' : `${T.md(T.dateKey(at))} `;
+  return {
+    title: r.problem ? '上次有問題，請截圖給 Claude' : `${day}${T.hm(at)} 更新正常`, bad: !!r.problem,
+    sub: join([r.problem, NAMES[r.style] || (r.family && r.family !== 'large' ? '中、小尺寸' : '沒有畫出來'), r.missingArt ? `少 ${r.missingArt} 張背景圖，下次再下載` : null, Number.isFinite(r.ms) ? `${(r.ms / 1000).toFixed(1)} 秒` : null]),
+  };
+}
+
+function settingsModel(ctx, x, settings) {
+  const campus = ctx.cfg.campus || {};
+  const dorm = dormOf(campus, settings);
+  const mine = new Set((ctx.courses.courses || []).map((c) => buildingOf(c.room, campus)).filter(Boolean));
+  const f = x.flags || {};
+  const off = settings.off || {};
+  const src = ctx.cfg._sources || {};
+  const builtin = Object.keys(src).filter((k) => src[k] === 'builtin');
+  return {
+    dorm: dorm ? { id: dorm.id, list: Object.entries(campus.dorms || {}).map(([id, name]) => ({ id, name })) } : null,
+    walk: Object.entries(campus.buildings || {}).map(([id, b]) => ({ id, name: b.name, code: (b.codes || [])[0] || id, min: walkMinutes(id, dorm, campus, settings), mine: mine.has(id) })).filter((b) => b.min != null).sort((a, b) => Number(b.mine) - Number(a.mine)),
+    own: settings.walk || {}, off, switches: SWITCHES.map(([key, name, sub]) => ({ key, name, sub, on: off[key] !== true })),
+    auto: off.autoStyle !== true, ticket: off.ticket !== true,
+    flags: Object.fromEntries(['remindersOn', 'locationOn', 'tapOpensApp', 'classicLarge', 'classicApp'].map((k) => [k, !!f[k]])), muted: !!f.notifyFailed,
+    done: Object.keys(ctx.done || {}).length, status: statusOf(ctx, x.lastRun), version: x.version || '', builtin: builtin.length ? `設定檔用內建版本：${builtin.join('、')}` : null,
+  };
+}
+
+// For the 新增 form: the days ahead, and per course which of them it is held on.
+function addModel(ctx) {
+  const sem = ctx.cfg.semester || {};
+  const held = {};
+  for (let i = 0; i < 60; i++) {
+    const key = T.addDays(ctx.today, i);
+    for (const b of S.blocksForDate(key, ctx.courses, sem)) if (T.at(key, b.startMin) > ctx.now) (held[b.course.id] = held[b.course.id] || []).push(key);
+  }
+  return { days: Array.from({ length: 17 }, (_, i) => T.addDays(ctx.today, i)), order: ((ctx.todayInfo.winterBreak && nextTerm(ctx)) || ctx.courses).courses.map((c) => c.id), held };
+}
+
+/**
+ * ctx → everything the page draws. x: { version, styleName, styleReason, flags, settings, lastRun }
+ */
+function appModel(ctx, x = {}) {
+  const settings = { walk: {}, foods: null, off: {}, dorm: null, ...(x.settings || ctx.settings || {}) };
+  return {
+    now: ms(ctx.now), today: ctx.today, style: safe(() => styleModel(ctx, x)) || { id: 'bento', name: '', reason: null, look: 'bento', art: {}, list: [], extra: [] },
+    main: safe(() => todayModel(ctx)), leave: safe(() => leaveModel(ctx)), ticket: safe(() => ticketModel(ctx)), courses: safe(() => courseMap(ctx, settings)) || {},
+    classes: safe(() => classModel(ctx, settings)), stocks: safe(() => stockModel(ctx)), weather: safe(() => weatherModel(ctx)), notices: safe(() => noticeModel(ctx)), activities: safe(() => activityModel(ctx)),
+    tools: safe(() => toolsModel(ctx, settings)), settings: safe(() => settingsModel(ctx, x, settings)), add: safe(() => addModel(ctx)) || { days: [], order: [], held: {} },
+  };
+}
+
+module.exports = { appModel, bikeModel };
+}, {"../../lib/time":"src/lib/time.js","../../lib/macro":"src/lib/macro.js","../schedule":"src/widget/schedule.js","../weather":"src/widget/weather.js","../stocks":"src/widget/stocks.js","../feeds":"src/widget/feeds.js","../activities-view":"src/widget/activities-view.js","../countdown":"src/widget/countdown.js","../focus":"src/widget/focus.js","../notice-view":"src/widget/notice-view.js","../leave":"src/widget/leave.js","../rotation":"src/widget/rotation.js","../pages/look":"src/widget/pages/look.js","../pages/timetable-model":"src/widget/pages/timetable-model.js","../pages/stocks-model":"src/widget/pages/stocks-model.js","../pages/weather-model":"src/widget/pages/weather-model.js","../large":"src/widget/large.js","../hidden":"src/widget/hidden.js"}],
+
+"src/widget/webapp/page.js": [function (module, exports, require) {
+'use strict';
+// The whole page as one HTML string: styles, icons, the frame, and the functions that run in it (their
+// source comes from toString(), so the bundler needs to know nothing about this). No network, no files.
+
+const css = require('./css');
+const icons = require('./icons');
+const kit = require('./kit');
+const draw = require('./draw');
+const views = require('./views');
+const client = require('./client');
+const pixels = require('../styles/rpg-loot.json');
+
+// JSON that is safe inside a <script> and in evaluateJavaScript().
+const json = (v) => JSON.stringify(v === undefined ? null : v).replace(/</g, '\\u003c').replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029');
+// Without indentation and comment lines: about a tenth less to load.
+const source = (fn) => String(fn).replace(/^\s*\/\/.*$/gm, '').replace(/\n\s+/g, '\n').replace(/<\/(?=script)/gi, '<\\/');
+
+const TABS = [['main', '重點', 'star'], ['class', '課表', 'cal'], ['stocks', '台股', 'chart'], ['weather', '天氣', 'cloudsun'], ['more', '更多', 'grid']];
+const PAGES = ['notices', 'acts', 'bikes', 'tools', 'settings'];
+
+/** boot: { model, tab, pics: { file: data URI }, at: only in the preview, the moment to pretend it is } */
+function pageHtml(boot) {
+  const { ic } = kit();
+  const panel = (id, cls) => `<div class="panel${cls || ''}" id="p-${id}" role="tabpanel">${id === 'weather' ? '<div class="sky"><div id="sky"><u style="left:-60px;top:70px;width:300px;height:110px"></u><u style="left:180px;top:200px;width:320px;height:120px;animation-duration:85s"></u><u style="left:-20px;top:380px;width:340px;height:120px;animation-duration:70s"></u><canvas id="fx"></canvas></div></div>' : ''}<div class="in" id="in-${id}"></div></div>`;
+  return `<!doctype html><html lang="zh-Hant-TW"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="color-scheme" content="dark"><title>NSYSU HUD</title><style>${css}</style><style id="pics"></style></head><body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">${Object.entries(icons).map(([k, v]) => `<symbol id="i-${k}" viewBox="0 0 56 56">${v}</symbol>`).join('')}</svg>
+<div id="app">${TABS.map(([id]) => panel(id)).join('')}${PAGES.map((id) => panel(id, ' page')).join('')}
+<div id="ptr"><i></i></div><div id="edge"></div>
+<header id="bar"><button id="back" data-a="back" aria-label="返回"><i>${ic('left', 21).html}</i></button><span id="bt"></span><button id="plus" data-a="add" aria-label="新增"><i>${ic('plus', 21).html}</i></button></header>
+<div id="tabs"><nav role="tablist"><i id="thumb"></i>${TABS.map(([id, name, icon]) => `<button id="t-${id}" role="tab" data-a="tab" data-to="${id}">${ic(icon, 28).html}${name}</button>`).join('')}</nav></div></div>
+<div id="dim"></div><div id="sheet" role="dialog" aria-modal="true"><div class="gr" id="grab"></div><div class="sb" id="body"></div></div><div id="toast" role="status"><div></div></div>
+<label id="hap" style="position:absolute;left:-99px;opacity:0;pointer-events:none" aria-hidden="true"><input type="checkbox" switch tabindex="-1"></label>
+<script>(function(){'use strict';var K=(${source(kit)})();var D=(${source(draw)})(K,${json(pixels)});var V=(${source(views)})(K,D);window.HUD=(${source(client)})(window,K,D,V,${json(boot)});})();</script></body></html>`;
+}
+
+module.exports = { pageHtml, json };
+}, {"./css":"src/widget/webapp/css.js","./icons":"src/widget/webapp/icons.js","./kit":"src/widget/webapp/kit.js","./draw":"src/widget/webapp/draw.js","./views":"src/widget/webapp/views.js","./client":"src/widget/webapp/client.js","../styles/rpg-loot.json":"src/widget/styles/rpg-loot.json"}],
+
+"src/widget/webapp/views.js": [function (module, exports, require) {
+'use strict';
+// What every tab, page and sheet of the dashboard looks like: (model, UI state, { now, w }) → [[key, html]].
+// client.js only touches the parts whose HTML changed. Runs inside the web view (see kit.js): K = kit(),
+// D = draw(). Moments that tick (data-t, data-bar, data-ring) are filled in by client.js.
+
+module.exports = function views(K, D) {
+  const { h, raw, ic, rel, clock, wd, md, clamp, slug, light } = K;
+  const join = (l) => l.filter(Boolean).join('・');
+  const pct = (n) => `${(clamp(n, 0, 1) * 100).toFixed(1)}%`;
+
+  // ------------------------------------------------------------ pieces
+
+  const title = (t, sub, glow) => ['title', h`${glow ? h`<div class="glow" style="--g:${glow}"></div>` : ''}<div class="lt"><p>${sub || ''}</p><h1>${t}</h1></div>`];
+  const head = (t, note, btn) => h`<div class="sh"><h2>${t}</h2>${note ? h`<small>${note}</small>` : ''}${btn || ''}</div>`;
+  const sorry = (icon, t, sub, btn) => h`<div class="card sorry">${ic(icon, 34)}<b>${t}</b>${sub ? h`<p>${sub}</p>` : ''}${btn || ''}</div>`;
+  const again = h`<button class="pill" data-a="refresh">${ic('refresh', 17)}重新抓</button>`;
+  const badge = (icon, tone, n) => h`<span class="bdg t-${tone || 'sec'}">${ic(icon, n || 21)}</span>`;
+  const bar = (p, live) => h`<span class="pb"><i ${live ? raw(`data-bar="${Number(live[0])},${Number(live[1])}" style="width:0"`) : raw(`style="width:${pct(p)}"`)}></i></span>`;
+  const seg = (n, on, buttons, cls) => h`<div class="seg ${cls || ''}" style="--n:${n}"><i style="transform:translateX(${on * 100}%)${on < 0 ? ';opacity:0' : ''}"></i>${buttons}</div>`;
+  const count = (t) => h`<b class="num" data-t="${t}">0:00</b>`;
+
+  // One line of a list. "5 天" gets a big number.
+  function row(i, now) {
+    const m = /^(約 )?(\d+) 天$/.exec(i.main);
+    const soon = i.group === 'today' && i.at > now ? rel(i.at - now) : '';
+    const right = m ? h`${m[1] ? h`<em>約 </em>` : ''}<b class="num">${m[2]}</b><em>天</em>` : h`<b class="${/^\d/.test(i.main) ? 'num' : 'w'}">${i.main}</b>`;
+    return h`<div class="it" data-row="${i.id}">${i.tick
+      ? h`<button class="ck t-${i.tone}" data-a="tick" data-id="${i.id}" aria-label="完成：${i.title}"><i>${ic('check', 17)}</i></button>`
+      : h`<span class="ck">${badge(i.icon, i.tone, 19)}</span>`}<button class="tx" data-a="item" data-id="${i.id}"><span class="ti"><b>${i.title}</b>${i.sub ? h`<small>${i.sub}</small>` : ''}</span><span class="rt t-${i.tone}">${right}${soon ? h`<small>${soon}</small>` : ''}</span></button></div>`;
+  }
+
+  // ------------------------------------------------------------ 重點
+
+  const picture = (file, cls, style) => (file ? h`<div class="${cls} pic-${slug(file)}" style="${style || ''}"></div>` : '');
+
+  function leaveCard(l) {
+    return h`<button class="lv${l.late ? ' late' : ''}" data-a="tab" data-to="class"><div><span class="w">${ic('walk', 27)}</span><span><b>${l.late ? '該出門了' : `${l.time} 出門`}</b><small>走到${l.to} ${l.minutes} 分鐘</small></span><span class="c">${count(l.late ? l.start : l.at)}<small>${l.late ? (l.exam ? '後開始' : '後上課') : '後出門'}</small></span></div><div class="way"><span>${l.from}</span><u></u><i></i><u></u><span>${l.room || l.to}・${l.begins} ${l.what}</span></div></button>`;
+  }
+
+  function ticketCard(t) {
+    return h`<button class="tk" data-a="item" data-id="${t.id}"><div class="a"><div class="h"><b>${t.train ? `高鐵 ${t.train}` : '高鐵'}</b><span>${t.day.includes('/') ? t.date : `${t.day} ${t.date}`}</span></div><div class="m"><b class="num">${t.depart}</b><span>${join([t.from, t.to]).replace('・', ' → ')}</span></div><div class="f">${t.car ? h`<span>${t.car} 車</span>` : ''}${t.seat ? h`<span>${t.seat}</span>` : ''}${t.arrive ? h`<span>${t.arrive} 到</span>` : ''}${!t.car && !t.seat && !t.arrive ? h`<span>座位沒有寫在行事曆</span>` : ''}</div></div><div class="b">${t.gone ? h`<b>開車了</b>` : h`<em>還有</em>${count(t.at)}`}</div></button>`;
+  }
+
+  function hero(m, done) {
+    const d = m.main.hero;
+    const a = m.style.art || {};
+    const g = m.main.glance;
+    const big = String(d.big || '');
+    const at = `${a.zoom ? `background-size:auto ${a.zoom * 100}%;` : ''}${a.y != null ? `background-position:50% ${a.y}%;` : ''}`;
+    return h`<div class="hero"><div class="art${a.turn ? ' turn' : ''}${m.style.look === 'wave' ? ' wave' : ''}" data-art>${/^(?:wave|metro|night)$/.test(m.style.look) ? D.scene(m.style.look, 'hero', big) : h`<div class="soft">${D.scene(m.style.look, 'hero', big)}</div>`}${picture(a.back, `pic${a.pixel ? ' px' : ''}${a.fit ? ' fit' : ''}`, at)}</div>${m.leave || m.ticket ? '' : picture(a.front, `front f-${m.style.look}${a.pixel ? ' px' : ''}`)}<div class="scrim"></div>
+<div class="lt"><p>${m.main.line}${g ? h`<span class="gl">${D.wx(g.icon, 19)}${g.temp}${g.text ? ` ${g.text}` : ''}</span>` : ''}</p><h1>重點</h1></div>${m.leave ? leaveCard(m.leave) : ''}${m.ticket ? ticketCard(m.ticket) : ''}
+<div class="hb t-${d.tone === 'sec' ? 'blue' : d.tone}" data-a="hero" role="button" style="${done ? 'opacity:.45' : ''}"><span class="tag">${ic(d.icon, 17)}${d.label}</span><div class="big${/[\u3400-\u9fff]/.test(big) ? ' cjk' : ''}">${big}${d.unit ? h`<em>${d.unit}</em>` : ''}</div><h2>${d.title}</h2>${d.place || d.when ? h`<p>${join([d.at || !d.when ? null : d.when, d.place, d.note])}</p>` : ''}${d.at || d.bar || d.p ? h`<div class="cd">${d.at ? h`${count(d.at)}<span>${d.verb}</span>` : d.bar ? h`<span style="margin:0">${d.bar}</span>` : ''}${bar(d.p, d.at && d.from ? [d.from, d.at] : null)}</div>` : ''}${d.tick ? h`<button class="okb" data-a="tick" data-id="${d.id}" data-name="${d.title}" aria-label="完成">${ic('check', 26)}</button>` : ''}</div></div>`;
+  }
+
+  function quick(m) {
+    const t = m.tools || {};
+    const s = t.study || {};
+    const f = t.food || {};
+    return h`<div class="qa"><button data-a="add">${badge('plus', 'blue', 24)}<span>新增</span></button>${s.on
+      ? h`<button data-a="page" data-to="tools"><span class="rg">${D.ring(0, { size: 40, w: 5, id: 'qr', from: '#ffc24b', to: '#ff8a00', live: `${s.from},${s.to}` })}<b>${ic('book', 16)}</b></span><span class="num" data-t="${s.to}">0:00</span></button>`
+      : h`<button data-a="study" data-n="25">${badge('timer', 'orange', 24)}<span>讀書 25 分</span></button>`}<button data-a="eat">${badge('fork', 'green', 22)}<span>${f.pick ? String(f.pick).slice(0, 6) : `${f.meal || '今晚'}吃什麼`}</span></button><button data-a="style">${badge('brush', 'pink', 22)}<span>換風格</span></button></div>`;
+  }
+
+  function main(m, s, e) {
+    const d = m.main;
+    if (!d) return [title('重點'), ['sorry', sorry('warn', '這一頁暫時畫不出來', '下拉重新抓一次資料', again)]];
+    const gone = (id) => s.gone[id] > e.now;
+    const out = [['hero', hero(m, gone(d.hero.id))], ['quick', quick(m)]];
+    if (d.error) out.push(['error', h`<div style="height:12px"></div>${sorry('warn', '讀不到行事曆', `${d.error}。到 iPhone 設定 → Scriptable，打開「行事曆」。`)}`]);
+    for (const g of d.groups) {
+      const list = g.items.filter((i) => !gone(i.id));
+      if (!list.length && g.key !== 'today') continue;
+      out.push([`g-${g.key}`, h`${head(g.name, join([g.date, list.length > 1 ? `${list.length} 項` : null]))}<div class="card flat">${list.length ? list.map((i) => row(i, e.now)) : h`<div class="it"><span class="ck">${badge('leaf', 'green', 19)}</span><span class="tx"><span class="ti"><b>今天沒有別的事</b></span></span></div>`}</div>`]);
+    }
+    return out;
+  }
+
+  // ------------------------------------------------------------ 課表
+
+  function nowCard(t) {
+    return h`<button class="card now${t.on ? ' on' : ''}${light(t.hue) ? ' lt1' : ''}" style="--c:${t.hue}" data-a="course" data-id="${t.id || ''}"><div class="r"><span class="l">${t.label}</span>${t.live ? h`<span>${count(t.on ? t.to : t.from)} ${t.verb}</span>` : h`<span>${t.start}</span>`}</div><h3>${t.name}${t.exam && t.exam !== t.name ? ` ${t.exam}` : ''}</h3><p>${join([t.place, t.changed ? '教室有改' : null, t.teacher]) || '地點沒有寫'}</p>${t.on ? bar(0, [t.from, t.to]) : h`<div style="height:10px"></div>`}<div class="k"><span>${t.start}${t.on ? '' : `–${t.end}`}</span><span>${t.on ? t.end : t.walk ? `${t.walk.from}走過去 ${t.walk.minutes} 分` : ''}</span></div></button>`;
+  }
+
+  const half = (n) => (/^[\u3400-\u9fff]{4}$/.test(n) ? h`${n.slice(0, 2)}<br>${n.slice(2)}` : n);
+
+  function grid(w, c, now) {
+    const H = 52; // points per hour
+    const y = (min) => ((min - c.from * 60) * H) / 60;
+    const t = clock(now);
+    const on = w.days.some((d) => d.key === t.key) && t.min >= c.from * 60 && t.min <= c.to * 60;
+    const height = (c.to - c.from) * H;
+    const hours = Array.from({ length: c.to - c.from + 1 }, (_, i) => c.from + i);
+    const block = (b, d) => {
+      const live = b.from <= now && now < b.to;
+      const [code, no] = String(b.room || '').split(/ (?=\d)/);
+      return h`<button class="bk${b.to <= now ? ' past' : live ? ' live' : ''}${light(b.hue) ? ' lt1' : ''}${b.exam ? ' ex' : ''}" style="--c:${b.hue};top:${y(b.s).toFixed(1)}px;height:${(((b.e - b.s) * H) / 60).toFixed(1)}px" data-a="course" data-id="${b.id}" data-day="${d.key}"><b>${half(b.name)}</b><em>${b.exam ? h`<u>${b.exam.type}</u>` : ''}${code}${no ? h`<br>${no}` : ''}</em></button>`;
+    };
+    return h`<div class="tt"><span></span>${w.days.map((d) => h`<div class="d${d.key === t.key ? ' today' : d.key < t.key ? ' past' : ''}">${d.name}<b>${d.date}</b>${d.mark === 'exam' ? h`<i></i>` : ''}</div>`)}
+<div class="ax" style="height:${height}px">${hours.map((x) => (on && Math.abs(x * 60 - t.min) < 17 ? '' : h`<span style="top:${y(x * 60)}px">${x}</span>`))}${on ? h`<span class="n" style="top:${y(t.min).toFixed(1)}px">${t.hm}</span>` : ''}</div>${w.days.map((d) => h`<div class="co${d.key === t.key ? ' today' : ''}${d.off && !d.blocks.length ? ' off' : ''}">${d.off && !d.blocks.length ? h`<span>${d.off.name || d.off.label || '沒有課'}</span>` : d.blocks.map((b) => block(b, d))}${on && d.key === t.key ? h`<i class="nl" style="top:${y(t.min).toFixed(1)}px"></i>` : ''}</div>`)}</div>`;
+  }
+
+  const dateRow = (x, right, sub, attr) => h`<${raw(attr ? `button ${attr}` : 'div')} class="dl"><span class="db"><b>${x.md}</b><small>${x.wd}</small></span><span class="ti"><b>${x.title}</b>${sub ? h`<small>${sub}</small>` : ''}</span>${right || ''}</${raw(attr ? 'button' : 'div')}>`;
+
+  function classes(m, s, e) {
+    const c = m.classes;
+    if (!c) return [title('課表'), ['sorry', sorry('cal', '課表暫時畫不出來', '下拉重新抓一次資料', again)]];
+    const out = [title('課表', c.line, c.top ? c.top.hue : '#0a84ff')];
+    if (c.term) out.push(['term', h`<div class="term">${Array.from({ length: c.term.total }, (_, i) => h`<i class="${i + 1 < c.term.week ? 'd' : i + 1 === c.term.week ? 'n' : ''}${c.term.exams.includes(i + 1) ? ' e' : ''}"></i>`)}</div>`]);
+    if (c.top) out.push(['top', nowCard(c.top)]);
+    if (c.wait) out.push(['wait', h`<div class="card wait"><div class="rg">${D.ring(c.wait.total ? c.wait.week / c.wait.total : 0, { size: 116, w: 11, id: 'wr', from: '#7cc4ff', to: '#0a84ff', track: 'rgba(255,255,255,.16)' })}<b class="num">${c.wait.days}</b></div><div><p>${c.wait.label}</p><h3>還有 ${c.wait.days} 天${c.wait.name}</h3><p>${c.wait.when}</p></div></div>`]);
+    if (c.unset) out.push(['unset', sorry('cal', '新學期課表還沒設定', '選完課，把課號給 Claude 就會更新')]);
+    const n = c.weeks.length;
+    if (n) {
+      const k = Math.min(s.week == null ? c.pick : s.week, n - 1);
+      const w = c.weeks[k];
+      out.push(['grid', h`<div class="card"><div class="wh"><div><b>${w.exam || (n > 1 ? '課表' : w.label)}</b><small>${w.range}</small></div>${n > 1 ? seg(n, k, c.weeks.map((x, i) => h`<button class="${i === k ? 'on' : ''}" data-a="week" data-n="${i}">${x.label}</button>`)) : ''}</div>${grid(w, c, e.now)}</div>`]);
+    } else if (!c.wait && !c.unset) out.push(['none', sorry('leaf', '這陣子沒有課')]);
+    if (c.exams.length) out.push(['exams', h`${head(c.pick ? '下週的考試' : '這週的考試')}<div class="card flat">${c.exams.map((x) => dateRow(x, h`<span class="x">${x.tentative ? '未確定' : ''}</span>`, join([x.when, x.place])))}</div>`]);
+    if (c.dates.length) out.push(['dates', h`${head('重要日期')}<div class="card flat">${c.dates.map((i) => row(i, e.now))}</div>`]);
+    if (c.changes.length) out.push(['changes', h`${head('課程有異動')}<div class="card flat">${c.changes.map((x) => h`<div class="it"><span class="ck">${badge('bolt', 'orange', 19)}</span><span class="tx"><span class="ti"><b>${x.text}</b><small>${x.when}</small></span></span></div>`)}</div>`]);
+    return out;
+  }
+
+  // ------------------------------------------------------------ 台股
+
+  const values = (q) => q.pts.map((p) => p[1]);
+
+  function tile(q) {
+    return h`<button class="qt ${q.dir}" data-a="stock" data-id="${q.code}"><b>${q.name}</b><span class="p">${q.price}</span><span class="c">${q.pct}${q.lim ? ` ${q.lim}` : ''}${q.chg ? h`<small>${q.chg}</small>` : ''}</span>${q.pts.length > 2 ? D.spark(values(q), { w: 180, h: 62, id: `s${q.code}`, dir: q.dir, line: 2.4 }) : h`<span style="flex:1;min-height:26px"></span>`}<div class="z">${q.at == null ? '' : h`<div class="dr"><i style="left:${pct(q.at)}"></i></div><div class="dk"><span>${q.low}</span><span>${q.high}</span></div>`}</div></button>`;
+  }
+
+  function quoteRow(q, name) {
+    if (!q) return h`<div class="qr"><span><b>${name.name}</b><small>${name.code}</small></span><span></span><span class="e"><small>沒有資料</small></span></div>`;
+    return h`<button class="qr ${q.dir}" data-a="stock" data-id="${q.code}"><span><b>${q.name}</b><small>${q.code}${q.lim ? `・${q.lim}` : ''}</small></span><span>${q.pts.length > 2 ? D.spark(values(q), { w: 64, h: 30, id: `r${q.code}`, dir: q.dir, line: 1.8, end: false, pad: 3 }) : ''}</span><span class="e"><b>${q.price}</b><span class="qp">${q.pct}</span></span></button>`;
+  }
+
+  // Deeper colour = bigger move; white text stays readable on the deepest one.
+  const heat = (t) => { const [r, g, b] = { up: [190, 36, 30], down: [22, 118, 56], flat: [70, 70, 76] }[t.dir]; const k = 0.34 + 0.66 * clamp(t.k, 0, 1); return `rgb(${[r, g, b].map((v, i) => Math.round([30, 30, 33][i] * (1 - k) + v * k)).join(',')})`; };
+
+  function stocks(m) {
+    const s = m.stocks;
+    const flow = s && s.tiles[0] && s.quotes[s.tiles[0]] ? s.quotes[s.tiles[0]].dir : 'flat';
+    const out = [title('台股', s ? s.status : '', { up: '#ff453a', down: '#30d158', flat: '#5b6b85' }[flow])];
+    if (!s) return [...out, ['sorry', sorry('chart', '台股暫時畫不出來', '', again)]];
+    if (!s.ok || !Object.keys(s.quotes).length) out.push(['sorry', sorry('chart', '抓不到台股報價', s.error || '等一下再試一次', again)]);
+    else {
+      if (s.tiles.length) out.push(['tiles', h`<div class="q2">${s.tiles.map((c) => tile(s.quotes[c]))}</div>`]);
+      if (s.themes.length) out.push(['themes', h`${head('題材', s.waiting ? '開盤後才有漲跌' : '顏色越深，漲跌越多')}<div class="heat">${s.themes.map((t, i) => h`<button class="${i < 2 || s.themes.length < 3 ? 'w3' : ''}" style="background:${heat(t)}" data-a="theme" data-n="${i}"><b>${t.name}</b><span><span class="num">${t.pct}</span>${t.lead ? h`<small>${t.lead}</small>` : ''}</span></button>`)}</div>`]);
+      const side = (t, l) => h`<div><h4>${t}</h4>${l.map((c) => s.quotes[c]).filter(Boolean).map((q) => h`<button class="${q.dir}" data-a="stock" data-id="${q.code}"><span>${q.name}</span><span>${q.pct}</span></button>`)}</div>`;
+      if (s.up.length || s.down.length) out.push(['movers', h`<div class="mv">${s.up.length ? side('漲最多', s.up) : ''}${s.down.length ? side('跌最多', s.down) : ''}</div>`]);
+    }
+    if (s.dates.length) out.push(['dates', h`${head('台股日程')}<div class="card flat">${s.dates.map((d) => dateRow({ ...d, title: d.title }, h`<span class="x">${d.left}</span>`, h`${d.us ? h`<span class="us">美股</span>` : ''}${d.note || (d.us ? '' : '台股')}`))}</div>`]);
+    out.push(['note', h`<p class="note">紅漲綠跌。報價來自證交所基本市況報導，只供參考。</p>`]);
+    return out;
+  }
+
+  // ------------------------------------------------------------ 天氣
+
+  const hourText = (x) => h`<b>${x.day} ${x.h}:00</b><span>${Math.round(x.t)}°${x.text ? `・${x.text}` : ''}・降雨 ${x.pop}%${x.uv != null ? `・UV ${x.uv}` : ''}</span>`;
+
+  function weather(m, s, e) {
+    const w = m.weather;
+    if (!w || !w.ok) return [title('天氣', w ? w.place : ''), ['sorry', sorry('cloudsun', '抓不到天氣', (w && w.error) || '等一下再試一次', again)]];
+    const out = [title('天氣', join([w.place, w.stale ? `${w.updated}，還沒更新` : w.updated]))];
+    const n = w.now;
+    if (n) out.push(['now', h`<div class="wn"><div><div class="t">${n.temp}</div><p>${n.text || '—'}</p><small>${join([n.feels, w.span ? `${w.span.lo}–${w.span.hi}°` : null])}</small></div>${D.wx(n.icon, 128)}</div>`]);
+    if (w.umbrella) out.push(['umbrella', h`<div class="card um${w.umbrella.need ? ' need' : ''}">${badge('umbrella', '', 26)}<div><b>${w.umbrella.title}</b><small>${w.umbrella.sub}</small></div></div>`]);
+    if (w.hours.length > 3) {
+      const pop = Math.max(...w.hours.map((x) => x.pop));
+      const uv = Math.max(...w.hours.map((x) => x.uv || 0));
+      const at = w.hours.find((x) => (x.uv || 0) === uv);
+      out.push(['hours', h`<div class="card"><div class="rd"><b>接下來 24 小時</b><span>手指滑過看每小時</span></div><div class="plot" data-plot="hours">${D.dayChart(w.hours, Math.min(e.w, 640) - 64)}</div><div class="lg"><span><i></i>降雨機率，最高 ${pop}%</span>${uv >= 1 ? h`<span><i class="u"></i>UV 最高 ${uv}（${at.h} 點）</span>` : ''}</div></div>`]);
+    }
+    if (w.sunset) {
+      const x = w.sunset;
+      out.push(['sunset', h`<div class="card ss"><div class="r"><div><small>${x.day}的夕陽</small><div class="s">${x.score}<em>分</em></div><p>${x.label}</p><small>${join([x.reason, x.time ? `${x.time} 日落` : null])}</small></div>${x.days.length > 1 ? h`<div class="bars">${x.days.map((d, i) => h`<div class="${i ? '' : 'on'}"><b>${d.score}</b><i style="height:${Math.round(8 + d.score * 0.62)}px"></i>${d.name.replace(/^週/, '')}</div>`)}</div>` : ''}</div></div>`]);
+    }
+    if (w.days.length > 2) {
+      const lo = Math.min(...w.days.map((d) => d.lo));
+      const hi = Math.max(...w.days.map((d) => d.hi));
+      const at = (v) => (hi === lo ? 0 : (v - lo) / (hi - lo));
+      out.push(['days', h`<div class="card"><h4>${ic('cal', 17)}接下來幾天</h4>${w.days.map((d) => h`<div class="fd"><span>${d.name}</span>${D.wx(d.icon, 30)}<small>${d.pop >= 20 ? `${d.pop}%` : ''}</small><span class="num cool">${d.lo}°</span><span class="tr"><i style="left:${pct(at(d.lo))};right:${pct(1 - at(d.hi))}"></i></span><span class="num">${d.hi}°</span></div>`)}</div>`]);
+    } else if (w.tomorrow) {
+      const t = w.tomorrow;
+      out.push(['days', h`<div class="card um">${D.wx(t.icon, 46)}<div><b>明天 ${t.lo == null ? '' : `${t.lo}–${t.hi}°`}</b><small>${join([t.text, t.pop == null ? null : `降雨 ${t.pop}%`, t.uv == null ? null : `UV ${t.uv}`])}</small></div></div>`]);
+    }
+    const a = w.air;
+    const x = w.sun;
+    if (a || x) {
+      out.push(['pair', h`<div class="w2">${a ? h`<div class="card aq"><h4>${ic('leaf', 17)}空氣品質</h4><b>${a.aqi}</b><p>${a.label}</p><div class="g"><i style="left:${pct(clamp(a.aqi / 300, 0.03, 0.97))}"></i></div><small>${join([a.pm == null ? null : `PM2.5 ${a.pm}`, a.peak])}${a.pm != null || a.peak ? '。' : ''}模式推估，不是測站實測</small></div>` : ''}${x ? h`<div class="card"><h4>${ic('sunset', 17)}${x.next}</h4><div class="sn"><span><b data-t="${x.nextAt}">0:00</b>後${x.next}</span></div>${D.arc(x.up ? clamp((e.now - x.from) / (x.to - x.from), 0, 1) : null, 140)}<div class="sn" style="font-size:13px;margin-top:-6px"><span>${x.rise}</span><span>${x.set}</span></div></div>` : ''}</div>`]);
+    }
+    if (w.sunshine || w.plan) out.push(['tips', h`<div class="card" style="display:grid;gap:12px">${w.sunshine ? h`<div class="um">${badge('sunset', '', 25)}<div><small>${w.sunshine.text}</small></div></div>` : ''}${w.plan ? h`<div class="um">${badge('bell', '', 23)}<div><small>${w.plan}</small></div></div>` : ''}</div>`]);
+    return out;
+  }
+
+  // ------------------------------------------------------------ 更多
+
+  const box = (icon, color) => h`<span class="g" style="--gc:${color}">${ic(icon, 23)}</span>`;
+  const RED = 'linear-gradient(#ff6b5e,#e8352b)';
+  const GREEN = 'linear-gradient(#4fe07f,#1fae4c)';
+  const BLUE = 'linear-gradient(#4aa5ff,#0a72e8)';
+  const ORANGE = 'linear-gradient(#ffb84a,#f58400)';
+  const GRAY = 'linear-gradient(#9a9aa1,#636369)';
+  const VIOLET = 'linear-gradient(#a78bff,#6a45e8)';
+
+  function more(m) {
+    const n = m.notices || { due: [], fresh: 0 };
+    const a = m.activities || { list: [] };
+    const t = m.tools || {};
+    const next = a.list.find((x) => !x.clash && !x.full && !x.no);
+    const study = t.study || {};
+    const g = t.game || {};
+    const lines = [...(n.due || []).slice(0, 2).map((x) => [x.md, `${x.title} 截止`]), ...(n.list || []).filter((x) => x.fresh).map((x) => ['新的', x.title, true])].slice(0, 3);
+    const top = Math.max(30, ...(study.week || []).map((d) => d.min));
+    return [title('更多', '', '#7d7aff'), ['cards', h`<div class="mo"><button class="wide" data-a="page" data-to="notices"><span class="top">${box('mega', RED)}${n.fresh ? h`<span class="n">${n.fresh}</span>` : ''}</span><h3>公告</h3>${lines.length ? lines.map(([k, t, f]) => h`<span class="ln"><b class="${f ? 'f' : ''}">${k}</b><span>${t}</span></span>`) : h`<p>${n.text || '沒有新的，也沒有快截止的'}</p>`}</button>
+<button data-a="page" data-to="acts">${box('people', BLUE)}<h3>活動</h3><p>${next ? `${next.md}（${next.wd}）${next.name}` : a.ok ? '這兩週沒有場次' : '暫時抓不到'}</p></button><button data-a="page" data-to="bikes">${box('bike', GREEN)}<h3>單車</h3><p>打開看即時車數</p></button>
+<button class="wide" data-a="page" data-to="tools"><span class="top">${box('timer', ORANGE)}${study.on ? h`<span class="num" style="font-size:24px;font-weight:700" data-t="${study.to}">0:00</span>` : h`<span class="mini">${(study.week || []).map((d) => h`<i class="${d.today ? 'on' : ''}" style="height:${Math.round((d.min / top) * 40)}px"></i>`)}</span>`}</span><h3>工具</h3><p>${join([study.today ? `今天讀了 ${study.today} 分` : '讀書計時', '今晚吃什麼', `打王記分 Lv.${g.level || 1}`])}</p></button><button class="wide low" data-a="page" data-to="settings">${box('gear', GRAY)}<span class="ti"><h3>設定</h3><p>${m.style.name ? `今天的風格：${m.style.name}` : '風格、通知、走路時間'}</p></span>${ic('right', 20)}</button></div>`]];
+  }
+
+  function notices(m, s) {
+    const n = m.notices;
+    if (!n || !n.ok) return [title('公告'), ['sorry', sorry('mega', (n && n.text) || '公告暫時抓不到', '', again)]];
+    const q = String(s.q || '').trim().toLowerCase();
+    const hit = (x) => !q || `${x.full} ${x.from}`.toLowerCase().includes(q);
+    const line = (x) => h`<button class="dl pl nt" data-a="open" data-url="${x.url || ''}">${x.fresh ? h`<i class="dotn"></i>` : h`<i class="o"></i>`}<span class="ti"><b>${x.title}</b><small>${join([x.from, x.date])}</small></span>${x.due ? h`<span class="x">${x.due} 截止</span>` : x.fresh ? h`<span class="x new">新的</span>` : ''}</button>`;
+    const due = n.due.filter(hit);
+    const list = n.list.filter(hit);
+    const hidden = n.hidden.filter(hit);
+    const out = [title('公告', join([n.checked])), ['find', h`<label class="find">${ic('search', 20)}<input id="q" type="search" enterkeyhint="search" autocomplete="off" autocorrect="off" placeholder="找公告" aria-label="找公告"></label>`]];
+    if (n.errors.length && !q) out.push(['errors', h`<p class="note">${n.errors.join('；')}</p>`]);
+    if (due.length) out.push(['due', h`${head('快截止')}<div class="card flat">${due.map((x) => h`<button class="dl nt" data-a="open" data-url="${x.url || ''}"><span class="db${x.hot ? ' hot' : ''}"><b>${x.md}</b><small>${x.wd}</small></span><span class="ti"><b>${x.title}</b><small>${x.from}</small></span><span class="x${x.hot ? ' hot' : ''}">${x.left}</span></button>`)}</div>`]);
+    out.push(['list', list.length ? h`${head(q ? '找到的公告' : '全部', `${list.length} 則`)}<div class="card flat">${list.slice(0, s.all ? 200 : 40).map(line)}${list.length > 40 && !s.all ? h`<button class="li blue no" data-a="all"><span class="ti"><b>再看 ${list.length - 40} 則</b></span></button>` : ''}</div>` : sorry('search', q ? '找不到這個詞' : '目前沒有公告')]);
+    if (hidden.length) out.push(['hidden', h`${head('收起來的', `${hidden.length} 則`, h`<button data-a="hidden">${s.hidden || q ? '收合' : '展開'}</button>`)}${s.hidden || q ? h`<div class="card flat">${hidden.map(line)}</div>` : h`<p class="note" style="margin-top:0">碩博士班、替代役、徵才這類，不通知也不放在小工具上。</p>`}`]);
+    return out;
+  }
+
+  function acts(m) {
+    const a = m.activities;
+    if (!a || !a.ok) return [title('活動'), ['sorry', sorry('people', '活動暫時抓不到', '', again)]];
+    const out = [title('活動', 'EEARS，接下來 14 天')];
+    if (a.opening) out.push(['opening', h`<button class="card um" style="width:calc(100% - 32px);background:linear-gradient(150deg,#7a4a00,#3a2300)" data-a="open" data-url="${a.url || ''}">${badge('bell', 'orange', 24)}<div><b>${a.opening.when} 開放預約</b><small>${a.opening.name}，${a.opening.slot}</small></div></button>`]);
+    out.push(['list', a.list.length ? h`<div class="card flat">${a.list.map((x) => dateRow({ md: x.md, wd: x.wd, title: x.name }, x.spots ? h`<span class="x${x.few ? ' hot' : ''}">${x.spots}</span>` : '', h`${join([x.time, x.place])}${x.no || x.clash || x.opens ? h`<br><span${raw(x.no || x.clash ? '' : ' style="color:#ffb340"')}>${x.no ? '這次不去' : x.clash ? `跟「${x.clash}」衝堂` : x.opens}</span>` : ''}`, a.url ? `data-a="open" data-url="${K.esc(a.url)}"${x.clash || x.full || x.no ? ' style="opacity:.5"' : ''}` : ''))}</div>` : sorry('leaf', '這兩週沒有場次')]);
+    out.push(['note', h`<p class="note">點一下打開預約網站。跟上課衝堂或額滿的會變淡。</p>`]);
+    return out;
+  }
+
+  function bikes(m, s) {
+    const b = s.bikes;
+    const out = [title('單車', s.busy.bikes ? '正在抓即時車數…' : b ? b.updated : '')];
+    if (!b) return [...out, ['wait', sorry('bike', s.busy.bikes ? '抓資料中' : '還沒有資料', '全台資料約 6 MB，用行動網路會慢一點')]];
+    if (b.error) out.push(['error', h`<p class="note" style="margin-bottom:10px">抓不到最新的：${b.error}</p>`]);
+    out.push(['list', b.list.length ? h`<div class="card flat">${b.list.map((x) => h`<div class="bi${x.stale || x.closed ? ' old' : x.bikes != null && x.bikes <= 2 ? ' low' : ''}"><div class="n">${x.bikes == null ? '—' : x.bikes}<small>可借</small></div><div><b>${x.star ? h`<u>★</u>` : ''}${x.name}</b>${x.total ? bar((x.bikes || 0) / x.total) : ''}</div><small>${x.closed ? '暫停' : x.docks == null ? '' : `可還 ${x.docks}`}${x.time ? h`<br>${x.time}` : ''}</small></div>`)}</div>` : sorry('bike', '沒有站點資料')]);
+    out.push(['again', h`<div style="padding:4px 16px 0"><button class="btn" data-a="bikes" ${s.busy.bikes ? raw('disabled') : ''}>${ic('refresh', 19)}重新抓</button></div>`]);
+    return out;
+  }
+
+  // ------------------------------------------------------------ 工具
+
+  function foodCard(m, s) {
+    const f = (m.tools || {}).food || { list: [] };
+    const n = (s.foods || f.list).length;
+    return h`<div class="card fo"><small>${f.meal || '今晚'}吃</small><div class="pick" data-pick>${f.pick || (n ? '還沒抽' : '清單是空的')}</div><div class="btns" style="margin-top:8px"><button class="btn" data-a="food" ${n ? '' : raw('disabled')}>${f.pick ? '再抽一次' : '抽一個'}</button><button class="btn" data-a="foods">清單（${n}）</button></div></div>`;
+  }
+
+  function tools(m, s) {
+    const t = m.tools;
+    if (!t) return [title('工具'), ['sorry', sorry('timer', '工具暫時畫不出來', '', again)]];
+    const y = t.study;
+    const g = t.game;
+    const top = Math.max(60, ...y.week.map((d) => d.min));
+    const k = Math.max(0, y.lengths.indexOf(s.len));
+    const face = y.on ? h`<div class="num" data-t="${y.to}">0:00</div><small>${y.min} 分鐘</small>` : h`<div class="num">${y.lengths[k]}:00</div><small>今天 ${y.today} 分</small>`;
+    return [title('工具', '', '#ff9f0a'),
+      ['study', h`<div class="card sy"><div class="rg">${D.ring(0, { size: 216, w: 15, id: 'sr', from: '#ffc24b', to: '#ff7a00', track: 'rgba(255,159,10,.2)', live: y.on ? `${y.from},${y.to}` : null })}<div>${face}</div></div>${y.on ? '' : h`<div style="width:100%;margin-top:18px">${seg(y.lengths.length, k, y.lengths.map((n, i) => h`<button class="${i === k ? 'on' : ''}" data-a="len" data-n="${n}">${n} 分鐘</button>`))}</div>`}<div class="btns">${y.on ? h`<button class="btn" data-a="stop">${ic('stop', 18)}結束</button>` : h`<button class="btn main" data-a="study">${ic('play', 18)}開始讀書</button>`}</div></div>`],
+      ['week', h`<div class="card"><div class="wt"><b>這 7 天</b><small>共 ${y.sum} 分鐘</small></div><div class="wb">${y.week.map((d) => h`<div class="${d.today ? 'on' : ''}">${d.min ? h`<b>${d.min}</b>` : ''}<i style="height:${Math.round((d.min / top) * 58)}px"></i>${d.day}</div>`)}</div></div>`],
+      ['food', foodCard(m, s)],
+      ['game', h`<div class="card ga"><div class="r"><span class="lv1">Lv.${g.level}</span><div class="xp">${bar(g.have / g.need)}<small>${g.have}/${g.need}</small></div><span class="fl">${D.pixel('flame', 24)}<span><b>${g.streak}</b> 天</span></span></div><div class="lo">${g.chest ? h`<div class="q">${D.pixel('chest', 44)}<small>${g.chest.left}打開</small></div>` : ''}${g.loot.map((l) => h`<div>${D.pixel(l.item, 44)}<b>${l.label}</b><small>${l.name}</small></div>`)}${!g.chest && !g.loot.length ? h`<div class="e">${D.pixel('chest', 44)}<small>還沒有寶物</small></div>` : ''}</div></div>`],
+      ['note', h`<p class="note">完成事情和讀書會加經驗值，考完一科掉一件寶物。${g.best > 1 ? `最長連續 ${g.best} 天。` : ''}</p>`]];
+  }
+
+  // ------------------------------------------------------------ 設定
+
+  const sw = (on) => h`<span class="sw${on ? ' on' : ''}"></span>`;
+  const toggle = (attr, on, t, sub, icon) => h`<button class="li${icon ? '' : ' no'}" role="switch" aria-checked="${String(!!on)}" ${raw(attr)}>${icon || ''}<span class="ti"><b>${t}</b>${sub ? h`<small>${sub}</small>` : ''}</span>${sw(on)}</button>`;
+  const link = (attr, t, sub) => h`<button class="li blue no" ${raw(attr)}><span class="ti"><b>${t}</b>${sub ? h`<small>${sub}</small>` : ''}</span></button>`;
+  const si = (icon, color) => h`<span class="g" style="--gc:${color}">${ic(icon, 20)}</span>`;
+
+  function settings(m, s) {
+    const d = m.settings;
+    const st = m.style;
+    if (!d) return [title('設定'), ['sorry', sorry('gear', '設定暫時畫不出來', '', again)]];
+    const flag = (k) => (k in s.sw ? s.sw[k] : d.flags[k]);
+    const on = (k, v) => (k in s.sw ? s.sw[k] : v);
+    const thumb = (x) => h`<button data-a="preview" data-id="${x.id}" class="${x.id === st.id ? 'on' : ''}" aria-label="預覽${x.name}"><span>${D.scene(x.id, `t-${x.id}`, '09:10')}</span>${x.name}</button>`;
+    const min = (b) => (b.id in s.walk ? s.walk[b.id] : b.min);
+    const step = (b) => h`<div class="li no"><span class="ti"><b>${b.name}</b><small>${b.code}</small></span><span class="sp"><button data-a="step" data-id="${b.id}" data-n="-1" aria-label="${b.name}少一分鐘">${ic('minus', 18)}</button><b>${min(b)} 分</b><button data-a="step" data-id="${b.id}" data-n="1" aria-label="${b.name}多一分鐘">${ic('plus', 18)}</button></span></div>`;
+    const mine = d.walk.filter((b) => b.mine);
+    const rest = d.walk.filter((b) => !b.mine);
+    const dorm = d.dorm ? Math.max(0, d.dorm.list.findIndex((x) => x.id === (s.dorm || d.dorm.id))) : 0;
+    const icons = { leave: ['walk', ORANGE], sunset: ['sunset', 'linear-gradient(#ff9a5a,#d8456f)'], close: ['chart', RED], word: ['cloudsun', BLUE], select: ['book', GREEN] };
+    return [title('設定'),
+      ['style', h`${head('今天的風格', join([st.name, { 考試: '因為要考試', 下雨: '因為下雨', 節日: '因為是節日' }[st.reason]]))}<div class="card"><div class="sg">${st.list.map(thumb)}</div><div class="btns"><button class="btn" data-a="style">${ic('brush', 19)}換下一套</button></div></div>`],
+      ['special', h`${head('特別版', '點一下看大圖')}<div class="card"><div class="sg">${st.extra.map(thumb)}</div><div class="btns"><button class="btn" data-a="preview" data-id="medium">中尺寸</button><button class="btn" data-a="preview" data-id="small">小尺寸</button></div></div><div class="card flat">${toggle('data-a="sw" data-k="autoStyle"', on('autoStyle', d.auto), '風格跟著天氣或考試換', '下雨、考試前、節日會先換成那一套', si('brush', VIOLET))}${toggle('data-a="sw" data-k="ticket"', on('ticket', d.ticket), '高鐵車票畫面', '開車前一天換成車票', si('tram', ORANGE))}</div>`],
+      ['notify', h`${head('通知')}<div class="card flat">${d.muted ? h`<div class="li"><span class="g" style="--gc:${RED}">${ic('warn', 20)}</span><span class="ti"><b>通知沒有打開</b><small>到 iPhone 設定 → Scriptable → 通知，打開才收得到</small></span></div>` : ''}${d.switches.map((x) => toggle(`data-a="sw" data-k="${x.key}"`, on(x.key, x.on), x.name, x.sub, si(...(icons[x.key] || ['bell', GRAY]))))}</div>`],
+      ['walk', h`${head('走路時間')}<div class="card">${d.dorm ? seg(d.dorm.list.length, dorm, d.dorm.list.map((x, i) => h`<button class="${i === dorm ? 'on' : ''}" data-a="dorm" data-id="${x.id}">${x.name}</button>`)) : ''}<div style="margin:8px -16px -14px">${mine.map(step)}${s.moreWalk ? rest.map(step) : ''}${rest.length ? link('data-a="walks"', s.moreWalk ? '收合' : `其他 ${rest.length} 棟`) : ''}</div></div>`],
+      ['phone', h`${head('小工具和 App')}<div class="card flat">${toggle('data-a="flag" data-k="remindersOn"', flag('remindersOn'), 'iPhone 提醒事項', '到期的會出現在「重點」，按圓圈就完成', si('tick', BLUE))}${toggle('data-a="flag" data-k="locationOn"', flag('locationOn'), '放假時天氣跟著我走', '寒暑假才用大概位置查天氣', si('loc', GREEN))}${toggle('data-a="flag" data-k="tapOpensApp"', flag('tapOpensApp'), '小工具按鈕改成打開 App', '按了沒反應時再打開', si('phone', GRAY))}${toggle('data-a="flag" data-k="classicLarge"', flag('classicLarge'), '大尺寸改回原本的版面', '不想每天換風格的時候', si('grid', GRAY))}${toggle('data-a="flag" data-k="classicApp"', flag('classicApp'), 'App 改回舊的清單', '下次打開 App 時生效', si('doc', GRAY))}</div>`],
+      ['do', h`${head('資料')}<div class="card flat">${link('data-a="siri"', '用 Siri 新增考試', '說一句話就寫進行事曆')}${link('data-a="refresh"', s.busy.refresh ? '正在抓…' : '重新抓資料')}${link('data-a="update"', s.busy.update ? '正在更新…' : '立即更新主程式與設定', '平常一天自動檢查一次')}${d.done ? link('data-a="clear"', `恢復已完成的 ${d.done} 項`, '只影響小工具，不會動到 iPhone 提醒事項') : ''}</div>`],
+      ['status', h`${head('大尺寸小工具')}<div class="card um">${badge(d.status.bad ? 'warn' : 'check', d.status.bad ? 'orange' : 'green', 22)}<div class="sel"><b>${d.status.title}</b><small>${d.status.sub}</small></div></div>`],
+      ['version', h`<p class="note sel">NSYSU HUD ${d.version}${d.builtin ? h`<br>${d.builtin}` : ''}</p>`]];
+  }
+
+  // ------------------------------------------------------------ sheets: (model, state, env) → { title, parts }
+
+  const kv = (rows) => h`<dl class="kv">${rows.map(([k, v]) => h`<div><dt>${k}</dt><dd class="sel">${v}</dd></div>`)}</dl>`;
+
+  const sheet = {
+    item(m, i) {
+      return { title: h`${i.title}`, icon: badge(i.icon, i.tone, 21), parts: [['kv', h`<div class="card" style="padding:4px 16px">${kv(i.rows)}</div>`], ['notes', i.notes ? h`<div class="card"><p class="ntx sel">${i.notes}</p></div>` : ''], ['do', i.url || i.tick || i.go === 'stocks' ? h`<div class="btns" style="margin-top:4px">${i.url ? h`<button class="btn${i.tick ? '' : ' main'}" data-a="open" data-url="${i.url}">${ic('arrowup', 18)}打開網頁</button>` : ''}${i.tick ? h`<button class="btn main" data-a="tick" data-id="${i.id}" data-name="${i.title}">${ic('check', 19)}標成完成</button>` : ''}</div>` : '']] };
+    },
+    course(m, c) {
+      return { title: h`${c.name}${c.en ? h`<small>${c.en}</small>` : ''}`, parts: [
+        ['hd', h`<div class="hd" style="--c:${c.hue}"><b>${c.room || '教室沒有寫'}</b><p>${c.was ? `教室有改，原本在 ${c.was}` : c.walk ? `${c.walk.to}，${c.walk.from}走過去 ${c.walk.minutes} 分鐘` : ''}</p></div>`],
+        ['kv', h`<div class="card" style="padding:4px 16px">${kv([['時間', join([c.when, c.periods])], ['老師', c.teacher], ['課號', c.id], ...c.exams.map((x) => ['考試', h`${x.title}<br><small style="color:var(--sec)">${x.when}，${x.left}</small>`])].filter((r) => r[1]))}</div>`],
+        ['do', h`<div class="btns" style="margin-top:4px"><button class="btn main" data-a="add" data-course="${c.id}">${ic('plus', 20)}新增考試或作業</button></div>`]] };
+    },
+    stock(m, q) {
+      const v = values(q);
+      return { title: h`${q.name}<small>${q.code === 't00' ? '台股大盤' : q.code}</small>`, parts: [
+        ['p', h`<div class="${q.dir}"><div class="num" style="font-size:44px;font-weight:700;line-height:1.1;letter-spacing:-1.200px">${q.price}</div><div class="num" style="font-size:19px;font-weight:600;color:var(--q)">${join([`${q.pct}${q.chg ? `（${q.chg}）` : ''}`, q.lim, q.src])}</div></div>`],
+        ['plot', v.length > 2 ? h`<div class="rd" style="margin:12px 0 0"><b>最近 ${v.length} 個交易日</b><span>收盤價</span></div><div class="plot" data-plot="${q.code}" style="margin:0 -16px">${D.spark(v, { w: 400, h: 170, id: 'big', dir: q.dir, line: 2.6, pad: 16, dots: v.length < 22, stretch: false })}<div class="pc"><i></i></div></div>` : h`<p class="note" style="margin:14px 0 0">手機收集三天以上的收盤價之後，這裡會有走勢圖。</p>`],
+        ['st', h`<div class="card" style="margin-top:14px"><div class="st" style="margin:0">${[['開盤', q.open], ['最高', q.high], ['最低', q.low], ['昨收', q.prev], ['成交量', q.vol], ['這週', q.week]].filter((x) => x[1]).map(([k, x]) => h`<div>${k}<b>${x}</b></div>`)}</div></div>`]] };
+    },
+    theme(m, t) {
+      return { title: h`${t.name}<small>平均 ${t.pct}</small>`, parts: [['list', h`<div class="card flat">${t.stocks.map((x) => quoteRow(m.stocks.quotes[x.code], x))}</div>`]] };
+    },
+    eat(m, _, s) { return { title: '吃什麼', parts: [['food', foodCard(m, s)]] }; },
+    foods(m, _, s) {
+      const f = m.tools.food;
+      const list = s.foods || f.list;
+      return { title: h`吃什麼清單<small>${list.length} 家</small>`, parts: [
+        ['new', h`<form data-form="food"><label class="fld">${ic('plus', 20)}<input id="f-food" type="text" maxlength="20" enterkeyhint="done" autocomplete="off" placeholder="加一家"></label></form><div style="height:12px"></div>`],
+        ['list', list.length ? h`<div class="card flat">${list.map((x) => h`<div class="li no"><span class="ti"><b>${x}</b></span><button class="cl" style="color:#ff7a70;padding:8px;margin:-4px -6px" data-a="fooddel" data-id="${x}" aria-label="刪掉${x}">${ic('trash', 21)}</button></div>`)}</div>` : ''],
+        ['reset', f.own || s.foods ? h`<button class="btn" style="width:100%" data-a="foodreset">換回原本的清單</button>` : '']] };
+    },
+    siri() {
+      const one = (t) => h`<li><span>${t}</span></li>`;
+      return { title: '用 Siri 新增', parts: [['steps', h`<div class="card" style="padding:5px 16px"><ol class="steps">${[h`打開「捷徑」App，按右上角 ＋，名稱取「新增考試」`, h`加入「聽寫文字」，語言選中文（台灣）`, h`加入 Scriptable 的「執行工序指令」，選 NSYSU HUD`, h`參數選「聽寫的文字」，按完成`].map(one)}</ol></div><div class="card"><p class="ntx">說「嘿 Siri，新增考試」，再說「微積分小考，下週三早上十點」。</p></div>`]] };
+    },
+    add(m, f) {
+      const c = m.courses[f.course];
+      const t = m.add;
+      const hue = c ? c.hue : '#8e8e93';
+      const types = ['考試', '小考', '作業', '報告'];
+      const known = types.includes(f.type) ? f.type : /考/.test(f.type || '') ? '考試' : null;
+      const k = types.indexOf(known);
+      const other = f.key && !t.days.includes(f.key);
+      const word = (key, i) => ['今天', '明天', '後天'][i] || `週${wd(key)}`;
+      const held = f.course && t.held[f.course] ? t.held[f.course] : [];
+      const inClass = c && f.key && c.start && new Date(`${f.key}T00:00:00Z`).getUTCDay() === c.wd;
+      const g = f.draft;
+      const pill = (id, label) => h`<button class="chip${f.mode === id ? ' on' : ''}" style="--c:${f.mode === id ? '#0a84ff' : '#8e8e93'}" data-a="mode" data-id="${id}">${label}</button>`;
+      return { title: '新增', parts: [
+        ['text', h`<label class="fld mag">${ic('spark', 22)}<input id="f-text" data-f="text" type="text" enterkeyhint="done" autocomplete="off" autocorrect="off" placeholder="直接打：微積分小考 下週三 10 點"></label>`],
+        ['course', h`<h4>科目</h4><div class="chips">${t.order.map((id) => m.courses[id]).filter(Boolean).map((x) => h`<button class="chip${f.course === x.id ? ' on' : ''}${light(x.hue) ? ' lt1' : ''}" style="--c:${x.hue}" data-a="subject" data-id="${x.id}">${x.short}</button>`)}<button class="chip${f.course === 'other' ? ' on' : ''}" data-a="subject" data-id="other">其他</button></div>`],
+        ['name', f.course === 'other' ? h`<label class="fld">${ic('pencil', 20)}<input id="f-name" data-f="name" type="text" enterkeyhint="done" autocomplete="off" placeholder="名稱，例如：健康檢查"></label>` : ''],
+        ['type', h`<h4>類型</h4>${seg(4, k, types.map((x) => h`<button class="${x === known ? 'on' : ''}" data-a="type" data-id="${x}">${x}</button>`))}`],
+        ['date', h`<h4>日期</h4><div class="strip" style="--c:${hue}">${t.days.map((key, i) => h`<button class="${key === f.key ? 'on' : /[六日]/.test(wd(key)) ? 'we' : ''}" data-a="date" data-id="${key}">${word(key, i)}${key.slice(8) === '01' || i === 0 ? h`<b class="s">${md(key)}</b>` : h`<b>${Number(key.slice(8))}</b>`}${held.includes(key) ? h`<i></i>` : ''}</button>`)}<label class="${other ? 'on' : ''}">${other ? h`${`週${wd(f.key)}`}<b class="s">${md(f.key)}</b>` : h`${ic('cal', 24)}其他`}<input type="date" data-f="key" min="${t.days[0] || ''}" aria-label="選其他日期"></label></div>`],
+        ['time', h`<h4>時間</h4><div class="tms">${inClass ? pill('class', `上課時間 ${c.start}`) : ''}${pill('all', '全天')}${f.mode === 'set' ? '' : pill('set', '選時間')}</div>${f.mode === 'set' ? h`<div class="tms" style="margin-top:8px"><label class="fld">從<input type="time" id="f-time" data-f="time" aria-label="開始時間"></label><label class="fld">到<input type="time" id="f-end" data-f="end" aria-label="結束時間"></label></div>` : ''}`],
+        ['place', h`<label class="fld">${ic('pin', 20)}<input id="f-place" data-f="place" type="text" enterkeyhint="done" autocomplete="off" placeholder="${inClass && known !== '作業' && c.room ? c.room : '地點，可以不填'}"></label>`],
+        ['say', h`<div class="say" style="--c:${c ? c.hue : '#0a84ff'}"><i></i>${g && g.ok ? h`<div><b>${md(g.key)}（${wd(g.key)}）${g.allDay ? '全天' : `${g.time}${g.endTime && g.endTime !== g.time ? `–${g.endTime}` : ''}`}</b><small>${join([g.title, g.place])}</small></div>` : h`<span class="q">${!f.course ? '選科目，或在上面直接打' : f.course === 'other' && !f.name ? '打一個名稱' : !f.key ? '選一個日期' : '…'}</span>`}</div>`],
+        ['go', h`<div class="go"><button class="btn main" style="width:100%" data-a="save" ${g && g.ok && !f.busy ? '' : raw('disabled')}>${f.busy ? '寫進去…' : '加進行事曆'}</button></div>`]] };
+    },
+  };
+
+  return { panels: { main, class: classes, stocks, weather, more, notices, acts, bikes, tools, settings }, sheet, hourText, row, quoteRow };
+};
 }, {}],
 
 "src/widget/word.js": [function (module, exports, require) {

@@ -12,6 +12,7 @@
     "build": "node scripts/build.js",
     "preview": "node scripts/preview.js",
     "preview:html": "node scripts/preview-html.js",
+    "preview:app": "node scripts/preview-app.js",
     "data": "node scripts/data-job.js"
   }
 }
