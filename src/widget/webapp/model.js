@@ -95,7 +95,8 @@ function itemOf(i, ctx, raw) {
   else if (i.tentative) main = '未定';
   else if (!i.time && i.kind === 'notice') main = '截止';
   else if (!i.time && (i.kind === 'todo' || i.kind === 'deadline')) main = group === 'today' ? '今天內' : '明天內';
-  const when = group === 'later' && !running ? `${i.dateText}${i.time ? ` ${i.time}` : ''}` : null;
+  const date = i.dateText || T.mdw(i.key);
+  const when = group === 'later' && !running ? `${date}${i.time ? ` ${i.time}` : ''}` : null;
   return {
     id: i.id, kind: i.kind, icon: iconOf(i.kind), tone: toneOf(i.color), title: i.title || '沒有標題', group,
     sub: join([when, i.place, usual ? '平常教室' : i.note, i.tentative && group !== 'later' ? '日期還沒確定' : null]),
@@ -103,7 +104,7 @@ function itemOf(i, ctx, raw) {
     tick: !!i.canDone, url: isWeb(i.url), go: i.tab === 'class' ? 'class' : i.tab === 'stocks' ? 'stocks' : null,
     course: i.kind === 'class' ? i.id.split(':').slice(2).join(':') : null,
     rows: [
-      ['時間', e ? rangeOf(e) : running ? i.until : `${i.dateText}${i.time ? ` ${i.time}` : ''}`],
+      ['時間', e ? rangeOf(e) : running ? i.until : `${date}${i.time ? ` ${i.time}` : ''}`],
       ['地點', placeText(i.place, i.note)],
       ['補充', usual ? null : i.note],
       ['行事曆', e && e.calendar],
@@ -131,10 +132,9 @@ function heroModel(ctx, raw) {
   };
 }
 
-function todayModel(ctx, x) {
+function todayModel(ctx) {
   const raw = entries(ctx);
-  const skip = x.gone || new Set();
-  const all = ctx.focus.items.filter((i) => !skip.has(i.id)).map((i) => ({ i, m: itemOf(i, ctx, raw) }));
+  const all = ctx.focus.items.map((i) => ({ i, m: itemOf(i, ctx, raw) }));
   const by = (g) => all.filter((o) => o.m.group === g).sort((a, b) => (b.i.late || 0) - (a.i.late || 0) || a.i.at - b.i.at).slice(0, 60).map((o) => o.m);
   const w = ctx.focus.weather;
   return {
@@ -352,6 +352,7 @@ function weatherModel(ctx) {
     air: a && a.level ? { aqi: a.aqi, pm: a.pm25 == null ? null : Math.round(a.pm25), label: a.level.label, color: a.level.color, peak: a.peak && a.peak.aqi > a.aqi + 5 ? `今天最高 ${a.peak.aqi}（${a.peak.hour} 點）` : null } : null,
     sun: s ? { rise: T.hm(s.sunrise), set: T.hm(s.sunset), up: s.isUp, from: ms(s.sunrise), to: ms(s.sunset), next: s.next === 'sunset' ? '日落' : '日出', nextAt: ms(s.nextAt), cloud: s.cloud } : null,
     sunset: safe(() => sunsetModel(ctx)),
+    days: safe(() => w.wx.days.filter((d) => d.key >= ctx.today).map((d) => ({ d: W.daySummary(w.wx, d.key), key: d.key })).filter(({ d }) => span(d)).slice(0, 6).map(({ d, key }) => ({ name: key === ctx.today ? '今天' : key === ctx.tomorrow ? '明天' : `週${T.weekdayName(key)}`, ...span(d), icon: d.symbol, pop: Math.round(d.popMax || 0) }))) || [],
     plan: plan ? (plan.action === 'schedule' ? `${plan.dayWord} 07:30 會提醒你帶傘` : '明早不用帶傘，不會提醒') : null,
   };
 }
@@ -458,14 +459,13 @@ function addModel(ctx) {
 }
 
 /**
- * ctx → everything the page draws. x: { version, styleName, styleReason, flags, settings, lastRun, gone: ids
- * ticked off a moment ago, so a slower refresh that started earlier can't bring them back }
+ * ctx → everything the page draws. x: { version, styleName, styleReason, flags, settings, lastRun }
  */
 function appModel(ctx, x = {}) {
   const settings = { walk: {}, foods: null, off: {}, dorm: null, ...(x.settings || ctx.settings || {}) };
   return {
     now: ms(ctx.now), today: ctx.today, style: safe(() => styleModel(ctx, x)) || { id: 'bento', name: '', reason: null, art: {}, list: [], extra: [] },
-    main: safe(() => todayModel(ctx, x)), leave: safe(() => leaveModel(ctx)), ticket: safe(() => ticketModel(ctx)), courses: safe(() => courseMap(ctx, settings)) || {},
+    main: safe(() => todayModel(ctx)), leave: safe(() => leaveModel(ctx)), ticket: safe(() => ticketModel(ctx)), courses: safe(() => courseMap(ctx, settings)) || {},
     classes: safe(() => classModel(ctx, settings)), stocks: safe(() => stockModel(ctx)), weather: safe(() => weatherModel(ctx)), notices: safe(() => noticeModel(ctx)), activities: safe(() => activityModel(ctx)),
     tools: safe(() => toolsModel(ctx, settings)), settings: safe(() => settingsModel(ctx, x, settings)), add: safe(() => addModel(ctx)) || { days: [], order: [], held: {} },
   };
