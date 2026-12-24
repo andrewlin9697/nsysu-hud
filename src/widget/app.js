@@ -393,6 +393,7 @@ function createApp(deps) {
     const e = deps.lastRun && deps.lastRun();
     const r = e && e.json;
     const at = e && T.parseTime(e.savedAt);
+    if (deps.flags && deps.flags().notifyFailed) item({ title: '通知沒有打開', subtitle: '到 iPhone 設定 → Scriptable → 通知 打開，上課和考試提醒才會出現', titleColor: 'orange' });
     section('大尺寸小工具的狀態');
     if (!r || !at) {
       note('還沒在主畫面上畫過');

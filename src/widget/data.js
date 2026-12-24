@@ -15,20 +15,26 @@ function ageMinutes(entry, now) {
   return t ? (now - t) / 60000 : Infinity;
 }
 
+const RETRY_MIN = 10; // a host that didn't answer is left alone this long
+
 /**
  * Cached JSON GET. → { json, fetchedAt, fromCache, missing, error }
- * opts: { ttl (minutes), allow404, validate(json) → true | error text, timeout }
+ * opts: { ttl (minutes), allow404, validate(json) → true | error text, timeout,
+ *         cacheOnly: anything cached will do, quick: don't wait long when there is something cached }
  */
 async function cachedJson(adapter, key, url, opts = {}) {
   const now = adapter.now();
   const entry = adapter.readCache(key);
   const ttl = opts.ttl == null ? 10 : opts.ttl;
-  if (entry && ageMinutes(entry, now) < ttl && !opts.forceRefresh) {
-    return { json: entry.json || null, missing: !!entry.missing, fetchedAt: entry.savedAt, fromCache: true, error: null };
+  const cached = (why) => ({ json: entry.json || null, missing: !!entry.missing, fetchedAt: entry.savedAt, fromCache: true, error: why });
+  if (entry && !opts.forceRefresh) {
+    if (opts.cacheOnly || ageMinutes(entry, now) < ttl) return cached(null);
+    const failed = T.parseTime(entry.failedAt);
+    if (failed && now - failed >= 0 && now - failed < RETRY_MIN * 60000) return cached(entry.failure || '剛剛抓不到');
   }
   let error = null;
   try {
-    const res = await adapter.fetch(url, { timeout: opts.timeout || 12 });
+    const res = await adapter.fetch(url, { timeout: opts.timeout || (entry && opts.quick ? 5 : 12) });
     if (res.status === 404 && opts.allow404) {
       const saved = { savedAt: now.toISOString(), json: null, missing: true };
       adapter.writeCache(key, saved);
@@ -45,7 +51,10 @@ async function cachedJson(adapter, key, url, opts = {}) {
     error = (e && e.message) || String(e);
     if (adapter.log) adapter.log(`${key} 抓取失敗：${error}`);
   }
-  if (entry) return { json: entry.json || null, missing: !!entry.missing, fetchedAt: entry.savedAt, fromCache: true, error };
+  if (entry) {
+    adapter.writeCache(key, { ...entry, failedAt: now.toISOString(), failure: error });
+    return cached(error);
+  }
   return { json: null, missing: false, fetchedAt: null, fromCache: false, error };
 }
 
@@ -54,7 +63,10 @@ async function loadConfig(adapter, opts = {}) {
   const sources = {};
   await Promise.all(C.CONFIG_NAMES.map(async (name) => {
     const r = await cachedJson(adapter, `config-${name}`, `${C.RAW_BASE}/config/${name}.json`, {
-      ttl: opts.forceRefresh ? 0 : C.CONFIG_TTL_MIN,
+      ttl: C.CONFIG_TTL_MIN,
+      forceRefresh: !!opts.forceRefresh,
+      cacheOnly: !!opts.cacheOnly,
+      quick: !!opts.quick,
       validate: (j) => (j && typeof j === 'object' && !Array.isArray(j)) || '設定檔格式不對',
     });
     cfg[name] = r.json || DEFAULTS[name];
@@ -130,25 +142,25 @@ async function loadWidgetData(adapter, cfg, opts = {}) {
   const year = T.dateKey(now).slice(0, 4);
   const none = Promise.resolve({ json: null });
   const pages = (f) => `${C.PAGES_BASE}/data/${f}?v=${Math.floor(now.getTime() / 300000)}`;
-  const refresh = !!opts.forceRefresh;
+  const how = { forceRefresh: !!opts.forceRefresh, cacheOnly: !!opts.cacheOnly, quick: !!opts.quick };
   const [calendar, weather, stocks, notices, courseState, activities, reminders, air, twseEx, tpexEx, holidays, holidaysNow] = await Promise.all([
     loadCalendar(adapter, now),
     cachedJson(adapter, `weather${at}`, moveUrl(cfg.location.weather.forecastUrl, place), {
       ttl: 30,
-      forceRefresh: refresh,
+      ...how,
       validate: (j) => (j && j.hourly && Array.isArray(j.hourly.time)) || (j && j.reason) || '天氣資料格式不對',
     }),
     cachedJson(adapter, 'twse', K.misUrl(cfg.watchlist, now.getTime()), {
       ttl: stockTtl(now),
-      forceRefresh: refresh,
+      ...how,
       validate: (j) => (j && Array.isArray(j.msgArray) && j.msgArray.length > 0) || '證交所沒有回傳資料',
     }),
-    cachedJson(adapter, 'notices', pages('notices.json'), { ttl: 10, allow404: true, forceRefresh: refresh }),
-    cachedJson(adapter, 'course-state', pages('course-state.json'), { ttl: 60, allow404: true, forceRefresh: refresh }),
-    cachedJson(adapter, 'activities', pages('activities.json'), { ttl: 30, allow404: true, forceRefresh: refresh }),
+    cachedJson(adapter, 'notices', pages('notices.json'), { ttl: 10, allow404: true, ...how }),
+    cachedJson(adapter, 'course-state', pages('course-state.json'), { ttl: 60, allow404: true, ...how }),
+    cachedJson(adapter, 'activities', pages('activities.json'), { ttl: 30, allow404: true, ...how }),
     loadReminders(adapter, now, state),
-    cfg.location.air ? cachedJson(adapter, `air${at}`, moveUrl(cfg.location.air.url, place), { ttl: 60, forceRefresh: refresh, validate: (j) => !!(j && (j.hourly || j.current)) || '空品資料格式不對' }) : none,
-    ...[['twse-ex', cal.twseExUrl], ['tpex-ex', cal.tpexExUrl], ['twse-holidays', cal.holidayUrl], [`twse-holidays-${year}`, cal.holidayYearUrl && cal.holidayYearUrl.replace('{year}', year)]].map(([key, url]) => (url ? cachedJson(adapter, key, url, { ttl: 24 * 60, validate: (j) => Array.isArray(j) || Array.isArray(j && j.data) || '台股日程格式不對' }) : none)),
+    cfg.location.air ? cachedJson(adapter, `air${at}`, moveUrl(cfg.location.air.url, place), { ttl: 60, ...how, validate: (j) => !!(j && (j.hourly || j.current)) || '空品資料格式不對' }) : none,
+    ...[['twse-ex', cal.twseExUrl], ['tpex-ex', cal.tpexExUrl], ['twse-holidays', cal.holidayUrl], [`twse-holidays-${year}`, cal.holidayYearUrl && cal.holidayYearUrl.replace('{year}', year)]].map(([key, url]) => (url ? cachedJson(adapter, key, url, { ttl: 24 * 60, ...how, forceRefresh: false, validate: (j) => Array.isArray(j) || Array.isArray(j && j.data) || '台股日程格式不對' }) : none)),
   ]);
   let stockHistory = null;
   try {

@@ -23,7 +23,6 @@ function reminderPlan(ctx, opts = {}) {
   const eveAt = opts.examEveAt === undefined ? '21:00' : opts.examEveAt;
   const { now, courses } = ctx;
   const sem = ctx.cfg.semester || {};
-  const soon = new Date(now.getTime() + 45000);
   const plan = [];
   const exams = ctx.countdown.items
     .filter((e) => e.kind === 'exam' && !ctx.done[`cal:${e.title}|${e.startKey}`])
@@ -68,14 +67,15 @@ function reminderPlan(ctx, opts = {}) {
   }
   const seen = new Set();
   return plan
-    .filter((n) => n.at > soon && !seen.has(n.id) && seen.add(n.id))
+    .filter((n) => n.at > now && !seen.has(n.id) && seen.add(n.id))
     .sort((a, b) => a.at - b.at || a.id.localeCompare(b.id))
-    .slice(0, MAX_PLANNED);
+    .slice(0, MAX_PLANNED)
+    .map((n) => ({ ...n, sound: 'default' }));
 }
 
 // Changes only when something the user would see changes, so unchanged plans aren't rescheduled.
 function planSignature(plan) {
-  return plan.map((n) => `${n.id}|${n.at.toISOString()}|${n.title}|${n.body}`).join('\n');
+  return plan.map((n) => `${n.id}|${n.at.toISOString()}|${n.title}|${n.body}|${n.sound || ''}`).join('\n');
 }
 
 module.exports = { PREFIX, reminderPlan, planSignature };

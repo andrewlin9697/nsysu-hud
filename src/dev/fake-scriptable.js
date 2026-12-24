@@ -3,6 +3,9 @@
 // the real Scriptable API has (anything else throws), so tests catch typos and API misuse that
 // would otherwise only show up on the phone. Dev / test only — not bundled.
 
+// The phone's own clock. All-day events are midnight there, so tests can also travel (PHONE_TZ).
+process.env.TZ = process.env.PHONE_TZ || 'Asia/Taipei';
+
 // Works across vm realms (the bundle runs in its own context in tests).
 function isDate(d) {
   return Object.prototype.toString.call(d) === '[object Date]' && !isNaN(d.getTime());
@@ -421,6 +424,7 @@ function createScriptableEnv(opts = {}) {
     return (opts.reminders || []).filter((r) => !!r.done === done).map((r) => strict({
       identifier: r.id, title: r.title, dueDate: r.due ? new Date(r.due) : null, dueDateIncludesTime: !!r.hasTime, isCompleted: done, isOverdue: false, notes: null, priority: 0, calendar: { title: '提醒事項' },
       save() {
+        if (r.locked) throw new Error('提醒事項不能修改');
         const list = this.isCompleted ? 'completedReminders' : 'reopenedReminders';
         r.done = this.isCompleted;
         record[list] = [...(record[list] || []), r.id];
@@ -434,8 +438,14 @@ function createScriptableEnv(opts = {}) {
     completedDueBetween: (a, b) => dueBetween(true, a, b),
   };
 
+  // Fires in real time, but 100 times as fast so tests don't wait.
+  const Timer = {
+    schedule(ms, repeats, fn) { const t = setTimeout(fn, ms / 100); return { invalidate() { clearTimeout(t); } }; },
+  };
+
   const Location = {
     current: async () => {
+      if (opts.location === 'never') return new Promise(() => {});
       if (!opts.location) throw new Error('Location access denied');
       record.located = (record.located || 0) + 1;
       return { latitude: opts.location.lat, longitude: opts.location.lng, altitude: 0, horizontalAccuracy: 1000, verticalAccuracy: 0 };
@@ -470,8 +480,10 @@ function createScriptableEnv(opts = {}) {
       };
       n.addAction = (title, url) => { n.actions[title] = url; };
       n.schedule = async () => {
+        if (opts.notificationsDenied) throw new Error('Notifications not allowed');
         const e = { id: n.identifier, title: n.title, body: n.body, at: n._trigger };
         if (n.openURL) e.url = n.openURL;
+        if (n.sound) e.sound = n.sound;
         record.scheduled.push(e);
         pending.set(e.id, e);
       };
@@ -494,7 +506,7 @@ function createScriptableEnv(opts = {}) {
 
   const ui = makeUI(record);
   const globals = {
-    ListWidget: opts.brokenActions ? BrokenListWidget : opts.legacy ? LegacyListWidget : ListWidget, Color, Font, Size, SFSymbol, Image, Point, Rect, Path, DrawContext, LinearGradient, Data, Reminder, Location, URLScheme, Device, Request, FileManager, Calendar, CalendarEvent, Notification, Script, ...ui,
+    ListWidget: opts.brokenActions ? BrokenListWidget : opts.legacy ? LegacyListWidget : ListWidget, Color, Font, Size, SFSymbol, Image, Point, Rect, Path, DrawContext, LinearGradient, Data, Reminder, Location, URLScheme, Device, Request, FileManager, Calendar, CalendarEvent, Notification, Timer, Script, ...ui,
     config: {
       runsInWidget: !!opts.runsInWidget,
       runsInApp: !opts.runsInWidget,
