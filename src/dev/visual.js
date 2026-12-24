@@ -89,7 +89,7 @@ function backgroundCss(n, opts) {
     const s = n.backgroundImage._src || {};
     const url = s.type === 'draw' ? `data:image/svg+xml;utf8,${encodeURIComponent(svgOf(s, opts).replace(/<use href="#sf-([^"]+)"\/>/g, (m, id) => icons[Object.keys(icons).find((k) => k.replace(/\./g, '-') === id)] || ''))}` : fileUrl(s, opts);
     // This ends up inside style="…", so the quotes have to be escaped.
-    return `background:#000 url(&quot;${url.replace(/"/g, "'")}&quot;) center/cover;`;
+    return `background:${n._kind === 'widget' ? '#1c1c1e' : 'transparent'} url(&quot;${url.replace(/"/g, "'")}&quot;) center/cover;`;
   }
   if (n.backgroundGradient) {
     const g = n.backgroundGradient;
