@@ -134,7 +134,7 @@ function fleet(items, courses) {
       const size = fitSize(text, full, 12, 9.5, 'bold');
       const w = Math.min(full, estimate(text, size, 'bold'));
       for (const align of ['left', 'right']) {
-        const ship = align === 'left' ? Math.min(want, shore - 2 - w - GAP - SHIP.half) : Math.min(first, Math.max(want, LEFT + w + GAP + SHIP.half));
+        const ship = align === 'left' ? Math.max(last, Math.min(want, shore - 2 - w - GAP - SHIP.half)) : Math.min(first, Math.max(want, LEFT + w + GAP + SHIP.half));
         const cost = Math.abs(ship - want) * 0.4 + (12 - size) * 9 + short * 13 + (ship > want + 0.5 && n && shore - ship < near[n - 1] - 4 ? 45 : 0) + (align === 'left' ? 0 : 3);
         if (!best || cost < best.cost - 0.01) best = { cost, item, text, size, w, y, ship, align, label: align === 'left' ? ship + SHIP.half + GAP : ship - SHIP.half - GAP };
       }

@@ -351,7 +351,7 @@ def smooth(a, b, x):
 
 MOODS = {  # name → light groups, gains, colour of the air, colour of the water
     'night': {'sky': 'moon', 'wet': '', 'gain': 1.0, 'windows': 1.0, 'lamps': 0.80, 'air': (0.0045, 0.0095, 0.022), 'sea': (0.0016, 0.0062, 0.0165), 'path': 2.6, 'expose': 1.35},
-    'dusk': {'sky': 'dusk', 'wet': '', 'gain': 0.80, 'windows': 0.95, 'lamps': 0.70, 'air': (0.050, 0.070, 0.135), 'sea': (0.004, 0.014, 0.036), 'path': 0.6, 'expose': 1.25},
+    'dusk': {'sky': 'dusk', 'wet': '', 'gain': 3.4, 'windows': 0.95, 'lamps': 0.70, 'air': (0.085, 0.105, 0.190), 'sea': (0.0020, 0.0070, 0.0180), 'path': 0.5, 'expose': 1.25},
     'rain': {'sky': 'moon', 'wet': '-wet', 'gain': 1.0, 'windows': 1.05, 'lamps': 1.0, 'air': (0.012, 0.019, 0.027), 'sea': (0.0030, 0.0072, 0.0125), 'path': 0.4, 'expose': 1.35},
 }
 
@@ -383,6 +383,7 @@ class Finish:
         path = np.exp(-((self.xx - 268 - (self.yy - 230) * 0.05) / 55) ** 2)[..., None]  # moonlight on the water, beside the words
         wave = m.mean(axis=-1, keepdims=True); wave = wave / (self.blur(wave, 24 * self.k) + 1e-4)
         sea = m * (0.35 + self.m['path'] * path) + np.array(self.m['sea']) * (0.45 + 0.55 * np.clip(wave, 0, 1.9)) * (1 + 0.5 * path)
+        grey = sea @ [0.2126, 0.7152, 0.0722]; sea = 0.30 * sea + 0.70 * grey[..., None] * np.array([0.50, 0.93, 3.1])  # no coloured specks in the surf
         m = m * (1 - self.water) + sea * self.water
         c = self.city; grey = c.mean(axis=-1, keepdims=True)
         c = c * (1 - self.water) + (c * 0.45 + grey * np.array([0.10, 0.16, 0.24])) * self.water  # no brown water
