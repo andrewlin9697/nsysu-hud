@@ -23,6 +23,6 @@ module.exports = function kit() {
   const ic = (name, size, cls) => raw(`<svg class="i${cls ? ` ${cls}` : ''}" width="${size || 24}" height="${size || 24}" viewBox="0 0 56 56" aria-hidden="true"><use href="#i-${name}"/></svg>`);
   const slug = (file) => String(file || '').replace(/[^a-z0-9]+/gi, '-');
   // Is dark text easier to read on this colour?
-  const light = (hex) => { const n = parseInt(String(hex).slice(1), 16); return 0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255) > 150; };
+  const light = (hex) => { const n = parseInt(String(hex).slice(1), 16); return 0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255) > 145; };
   return { h, raw, esc, show, ic, clock, wd, md, left, rel, clamp, ratio, slug, light, p2 };
 };
