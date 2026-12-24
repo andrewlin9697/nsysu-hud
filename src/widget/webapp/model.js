@@ -19,6 +19,7 @@ const TT = require('../pages/timetable-model');
 const { stocksModel, lastCloses } = require('../pages/stocks-model');
 const { nowOf, umbrellaAdvice, popOf } = require('../pages/weather-model');
 const { neededArt } = require('../large');
+const HIDDEN = require('../hidden');
 
 const safe = (fn) => { try { return fn(); } catch (e) { return null; } };
 const ms = (d) => (d instanceof Date && !isNaN(d.getTime()) ? d.getTime() : null);
@@ -64,7 +65,7 @@ function styleModel(ctx, x) {
   const extra = ['night', 'xmas', 'fire', 'spring', 'school', ...(ctx.leave ? ['leave'] : []), ...(ctx.ticket ? ['ticket'] : [])];
   return {
     id, name: NAMES[id] || '原本的版面', reason: x.styleReason || null, look, art,
-    list: rotationOf(ctx.cfg.styles).map((k) => ({ id: k, name: NAMES[k] })), extra: extra.filter((k) => NAMES[k]).map((k) => ({ id: k, name: NAMES[k] })),
+    list: rotationOf(ctx.cfg.styles).map((k) => ({ id: k, name: NAMES[k] })), extra: extra.filter((k) => NAMES[k] && !HIDDEN.has(k)).map((k) => ({ id: k, name: NAMES[k] })),
   };
 }
 
@@ -180,14 +181,18 @@ function walkOf(room, ctx, settings) {
 
 const periodText = (p) => { const s = String(p || ''); return s.length > 1 ? `第 ${s[0]}–${s[s.length - 1]} 節` : s ? `第 ${s} 節` : ''; };
 
+// The following term's timetable is attached to this one's until its first day.
+const nextTerm = (ctx) => ((ctx.cfg.semester || {}).next && ctx.courses.next && (ctx.courses.next.courses || []).length ? ctx.courses.next : null);
+
 function courseMap(ctx, settings) {
   const out = {};
   const table = S.periodTable(ctx.courses.periods);
   const exams = ctx.countdown.items.filter((e) => e.kind === 'exam').map((e) => ({ e, d: describe(e, ctx.courses) }));
-  for (const c of ctx.courses.courses || []) {
+  const next = nextTerm(ctx);
+  for (const [c, list] of [...(next ? next.courses.map((x) => [x, next]) : []), ...(ctx.courses.courses || []).map((x) => [x, ctx.courses])]) {
     const blocks = S.courseBlocks(c, table);
     out[c.id] = {
-      id: c.id, name: c.name, short: c.short || baseName(c.name), en: c.nameEn || null, teacher: c.teacher || null, room: c.room || null, was: c.roomChanged ? c.configRoom : null, hue: hueOf(c, ctx.courses),
+      id: c.id, name: c.name, short: c.short || baseName(c.name), en: c.nameEn || null, teacher: c.teacher || null, room: c.room || null, was: c.roomChanged ? c.configRoom : null, hue: hueOf(c, list),
       wd: c.weekday % 7, start: blocks[0] ? blocks[0].start : null, end: blocks[0] ? blocks[0].end : null,
       when: blocks.map((b) => `週${T.WEEKDAY_NAMES[c.weekday % 7]} ${b.start}–${b.end}`).join('、') || null, periods: blocks.map((b) => periodText(b.periods)).join('、'),
       walk: safe(() => walkOf(c.room, ctx, settings)),
@@ -199,7 +204,9 @@ function courseMap(ctx, settings) {
 
 const examOf = (x) => (x ? { type: x.type || '考試', name: x.name || '', start: T.hm(x.start), end: T.hm(x.end), own: !!x.own } : null);
 
-function weekOf(ctx, key, label) {
+function weekOf(now, key, label) {
+  const n = (now.cfg.semester || {}).next;
+  const ctx = n && T.addDays(T.weekStart(key), 4) >= n.classesStart ? { ...now, courses: now.courses.next || { ...now.courses, courses: [] }, cfg: { ...now.cfg, semester: n } } : now;
   const m = TT.weekModel(ctx, key);
   return {
     label, range: `${T.md(m.monday)}–${T.md(T.addDays(m.monday, 4))}`, exam: m.examWeek,
@@ -223,7 +230,7 @@ function topClass(ctx, settings) {
   const first = !day.blocks.some((y) => y.endAt <= now);
   const place = x ? x.place || (x.own ? b.course.room : null) : b.course.room;
   return {
-    on, id: b.course.id || null, hue: b.course.id ? hueOf(b.course, ctx.courses) : '#FF453A', exam: x ? x.type : null,
+    on, id: b.course.id || null, hue: b.course.id ? hueOf(b.course, nextTerm(ctx) && nextTerm(ctx).courses.some((c) => c.id === b.course.id) ? nextTerm(ctx) : ctx.courses) : '#FF453A', exam: x ? x.type : null,
     label: on ? (x ? '考試中' : '上課中') : day.today ? (x ? '等一下考試' : first ? '第一堂' : '下一堂') : `${T.relDayLabel(ctx.today, day.key)}${x ? '的考試' : '第一堂'}`,
     name: x && !x.own ? x.name : b.course.name, place, changed: !!b.course.roomChanged && !x, teacher: x ? null : b.course.teacher || null,
     start: T.hm(from), end: T.hm(to), from: ms(from), to: ms(to), verb: on ? (x ? '後考完' : '後下課') : x ? '後開始' : '後上課', live: on || from - now < 36 * 3600000,
@@ -247,9 +254,9 @@ function classModel(ctx, settings) {
   return {
     top: topClass(ctx, settings), weeks, pick: weekend && weeks.length > 1 ? 1 : 0,
     from: blocks.length ? Math.floor(Math.min(...blocks.map((y) => y.s)) / 60) : 9, to: blocks.length ? Math.ceil(Math.max(...blocks.map((y) => y.e)) / 60) : 16,
-    line: brk ? `寒假第 ${brk.day} 天` : term ? (term.week ? `第 ${term.week} 週${info.exam ? `・${info.exam.label}` : term.text ? `・${term.text}` : ''}` : term.start) : info.offLabel || '',
+    line: brk ? `${ctx.breakName || '寒假'}第 ${brk.day} 天` : term ? (term.week ? `第 ${term.week} 週${info.exam ? `・${info.exam.label}` : term.text ? `・${term.text}` : ''}` : term.start) : info.offLabel || '',
     term: term && term.week ? { week: term.week, total: term.total, exams: term.exams } : null,
-    wait: brk ? { days: brk.days, label: `寒假第 ${brk.day} 天`, name: '開學', when: brk.when, week: brk.term.week, total: brk.term.total }
+    wait: brk ? { days: brk.days, label: `${ctx.breakName || '寒假'}第 ${brk.day} 天`, name: '開學', when: brk.when, week: brk.term.week, total: brk.term.total }
       : info.beforeStart && term ? { days: T.diffDays(ctx.today, starts), label: '還沒開學', name: '開學', when: T.mdw(starts), week: 0, total: 0 } : null,
     unset: !!info.afterTerm,
     dates: brk || !weeks.length ? TT.comingDates(ctx, 8).map((i) => itemOf({ ...i, days: i.days || 0 }, ctx, raw)) : [],
@@ -385,7 +392,7 @@ function activityModel(ctx) {
     ok: !!a.feed, url: isWeb(a.booking), opening: o ? { name: o.name, at: ms(o.openAt), when: `${T.mdw(T.dateKey(o.openAt))}${T.hm(o.openAt)}`, slot: `${T.mdw(o.dateKey)}${o.start}` } : null,
     list: (a.upcoming || []).slice(0, 60).map((s) => {
       const opened = !s.openAt || s.openAt <= ctx.now;
-      return { name: s.name, md: T.md(s.dateKey), wd: T.weekdayName(s.dateKey), time: `${s.start}${s.end ? `–${s.end}` : ''}`, place: s.location || '', clash: s.conflict || null, spots: opened ? A.spotsText(s) || null : null, full: s.avail === 0, few: s.avail != null && s.avail > 0 && s.avail <= 3, opens: opened ? null : `${T.mdw(T.dateKey(s.openAt))}${T.hm(s.openAt)} 開放預約` };
+      return { name: s.name, no: !!s.declined, md: T.md(s.dateKey), wd: T.weekdayName(s.dateKey), time: `${s.start}${s.end ? `–${s.end}` : ''}`, place: s.location || '', clash: s.conflict || null, spots: opened ? A.spotsText(s) || null : null, full: s.avail === 0, few: s.avail != null && s.avail > 0 && s.avail <= 3, opens: opened ? null : `${T.mdw(T.dateKey(s.openAt))}${T.hm(s.openAt)} 開放預約` };
     }),
   };
 }
@@ -420,8 +427,8 @@ function toolsModel(ctx, settings) {
 }
 
 const SWITCHES = [
-  ['leave', '該出門了', '第一堂課或考試前，提醒你什麼時候走'], ['sunset', '夕陽', '晚霞可能很漂亮的日子才通知'], ['close', '收盤小卡', '收盤後的加權指數和台積電'],
-  ['word', '天氣一句話', '明天變冷、變熱或下雨才說'], ['select', '選課提醒', '開始前和截止前各一次'],
+  ['leave', '該出門了', '每天第一堂或考試，算好走路時間'], ['sunset', '夕陽', '70 分以上，日落前 40 分鐘'], ['close', '收盤小卡', '收盤後第一次更新時傳一則'],
+  ['word', '天氣一句話', '前一晚 20:30，明天特別不一樣才傳'], ['select', '選課提醒', '開始前 10 分鐘、截止前 1 小時'],
 ];
 
 function statusOf(ctx, last) {
@@ -461,7 +468,7 @@ function addModel(ctx) {
     const key = T.addDays(ctx.today, i);
     for (const b of S.blocksForDate(key, ctx.courses, sem)) if (T.at(key, b.startMin) > ctx.now) (held[b.course.id] = held[b.course.id] || []).push(key);
   }
-  return { days: Array.from({ length: 17 }, (_, i) => T.addDays(ctx.today, i)), order: (ctx.courses.courses || []).map((c) => c.id), held };
+  return { days: Array.from({ length: 17 }, (_, i) => T.addDays(ctx.today, i)), order: ((ctx.todayInfo.winterBreak && nextTerm(ctx)) || ctx.courses).courses.map((c) => c.id), held };
 }
 
 /**

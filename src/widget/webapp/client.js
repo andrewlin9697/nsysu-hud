@@ -281,7 +281,8 @@ module.exports = function client(win, K, D, V, boot) {
     if (!(c || f.name) || !f.key) { f.draft = null; paintSheet(); return; }
     paintSheet();
     const set = f.mode === 'set';
-    const draft = await call('make', { form: { course: c ? f.course : null, name: f.name, type: f.type, key: f.key, time: set ? f.time || null : f.mode === 'class' && f.type === '作業' ? c.start : null, endTime: set ? f.end || null : null, place: f.place }, allDay: f.mode === 'all' || (set && !f.time) });
+    const sits = f.mode === 'class' && f.type !== '作業'; // in the usual room, until the end of the class
+    const draft = await call('make', { form: { course: c ? f.course : null, name: f.name || (c ? c.short : ''), type: f.type, key: f.key, time: set ? f.time || null : f.mode === 'class' ? c.start : null, endTime: set ? f.end || null : sits ? c.end : null, place: f.place || (sits ? c.room : '') }, allDay: f.mode === 'all' || (set && !f.time) });
     if (mine !== turn || S.form !== f) return;
     f.draft = draft;
     paintSheet();

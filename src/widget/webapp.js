@@ -18,8 +18,20 @@ function createWebApp(deps) {
   const sent = new Set();
   const asked = new Map();
 
-  const pause = (ms) => new Promise((done) => { if (sc.Timer) sc.Timer.schedule(ms, false, () => done()); else done(); });
-  const within = (p, ms, what) => Promise.race([p, pause(ms).then(() => { throw new Error(what); })]);
+  // Scriptable has no setTimeout. The set keeps running timers from being collected.
+  const timers = new Set();
+  const after = (ms, fn) => {
+    if (!sc.Timer) return () => {};
+    const t = sc.Timer.schedule(ms, false, () => { timers.delete(t); fn(); });
+    timers.add(t);
+    return () => { t.invalidate(); timers.delete(t); };
+  };
+  const pause = (ms) => new Promise((done) => { if (sc.Timer) after(ms, done); else done(); });
+  // Gives up after `ms`, and leaves no timer behind that would keep the script running.
+  const within = (p, ms, what) => new Promise((ok, no) => {
+    const cancel = after(ms, () => no(new Error(what)));
+    Promise.resolve(p).then((v) => { cancel(); ok(v); }, (e) => { cancel(); no(e); });
+  });
   const log = (text) => { if (typeof console !== 'undefined') console.log(`App 內頁：${text}`); };
   const ask = (fn, other) => { try { const v = fn(); return v == null ? other : v; } catch (e) { return other; } };
 
@@ -134,7 +146,7 @@ function createWebApp(deps) {
     const m = model();
     const file = m.style.art.back;
     // The picture usually lies on the phone: then it is there from the first frame on.
-    const uri = file ? await Promise.race([picture(file), pause(700).then(() => null)]) : null;
+    const uri = file ? await within(picture(file), 700, '').catch(() => null) : null;
     if (uri) sent.add(file);
     wv = new sc.WebView();
     let loaded = false;
@@ -169,7 +181,7 @@ function createWebApp(deps) {
     listen(closed).catch(() => {});
     pictures(m).catch(() => {});
     await closed;
-    await Promise.race([changes, pause(LAST_MS)]);
+    await within(changes, LAST_MS, '').catch(() => {});
   }
 
   return {

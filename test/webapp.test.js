@@ -97,6 +97,23 @@ test('課表: colours, exams, days off, the class of this moment and the way the
   assert.ok(appModel(await contextAt('2027-02-23T09:00', {}), {}).classes.unset);
 });
 
+test('the last week of the break already shows the new term, with its own courses and colours', () => {
+  const { terms } = require('../src/lib/term');
+  const { buildContext } = require('../src/widget/context');
+  const { loadConfigs } = require('../src/dev/scenario');
+  const cfg = loadConfigs();
+  const add = (id, name, short, weekday, periods, room) => ({ id, name, short, weekday, periods, room });
+  const courses = [add('EE1004B', '微積分（二）', '微積分', 1, '234', '工EC 2011'), add('EE1200B', '電路學（一）', '電路學', 3, '567', '工EC 3014')];
+  const at = (when) => appModel(buildContext(tp(when), { ...cfg, ...terms({ courses: cfg.courses, semester: cfg.semester, nextCourses: { semester: '1152', courses }, nextSemester: cfg['semester-next'] }, when.slice(0, 10)) }, { calendar: { events: [] }, state: {} }), {});
+  const m = at('2027-02-17 13:00');
+  assert.deepEqual(m.classes.weeks.map((w) => w.days.flatMap((d) => d.blocks.map((b) => b.name))), [[], ['微積分', '電路學']]);
+  assert.equal(new Set(m.classes.weeks[1].days.flatMap((d) => d.blocks.map((b) => b.hue))).size, 2);
+  assert.deepEqual([m.add.order, m.add.held.EE1004B[0], m.courses.EE1200B.room], [['EE1004B', 'EE1200B'], '2027-02-22', '工EC 3014']);
+  assert.match(m.classes.line, /^寒假第 \d+ 天$/);
+  check(m, 'break with a timetable');
+  assert.deepEqual([at('2027-02-22 08:30').classes.top.name, at('2027-02-22 08:30').classes.term.week], ['微積分（二）', 1]);
+});
+
 test('time to go and the train ticket are cards at the top; behind them stays the picture of the day', async () => {
   const p = await payloadFor({ at: '2026-10-23T08:45' });
   const m = modelOf(demoDeps({ ...p, now: () => new Date(p.at) }));
@@ -356,6 +373,7 @@ test('main.js: the page opens, gets fresh data, and closes cleanly', async () =>
   const now = tp('2026-10-23 12:20');
   const { globals, record } = createScriptableEnv({ runsInWidget: false, queryParameters: { tab: 'class' } });
   const adapter = demoAdapter(now);
+  require('../src/widget/hidden').delete('webapp'); // also while main.js still opens the old list
   const run = require('../src/widget/main').run({ globals: { ...globals, WebView: web.WebView }, adapter });
   await until(() => web.views[0] && web.views[0].shown, 'shown');
   const v = web.views[0];
