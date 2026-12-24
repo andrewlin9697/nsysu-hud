@@ -20,7 +20,7 @@ const INK = '#1C1206';
 const MOODS = {
   night: { hill: ['#050B12', '#0C1B20'], sea: ['#0B1D38', '#040A18'], page: ['#0C1C33', '#071021'], bar: ['#0A1C2E', 0.84] },
   dusk: { hill: ['#22345C', '#2A3F55'], sea: ['#223F70', '#0D1C3C'], page: ['#1A2E58', '#0C1733'], bar: ['#0C1B38', 0.84] },
-  rain: { hill: ['#0C1319', '#15222A'], sea: ['#13232F', '#070E16'], page: ['#13212D', '#0A121A'], bar: ['#0B171F', 0.86] },
+  rain: { hill: ['#0D181C', '#1B2F31'], sea: ['#213D4D', '#0F212D'], page: ['#1B323F', '#0C1920'], bar: ['#0B1A23', 0.84] },
 };
 const ORDER = ['night', 'dusk', 'rain'];
 const LIT = { EC: 'ec', CM: 'cm', IL: 'il' };
@@ -59,15 +59,17 @@ function chipBox(text, note, tip, o) {
     const left = tip[0] < 4;
     return { x: left ? 22 : W - 22 - w, y: Math.min(Math.max(o.top, tip[1] - h / 2), 150), w, h, side: left ? 'left' : 'right', tip: [left ? 15 : W - 15, 0] };
   }
-  const y = Math.max(o.top, tip[1] - 8 - h);
-  return { x: Math.min(Math.max(16, tip[0] - w / 2), W - 16 - w), y, w, h, side: 'down', tip: [tip[0], Math.max(tip[1] - 1, y + h + 5)] };
+  // High up it moves aside for the temperature in the corner rather than down over its building.
+  const high = o.high && tip[1] - 8 - h < o.top;
+  const y = Math.max(high ? o.high : o.top, tip[1] - 8 - h);
+  return { x: Math.min(Math.max(16, tip[0] - w / 2), (high ? 288 : W - 16) - w), y, w, h, side: 'down', tip: [tip[0], Math.max(tip[1] - 1, y + h + 5)] };
 }
 const cross = (a, b, gap = 3) => a.x < b.x + b.w + gap && b.x < a.x + a.w + gap && a.y < b.y + b.h + gap && b.y < a.y + a.h + gap;
 
 /** The room over its building and 「宿舍」 over the dormitory: { room, home } boxes that never touch. */
 function chips(trip) {
   const home = trip.dorm ? chipBox('宿舍', '', at(MAP.dorm[trip.dorm]), { size: 11.5, pad: 7, h: 20, top: 16 }) : null;
-  const room = chipBox(trip.room, trip.note, at(MAP.roof[trip.spot]), { size: 14, pad: 10, h: 25, top: 38 });
+  const room = chipBox(trip.room, trip.note, at(MAP.roof[trip.spot]), { size: 14, pad: 10, h: 25, top: 38, high: 27 });
   if (home && cross(room, home)) {
     if (room.side === 'down') home.y = Math.max(16, room.y - home.h - 8);
     else room.y = home.y - room.h - 8 >= 38 ? home.y - room.h - 8 : home.y + home.h + 14;
@@ -137,17 +139,18 @@ function fleet(items, courses) {
     const want = Math.min(first - out * (first - last), n ? shore - near[n - 1] : first);
     const when = whenOf(item);
     let best = null;
-    const full = first - SHIP.half - GAP - LEFT;
+    const space = { right: first - SHIP.half - GAP - LEFT, left: shore - 2 - LEFT - SHIP.half * 2 - GAP }; // for the words
     const names = namesOf(item, courses);
-    const fits = (name) => estimate(`${name} ${when}`, 9.5, 'bold') <= full;
+    const fits = (name) => estimate(`${name} ${when}`, 9.5, 'bold') <= space.right;
     if (!names.some(fits)) names.push(...lesser(names[names.length - 1]).filter(fits).slice(0, 1));
-    if (!names.some(fits)) names.push(clip(names[names.length - 1], full - estimate(` ${when}`, 9.5, 'bold') - 1, 9.5, 'bold')); // the day stays readable
+    if (!names.some(fits)) names.push(clip(names[names.length - 1], space.right - estimate(` ${when}`, 9.5, 'bold') - 1, 9.5, 'bold')); // the day stays readable
     names.forEach((name, short) => {
       if (!fits(name) && short < names.length - 1) return;
       const text = `${name} ${when}`;
-      const size = fitSize(text, full, 12, 9.5, 'bold');
-      const w = Math.min(full, estimate(text, size, 'bold'));
       for (const align of ['left', 'right']) {
+        const size = fitSize(text, space[align], 12, 9.5, 'bold');
+        const w = estimate(text, size, 'bold');
+        if (w > space[align]) continue;
         const ship = align === 'left' ? Math.max(last, Math.min(want, shore - 2 - w - GAP - SHIP.half)) : Math.min(first, Math.max(want, LEFT + w + GAP + SHIP.half));
         const cost = Math.abs(ship - want) * 0.4 + (12 - size) * 9 + short * 13 + (ship > want + 0.5 && n && shore - ship < near[n - 1] - 4 ? 45 : 0) + (align === 'left' ? 0 : 3);
         if (!best || cost < best.cost - 0.01) best = { cost, item, text, size, w, y, ship, align, label: align === 'left' ? ship + SHIP.half + GAP : ship - SHIP.half - GAP };
@@ -415,7 +418,7 @@ const leave = {
           const pill = ui.row(col, { gap: 5, h: 30, pad: [0, 11, 0, 12], r: 15, bg: c('#A9D3FF') });
           ui.icon(pill, 'umbrella.fill', 16, c('#0A2036'));
           ui.text(pill, '帶傘', 15, c('#0A2036'), { weight: 'bold' });
-          if (wx.rain) ui.text(col, `${wx.day === '明天' ? '明天 ' : ''}${wx.rain}`, 11, c('#D5E9FF'), { weight: 'medium', shadow: { color: c('#00060E', 0.85), radius: 3, y: 1 } });
+          if (wx.rain) ui.text(col, `${wx.day === '明天' ? '明天 ' : ''}${wx.rain} 有雨`, 11, c('#D5E9FF'), { weight: 'medium', shadow: { color: c('#00060E', 0.85), radius: 3, y: 1 } });
         } : null,
       });
     });

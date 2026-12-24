@@ -68,7 +68,7 @@ test('labels stay on the picture, below the date, and never touch each other', (
     const where = `${dorm} → ${spot} ${room} ${note}`;
     const { room: a, home: b } = campus.chips({ spot, dorm, room, note });
     for (const q of [a, b].filter(Boolean)) assert.ok(q.x >= 15.9 && q.x + q.w <= 336.1 && q.y >= 15.9 && q.y + q.h <= 192, `${where}: ${JSON.stringify(q)}`);
-    assert.ok(a.y >= 37.9, `${where}: on the date`);
+    assert.ok(a.y >= 37.9 || (a.y >= 26.9 && a.x >= 160 && a.x + a.w <= 288.1), `${where}: on the date or the temperature`);
     if (b) assert.ok(a.x + a.w <= b.x || b.x + b.w <= a.x || a.y + a.h <= b.y || b.y + b.h <= a.y, `${where}: ${JSON.stringify([a, b])}`);
     if (b && b.y < 34) assert.ok(b.x > 112 && b.x + b.w < 236, `${where}: 「宿舍」 on the date or the temperature`);
   }

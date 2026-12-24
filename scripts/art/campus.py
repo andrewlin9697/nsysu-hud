@@ -352,7 +352,7 @@ def smooth(a, b, x):
 MOODS = {  # name → light groups, gains, colour of the air, colour of the water
     'night': {'sky': 'moon', 'wet': '', 'gain': 1.0, 'windows': 1.0, 'lamps': 0.80, 'air': (0.0045, 0.0095, 0.022), 'sea': (0.0016, 0.0062, 0.0165), 'path': 2.6, 'expose': 1.35},
     'dusk': {'sky': 'dusk', 'wet': '', 'gain': 3.4, 'windows': 0.95, 'lamps': 0.70, 'air': (0.085, 0.105, 0.190), 'sea': (0.0020, 0.0070, 0.0180), 'path': 0.5, 'expose': 1.25},
-    'rain': {'sky': 'moon', 'wet': '-wet', 'gain': 1.0, 'windows': 1.05, 'lamps': 1.0, 'air': (0.012, 0.019, 0.027), 'sea': (0.0030, 0.0072, 0.0125), 'path': 0.4, 'expose': 1.35},
+    'rain': {'sky': 'moon', 'wet': '-wet', 'gain': 4.2, 'windows': 1.05, 'lamps': 1.35, 'air': (0.040, 0.066, 0.080), 'sea': (0.0034, 0.0088, 0.0130), 'path': 0.5, 'expose': 1.30},
 }
 
 
@@ -375,6 +375,10 @@ class Finish:
     def air(self, v):
         """A little haze between here and the far side; the rain brings the clouds down on the hill."""
         far = 1 - np.exp(-np.maximum(0, self.away - 300) / (1500 if self.mood != 'rain' else 620))
+        if self.mood == 'rain':
+            from campus_ground import noise
+            soft = noise((self.H, self.W), 210 * self.k, 12, 3) * np.exp(-((self.yy - 66) / 44) ** 2) + 0.6 * noise((self.H, self.W), 260 * self.k, 21, 3) * np.exp(-((self.yy - 128) / 26) ** 2)
+            far = 1 - (1 - far) * (1 - np.clip((soft - 0.22) * 1.5, 0, 0.72))
         return v * (1 - far[..., None]) + np.array(self.m['air']) * far[..., None]
 
     def base(self):
@@ -383,7 +387,7 @@ class Finish:
         path = np.exp(-((self.xx - 268 - (self.yy - 230) * 0.05) / 55) ** 2)[..., None]  # moonlight on the water, beside the words
         wave = m.mean(axis=-1, keepdims=True); wave = wave / (self.blur(wave, 24 * self.k) + 1e-4)
         sea = m * (0.35 + self.m['path'] * path) + np.array(self.m['sea']) * (0.45 + 0.55 * np.clip(wave, 0, 1.9)) * (1 + 0.5 * path)
-        grey = sea @ [0.2126, 0.7152, 0.0722]; sea = 0.30 * sea + 0.70 * grey[..., None] * np.array([0.52, 0.99, 2.35])  # no coloured specks in the surf
+        grey = sea @ [0.2126, 0.7152, 0.0722]; sea = 0.30 * sea + 0.70 * grey[..., None] * np.array([0.52, 0.99, 2.35] if self.mood != 'rain' else [0.62, 1.06, 1.55])  # no coloured specks in the surf
         m = m * (1 - self.water) + sea * self.water
         c = self.city; grey = c.mean(axis=-1, keepdims=True)
         c = c * (1 - self.water) + (c * 0.45 + grey * np.array([0.10, 0.16, 0.24])) * self.water  # no brown water
@@ -437,7 +441,7 @@ class Finish:
         """Rain in front of the lens."""
         from scipy.ndimage import gaussian_filter, map_coordinates
         r = np.random.default_rng(5); out = np.zeros((self.H, self.W))
-        for n, long, bright in ((520, 34, 0.10), (260, 62, 0.13)):
+        for n, long, bright in ((760, 30, 0.17), (420, 58, 0.24), (90, 120, 0.22)):
             layer = np.zeros((self.H, self.W))
             for x, y in zip(r.uniform(0, self.W, int(n)), r.uniform(-60, self.H, int(n))):
                 t = np.arange(0, long * self.k); xs, ys = (x - t * 0.16).astype(int), (y + t).astype(int); ok = (xs >= 0) & (xs < self.W) & (ys >= 0) & (ys < self.H); layer[ys[ok], xs[ok]] = np.maximum(layer[ys[ok], xs[ok]], (np.sin(np.pi * t / t[-1]) * r.uniform(0.4, 1))[ok])
