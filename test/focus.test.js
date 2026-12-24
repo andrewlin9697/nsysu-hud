@@ -17,6 +17,7 @@ const FINALS = [
   { title: '微積分 期末考閱卷', start: '2026-12-29T14:00:00+08:00', end: '2026-12-29T15:00:00+08:00', allDay: false },
 ];
 const ctxAt = (when, events = calendarEvents(), data = {}) => buildContext(tp(when), cfg, { calendar: { events }, ...data });
+const NO_WALKS = { state: { settings: { off: { leave: true, select: true } } } };
 const focus = (when, events, data) => ctxAt(when, events, data).focus;
 const ids = (f) => f.items.map((i) => i.title);
 const shown = (f) => [f.hero.title, ...ids(f)];
@@ -37,7 +38,7 @@ test('going through marked papers is not an exam', () => {
   assert.equal(review.kind, 'review');
   const c = ctxAt('2026-12-28 20:00', FINALS);
   assert.equal(c.countdown.alerts.length, 0);
-  assert.equal(reminderPlan(c).length, 0); // and no "明天考" the evening before
+  assert.equal(reminderPlan(c).filter((n) => !/select/.test(n.id)).length, 0); // and no "明天考" the evening before
 });
 
 test('exam room: calendar location first; the usual room only on the course\'s own day and time', () => {
@@ -166,19 +167,36 @@ test('term progress and key dates come from semester.json', () => {
 });
 
 test('class reminders: 10 minutes before every class for a week, none on holidays or after term', () => {
-  const plan = reminderPlan(ctxAt('2026-10-23 08:00', []));
+  const plan = reminderPlan(ctxAt('2026-10-23 08:00', [], NO_WALKS));
   assert.equal(plan[0].title, '10 分鐘後上課：微積分');
   assert.equal(plan[0].body, '09:10　工EC 2011');
   assert.equal(plan[0].at.toISOString(), tp('2026-10-23 09:00').toISOString());
   assert.ok(!plan.some((n) => T.dateKey(n.at) === '2026-10-24' || T.dateKey(n.at) === '2026-10-25'));
   assert.equal(new Set(plan.map((n) => n.id)).size, plan.length);
-  assert.equal(reminderPlan(ctxAt('2026-10-23 09:00', [])).some((n) => n.id.endsWith('2026-10-23-0910')), false); // too late
-  assert.equal(reminderPlan(ctxAt('2027-02-22 07:00', [])).length, 0);
-  assert.equal(reminderPlan(ctxAt('2026-10-23 08:00', []), { classLeadMinutes: 0 }).length, 0);
+  assert.equal(reminderPlan(ctxAt('2026-10-23 09:00', [], NO_WALKS)).some((n) => n.id.endsWith('2026-10-23-0910')), false); // too late
+  assert.equal(reminderPlan(ctxAt('2027-02-22 07:00', [], NO_WALKS)).length, 0);
+  assert.equal(reminderPlan(ctxAt('2026-10-23 08:00', [], NO_WALKS), { classLeadMinutes: 0 }).length, 0);
+});
+
+test('該出門了 takes the place of the 10-minute reminder for the first class of the day only', () => {
+  const plan = reminderPlan(ctxAt('2026-10-23 08:00', []));
+  const friday = plan.filter((n) => T.dateKey(n.at) === '2026-10-23').map((n) => [T.hm(n.at), n.title, n.body]);
+  assert.deepEqual(friday, [['08:58', '該出門了：09:10 微積分', '走到電資大樓 9 分鐘　工EC 2011'], ['13:00', '10 分鐘後上課：普通物理', '13:10　工EC 3013']]);
+  // The dorm next to the building: six minutes would be later than the usual ten.
+  const near = reminderPlan(ctxAt('2026-10-23 08:00', [], { state: { settings: { dorm: 'cuiheng', walk: { EC: 3 }, off: {} } } }))[0];
+  assert.deepEqual([T.hm(near.at), near.body], ['09:00', '走到電資大樓 3 分鐘　工EC 2011']);
+});
+
+test('course selection: ten minutes before it opens and an hour before it closes, with the link', () => {
+  const plan = reminderPlan(ctxAt('2027-01-20 10:00', [])).map((n) => [T.mdw(T.dateKey(n.at)), T.hm(n.at), n.title, n.url]);
+  assert.deepEqual(plan.slice(0, 2), [['1/29（五）', '08:50', '10 分鐘後開始選課：初選一', 'https://selcrs.nsysu.edu.tw/'], ['2/1（一）', '16:00', '初選一 1 小時後截止', 'https://selcrs.nsysu.edu.tw/']]);
+  assert.equal(plan.length, 8);
+  assert.deepEqual(plan[7].slice(0, 3), ['2/26（五）', '21:00', '加退選二 1 小時後截止']);
+  assert.equal(reminderPlan(ctxAt('2027-01-20 10:00', [], { state: { settings: { off: { select: true } } } })).length, 0);
 });
 
 test('exam reminders: 21:00 the evening before, and "考試" instead of "上課" in that slot', () => {
-  const plan = reminderPlan(ctxAt('2026-12-23 19:50', FINALS));
+  const plan = reminderPlan(ctxAt('2026-12-23 19:50', FINALS, NO_WALKS));
   assert.deepEqual(plan.map((n) => [T.hm(n.at), n.title, n.body]), [
     ['21:00', '明天考：計算機程式 期末考', '09:10　工EC 3014（平常教室）'],
     ['09:00', '10 分鐘後考試：計算機程式 期末考', '09:10　工EC 3014（平常教室）'],
@@ -187,7 +205,7 @@ test('exam reminders: 21:00 the evening before, and "考試" instead of "上課"
   assert.equal(two[0].title, '明天考 2 科');
   const maybe = reminderPlan(ctxAt('2026-10-23 08:00')).find((n) => n.id.endsWith('eve-2026-10-25'));
   assert.match(maybe.title, /^明天可能考：/);
-  assert.equal(planSignature(plan), planSignature(reminderPlan(ctxAt('2026-12-23 19:55', FINALS))));
+  assert.equal(planSignature(plan), planSignature(reminderPlan(ctxAt('2026-12-23 19:55', FINALS, NO_WALKS))));
 });
 
 test('fixtures stay raw: the real calendar sample still classifies as before', () => {
@@ -248,7 +266,7 @@ test('one exam in two calendars is one exam; a quiz in the middle of class keeps
   const twice = [one('微積分 期末考', at8('2026-12-24', '13:10'), at8('2026-12-24', '15:00')), one('微積分 期末考', at8('2026-12-24', '13:10'), at8('2026-12-24', '15:00'), { calendar: '學校' })];
   assert.deepEqual(reminderPlan(ctxAt('2026-12-23 20:00', twice)).filter((n) => n.at.getTime() === tp('2026-12-23 21:00').getTime()).map((n) => n.title), ['明天考：微積分 期末考']);
   const quiz = reminderPlan(ctxAt('2026-10-23 07:00', [one('微積分 小考', at8('2026-10-23', '11:10'), at8('2026-10-23', '12:00'))])).map((n) => `${T.hm(n.at)} ${n.title}`);
-  assert.ok(quiz.includes('09:00 10 分鐘後上課：微積分') && quiz.includes('11:00 10 分鐘後考試：微積分 小考'), quiz.join());
+  assert.ok(quiz.includes('08:58 該出門了：09:10 微積分') && quiz.includes('11:00 10 分鐘後考試：微積分 小考'), quiz.join());
 });
 
 test('days off: timetable copies stay out; trips that began earlier show their end, not an old start', () => {

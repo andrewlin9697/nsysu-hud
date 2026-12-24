@@ -14,8 +14,18 @@ const { loadArt } = require('./art');
 const { renderLock } = require('./lock');
 const { cleanState, applyAction } = require('./state');
 const { PREFIX, reminderPlan, planSignature } = require('./reminders');
+const DEFAULTS = require('./config-defaults');
+const HIDDEN = require('./hidden');
 const { nextBoundary } = require('./mode');
+const { SHOW_BEFORE_MIN } = require('./leave');
 const { NAMES: STYLE_NAMES } = require('./rotation');
+const { createWebApp } = require('./webapp');
+const { STUDY_ID, foodsOf } = require('./tools');
+const { settle, gameView } = require('./game');
+const { closeCard, FROM: CLOSE_FROM } = require('./close-card');
+const { normalizeEvent, isSkippedCalendar } = require('./countdown');
+const { describe } = require('./focus');
+const { parseAdd, makeAdd, toEvent } = require('./quick-add');
 
 /* global __HUD_BUILD__ */
 const BUILD = typeof __HUD_BUILD__ !== 'undefined' ? __HUD_BUILD__ : { version: 'dev', hash: 'dev' };
@@ -56,6 +66,9 @@ function scriptableGlobals() {
     UITableCell: pick(() => UITableCell),
     Alert: pick(() => Alert),
     Safari: pick(() => Safari),
+    WebView: pick(() => WebView),
+    Data: pick(() => Data),
+    Speech: pick(() => Speech),
     config: pick(() => config),
     args: pick(() => args),
   };
@@ -89,7 +102,7 @@ async function applyReminders(adapter, ctx, link) {
   if (ctx.countdown.error) return;
   try {
     // Only what changed is touched, so a reminder that is about to go off is never taken away.
-    const plan = reminderPlan(ctx).map((n) => ({ ...n, url: link(n.tab) }));
+    const plan = reminderPlan(ctx).map((n) => ({ ...n, url: n.url || link(n.tab) }));
     const want = Object.fromEntries(plan.map((n) => [n.id, planSignature([n])]));
     const last = adapter.readCache('reminder-plan');
     const had = last && last.json && typeof last.json === 'object' ? last.json : {};
@@ -120,10 +133,30 @@ async function completeReminder(adapter, id, done = true) {
   }
 }
 
+// The end of a study session rings on the phone and the watch.
+async function ringStudy(adapter, end, link) {
+  try {
+    if (!end) return await adapter.cancelNotification(STUDY_ID);
+    return await adapter.scheduleNotification({ id: STUDY_ID, at: end, title: '時間到，休息一下', body: '離開椅子動一動，回來再按一次就開始下一輪。', url: link ? link('tools') : null, sound: 'complete' });
+  } catch (e) {
+    if (adapter.log) adapter.log(`讀書計時的提醒設定失敗：${e.message}`);
+    return undefined;
+  }
+}
+
+// What a tap needs to know but can't load in time: the food list, and which special view was drawn.
+function tapContext(adapter) {
+  const cfg = adapter.readCache('config-foods');
+  const view = adapter.readCache('special-view');
+  const fresh = view && T.dateKey(T.parseTime(view.savedAt) || new Date(0)) === T.dateKey(adapter.now());
+  return { foods: foodsOf({ foods: (cfg && cfg.json) || DEFAULTS.foods }, readState(adapter).settings), view: fresh ? view.json : null };
+}
+
 // Ticks an item off (or takes that back). A reminder the iPhone refuses to complete stays in the list.
-async function act(adapter, action) {
-  const r = applyAction(readState(adapter), action, adapter.now());
+async function act(adapter, action, link) {
+  const r = applyAction(readState(adapter), action, adapter.now(), tapContext(adapter));
   writeState(adapter, { ...r.state, tappedAt: adapter.now().toISOString() });
+  if (r.study !== undefined) await ringStudy(adapter, r.study, link);
   if (r.complete && !(await completeReminder(adapter, r.complete))) {
     const s = readState(adapter);
     const done = { ...s.done };
@@ -168,7 +201,71 @@ async function load(adapter, opts = {}) {
   const how = { cacheOnly: !!opts.cacheOnly, quick: !!opts.quick };
   const cfg = await loadConfig(adapter, { ...how, forceRefresh: !!opts.forceConfig });
   const data = await loadWidgetData(adapter, cfg, { ...how, forceRefresh: !!opts.forceRefresh, state });
-  return { cfg, data, state, ctx: buildContext(adapter.now(), cfg, data) };
+  // Something may have been ticked off while the network was busy: draw with the state of now.
+  const latest = readState(adapter);
+  return { cfg, data, state: latest, ctx: buildContext(adapter.now(), cfg, { ...data, state: latest }) };
+}
+
+// 打王記分: exams that are over turn into treasure. The first time, this term's earlier ones count too.
+async function settleGame(adapter, loaded) {
+  const { ctx, cfg } = loaded;
+  try {
+    const now = adapter.now();
+    const s = readState(adapter);
+    const name = (d) => (d.course && d.type ? `${d.course.short || d.name} ${d.type}` : d.title);
+    const entry = (e, d) => ({ id: `cal:${e.title}|${e.startKey}`, name: name(d), end: e.allDay ? T.at(e.lastKey, '18:00') : e.end });
+    let past = null;
+    const from = cfg.semester && cfg.semester.classesStart;
+    if (!s.game.seeded && from && !ctx.countdown.error) {
+      const events = await adapter.calendarEvents(T.at(from), now);
+      past = (events || []).filter((e) => !isSkippedCalendar(e.calendar)).map(normalizeEvent).filter((e) => e && e.kind === 'exam' && !e.uncertain && e.end <= now).map((e) => entry(e, describe(e, ctx.courses)));
+    }
+    const ahead = ctx.countdown.error ? null : ctx.examList.filter(({ e }) => !e.uncertain).map(({ e, d }) => entry(e, d));
+    const { game } = settle(s.game, ahead, now, past);
+    if (game === s.game) return;
+    writeState(adapter, { ...s, game });
+    ctx.game = gameView(game, now, ctx.game.chest);
+  } catch (e) {
+    if (adapter.log) adapter.log(`寶物結算失敗：${e.message}`);
+  }
+}
+
+// 收盤小卡: sent by the first refresh after the close, once a day.
+async function sendCloseCard(adapter, ctx, link) {
+  if (ctx.settings.off && ctx.settings.off.close) return;
+  const card = closeCard(ctx);
+  const last = card && adapter.readCache('close-card');
+  if (!card || (last && last.json === card.key)) return;
+  try {
+    await adapter.scheduleNotification({ ...card, at: new Date(adapter.now().getTime() + 3000), url: link(card.tab), sound: 'default' });
+    adapter.writeCache('close-card', { savedAt: ctx.now.toISOString(), json: card.key });
+  } catch (e) {
+    if (adapter.log) adapter.log(`收盤小卡送不出去：${e.message}`);
+  }
+}
+
+// 快速新增: writes a draft into the calendar. → { ok, message }
+async function addToCalendar(adapter, draft) {
+  if (!draft || !draft.ok) return { ok: false, message: draft && draft.missing.includes('date') ? '聽不出是哪一天，請說「微積分小考 下週三早上十點」' : '聽不懂要加什麼，請說「微積分小考 下週三早上十點」' };
+  const e = toEvent(draft);
+  try {
+    const same = (await adapter.calendarEvents(e.start, new Date(Math.max(+e.end, +e.start + 60000)))).some((x) => x.title === e.title && Math.abs(new Date(x.start) - e.start) < 60000);
+    if (same) return { ok: true, message: `行事曆裡已經有了：${draft.say}` };
+    await adapter.addCalendarEvent(e);
+    return { ok: true, message: `已加進行事曆：${draft.say}` };
+  } catch (x) {
+    return { ok: false, message: `沒有加成功：${x.message}。請到 iPhone 設定 → Scriptable，打開「行事曆」的完整取用權限` };
+  }
+}
+
+// 捷徑 / Siri: the text it hands over is what to add. → what Siri says back
+async function runShortcut(sc, adapter, text, config) {
+  const cfg = await loadConfig(adapter, { quick: true });
+  const r = await addToCalendar(adapter, parseAdd(text, adapter.now(), cfg.courses));
+  if (config.runsWithSiri && sc.Speech) sc.Speech.speak(r.message);
+  sc.Script.setShortcutOutput(r.message);
+  sc.Script.complete();
+  return { shortcut: r.message, ok: r.ok };
 }
 
 // Opens this script in the app, on a given tab.
@@ -190,8 +287,10 @@ function refreshAt(ctx) {
   const soon = new Date(ctx.now.getTime() + 15 * 60000);
   const boundary = nextBoundary(ctx.now, ctx.courses, ctx.cfg.semester || {});
   // Also redraw right after the hero's moment has passed ("下課", "開放預約"…).
-  const target = ctx.focus.hero.target;
-  const times = [soon, boundary, target && target > ctx.now ? target : soon].map((d) => d.getTime());
+  const { leave, ticket, study, stocks } = ctx;
+  const close = T.at(ctx.today, CLOSE_FROM + 1);
+  const marks = [ctx.focus.hero.target, leave && T.addMinutes(leave.at, -SHOW_BEFORE_MIN), leave && leave.at, leave && leave.startAt, ticket && ticket.departAt, study.endsAt, stocks.status && stocks.status.open ? close : null];
+  const times = [soon, boundary, ...marks.filter((d) => d && d > ctx.now)].map((d) => d.getTime());
   return new Date(Math.max(Math.min(...times), ctx.now.getTime() + 60000));
 }
 
@@ -219,6 +318,12 @@ async function drawLarge(sc, adapter, loaded, opts = {}) {
   const state = opts.forced ? loaded.state : checkGuard(adapter, loaded.state);
   const link = linkMaker(sc);
   const style = currentStyle(ctx, state, opts.forced);
+  if (!opts.forced) {
+    // 換風格 has to know which special view it puts away; a rainy day stays one until midnight.
+    const seen = adapter.readCache('special-view');
+    if (((seen && seen.json) || null) !== (style.view || null)) adapter.writeCache('special-view', { savedAt: ctx.now.toISOString(), json: style.view || null });
+    if (style.reason === '下雨' && !state.auto) writeState(adapter, { ...readState(adapter), auto: { date: ctx.today, name: style.name } });
+  }
   let problem = null;
   if (style.name !== 'classic') {
     try {
@@ -292,14 +397,18 @@ async function run(opts = {}) {
   try {
     // A tapped button runs the script once just to handle it; iOS then runs it again to redraw.
     if (inWidget && args.widgetAction) {
-      const r = await act(adapter, args.widgetAction);
+      const r = await act(adapter, args.widgetAction, linkMaker(sc));
       if (r.refresh) await load(adapter, { forceRefresh: true });
       sc.Script.complete();
       return { action: String(args.widgetAction.id || '') };
     }
+    const said = !inWidget && [args.shortcutParameter, ...(Array.isArray(args.plainTexts) ? args.plainTexts : [])].find((x) => typeof x === 'string' && x.trim());
+    if (said) return await runShortcut(sc, adapter, said, config);
     const applyAll = async (s) => {
+      await settleGame(adapter, s);
       await applyNotification(adapter, s.ctx);
       await applyReminders(adapter, s.ctx, linkMaker(sc));
+      await sendCloseCard(adapter, s.ctx, linkMaker(sc));
     };
     // The dashboard opens with what is cached and fetches fresh data right after; widget refreshes respect
     // the cache times, and the redraw after a tap doesn't wait for the network at all.
@@ -322,68 +431,105 @@ async function run(opts = {}) {
       return { mode: state.ctx.mode.mode, family, style };
     }
 
+    let app = null;
     const save = async (patch, opt = {}) => {
       writeState(adapter, { ...readState(adapter), ...patch });
       state = await load(adapter, opt);
       app.render();
     };
-    const app = createApp({
+    const after = async (id) => {
+      await act(adapter, { id }, linkMaker(sc));
+      await save({});
+    };
+    // What both versions of the dashboard can do. Results come back as { ok, message }.
+    const deps = {
       sc,
       theme,
       initialTab: args.queryParameters && args.queryParameters.tab,
-      styleName: () => currentStyle(state.ctx, state.state).name,
-      nextStyle: async () => {
-        writeState(adapter, applyAction(readState(adapter), { id: 'style:next' }, adapter.now()).state);
-        await save({});
-      },
-      markDone: async (id) => {
-        await act(adapter, { id: `done:${id}` });
-        await save({});
-      },
-      clearDone: () => save({ done: {} }),
-      lastRun: () => adapter.readCache('last-run'),
-      flags: () => state.state,
-      toggleFlag: async (key) => {
-        const on = !state.state[key];
-        const ok = on ? await askPermission(adapter, key) : true;
-        if (ok) return save({ [key]: on });
-        const a = new sc.Alert();
-        a.title = '還沒有權限';
-        a.message = `到 iPhone 設定 → Scriptable，打開「${key === 'remindersOn' ? '提醒事項' : '位置'}」後再試一次。`;
-        a.addAction('好');
-        await a.presentAlert();
-        return undefined;
-      },
       version: `${BUILD.version}（${BUILD.hash}）`,
       getContext: () => state.ctx,
-      loadLiveYoubike: (o) => loadLiveYoubike(adapter, state.cfg, o),
+      styleName: () => currentStyle(state.ctx, state.state).name,
+      styleReason: () => currentStyle(state.ctx, state.state).reason || null,
+      nextStyle: () => after('style:next'),
       previewWidget: async (family) => {
         const w = STYLE_NAMES[family] || family === 'large' ? (await drawLarge(sc, adapter, state, { forced: STYLE_NAMES[family] ? family : null })).widget : renderWidget(buildLayout(state.ctx, family), sc);
         if (family === 'large' || STYLE_NAMES[family]) await w.presentLarge();
         else if (family === 'medium') await w.presentMedium();
         else await w.presentSmall();
       },
+      markDone: (id) => after(`done:${id}`),
+      undo: () => after('undo'),
+      clearDone: () => save({ done: {} }),
+      act: after,
+      lastRun: () => adapter.readCache('last-run'),
+      flags: () => state.state,
+      setFlag: async (key) => {
+        const on = !state.state[key];
+        const ok = on && /^(?:reminders|location)On$/.test(key) ? await askPermission(adapter, key) : true;
+        if (!ok) return { ok: false, message: `到 iPhone 設定 → Scriptable，打開「${key === 'remindersOn' ? '提醒事項' : '位置'}」後再試一次。` };
+        await save({ [key]: on });
+        return { ok: true, message: '' };
+      },
+      settings: () => state.state.settings,
+      saveSettings: (patch) => save({ settings: { ...readState(adapter).settings, ...patch } }),
+      parseAdd: (text) => parseAdd(text, adapter.now(), state.cfg.courses),
+      makeAdd: (o) => makeAdd(o, state.cfg.courses),
+      addEvent: async (draft) => {
+        const r = await addToCalendar(adapter, draft);
+        if (r.ok) await save({});
+        return r;
+      },
+      picture: async (name) => {
+        if (!adapter.pictureUri || !/^[a-z0-9-]+\.(?:jpg|png)$/.test(String(name))) return null;
+        await loadArt(adapter, [name], { timeout: 15 });
+        return adapter.pictureUri(name);
+      },
+      loadLiveYoubike: (o) => loadLiveYoubike(adapter, state.cfg, o),
       refresh: async () => {
         state = await load(adapter, { forceRefresh: true });
         app.render();
       },
-      updateScript: async () => {
-        const a = new sc.Alert();
+      update: async () => {
         try {
           await downloadBundle(sc, adapter, opts.path);
           state = await load(adapter, { forceRefresh: true, forceConfig: true });
           app.render();
-          a.title = '更新完成';
-          a.message = '設定已重新下載；主程式會在下次執行時使用新版。';
+          return { ok: true, message: '設定已重新下載；主程式會在下次執行時使用新版。' };
         } catch (e) {
-          a.title = '更新失敗';
-          a.message = `${e.message}\n會繼續使用目前的版本。`;
+          return { ok: false, message: `${e.message}。會繼續使用目前的版本。` };
         }
-        a.addAction('好');
-        await a.presentAlert();
       },
-    });
-    const closed = app.present();
+    };
+    const tell = async (title, message) => {
+      const a = new sc.Alert();
+      a.title = title;
+      a.message = message;
+      a.addAction('好');
+      await a.presentAlert();
+    };
+    // The page in a web view; the native list stays for the switch in the settings, and in case the page
+    // can't be shown.
+    let closed = null;
+    if (!state.state.classicApp && sc.WebView && !HIDDEN.has('webapp')) {
+      try {
+        app = createWebApp({ ...deps, toggleFlag: deps.setFlag, updateScript: deps.update });
+        const done = app.present();
+        done.catch(() => {});
+        await app.loaded;
+        closed = { done };
+      } catch (e) {
+        app = null;
+        if (adapter.log) adapter.log(`新版 App 內頁打不開，先用清單：${(e && e.message) || e}`);
+      }
+    }
+    if (!app) {
+      app = createApp({
+        ...deps,
+        toggleFlag: async (key) => { const r = await deps.setFlag(key); if (!r.ok) await tell('還沒有權限', r.message); },
+        updateScript: async () => { const r = await deps.update(); await tell(r.ok ? '更新完成' : '更新失敗', r.message); },
+      });
+      closed = { done: app.present() };
+    }
     try {
       state = await load(adapter, { forceRefresh: true });
       app.render();
@@ -392,7 +538,7 @@ async function run(opts = {}) {
     } catch (e) {
       if (adapter.log) adapter.log(`更新資料時出錯：${e.message}`);
     }
-    await closed;
+    await closed.done;
     sc.Script.complete();
     return { mode: state.ctx.mode.mode, family: 'app' };
   } catch (e) {

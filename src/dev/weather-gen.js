@@ -10,12 +10,12 @@ const T = require('../lib/time');
  * opts.baseTemp: daily low (default 23)
  */
 function makeForecast(startKey, opts = {}) {
-  const days = [startKey, T.addDays(startKey, 1)];
+  const days = Array.from({ length: opts.days || 6 }, (_, i) => T.addDays(startKey, i));
   const uvPeak = opts.uvPeak == null ? 9 : opts.uvPeak;
   const base = opts.baseTemp == null ? 23 : opts.baseTemp;
   const hourly = {
     time: [], temperature_2m: [], apparent_temperature: [], precipitation_probability: [],
-    precipitation: [], weather_code: [], uv_index: [], is_day: [], cloud_cover: [],
+    precipitation: [], weather_code: [], uv_index: [], is_day: [], cloud_cover: [], cloud_cover_low: [], cloud_cover_mid: [], cloud_cover_high: [],
   };
   for (const key of days) {
     const rain = (opts.rain || {})[key];
@@ -32,6 +32,11 @@ function makeForecast(startKey, opts = {}) {
       hourly.uv_index.push(Math.round(uv * (wet ? 0.4 : 1) * 100) / 100);
       hourly.is_day.push(h >= 6 && h < 18 ? 1 : 0);
       hourly.cloud_cover.push(wet ? 95 : h >= 10 && h <= 15 ? 60 : 30);
+      // A different sky every evening: high clouds, clear, low clouds, …
+      const sky = [[5, 20, 45], [0, 0, 5], [70, 40, 20], [10, 30, 30], [0, 5, 60], [35, 60, 80]][days.indexOf(key) % 6];
+      hourly.cloud_cover_low.push(wet ? 90 : sky[0]);
+      hourly.cloud_cover_mid.push(wet ? 80 : sky[1]);
+      hourly.cloud_cover_high.push(wet ? 60 : sky[2]);
     }
   }
   const sliceDay = (arr, i) => arr.slice(i * 24, i * 24 + 24);

@@ -1,11 +1,18 @@
 'use strict';
-// Local notifications planned on the phone: 10 minutes before each class, and at 21:00 the evening
-// before an exam. The iPhone shows them on Apple Watch too. Pure: returns the full wanted set and
-// main.js swaps it for whatever was scheduled before.
+// Local notifications planned on the phone, shown on Apple Watch too: 該出門了 for the first class or
+// exam of the day, 10 minutes before the others, 21:00 the evening before an exam, course selection
+// (10 minutes before it opens, an hour before it closes), a sunset worth seeing, and one line about
+// tomorrow's weather when it is unusual. Pure: returns the full wanted set and main.js swaps it for
+// whatever was scheduled before.
 
 const T = require('../lib/time');
 const S = require('./schedule');
+const W = require('./weather');
 const { describe, baseName } = require('./focus');
+const { departures } = require('./leave');
+const { keyDates } = require('./semester');
+const { sunsetNotes } = require('./sunset');
+const { tomorrowWord } = require('./word');
 
 const PREFIX = 'nsysu-hud-r-';
 const MAX_PLANNED = 40; // iOS keeps at most 64 pending notifications per app
@@ -28,6 +35,15 @@ function reminderPlan(ctx, opts = {}) {
     .filter((e) => e.kind === 'exam' && !ctx.done[`cal:${e.title}|${e.startKey}`])
     .map((e) => ({ e, d: describe(e, courses) }));
 
+  const off = (ctx.settings && ctx.settings.off) || {};
+  const walks = off.leave ? [] : departures(ctx, exams, CLASS_DAYS);
+  const walked = new Set(walks.map((x) => +x.startAt)); // these get 該出門了 instead of the 10-minute one
+  const rain = (at) => { const u = ctx.weather.wx && T.dateKey(at) <= ctx.tomorrow ? W.umbrellaCheck(W.hoursBetween(ctx.weather.wx, at, T.addMinutes(at, 60))) : null; return !!(u && u.need); };
+  for (const x of walks) {
+    const at = new Date(Math.min(+x.at, +T.addMinutes(x.startAt, -lead)));
+    plan.push({ id: `${PREFIX}leave-${x.key}-${x.start.replace(':', '')}`, at, title: `該出門了：${x.start} ${x.title}`, body: `走到${x.to.name} ${x.minutes} 分鐘　${x.room}${x.usualRoom ? '（平常教室）' : ''}${rain(x.at) ? '　記得帶傘' : ''}`, tab: x.kind === 'exam' ? 'agenda' : 'class' });
+  }
+
   if (lead > 0) {
     for (let i = 0; i < CLASS_DAYS; i++) {
       const key = T.addDays(ctx.today, i);
@@ -35,12 +51,12 @@ function reminderPlan(ctx, opts = {}) {
         const start = T.at(key, b.startMin);
         // An exam in that slot gets its own reminder instead of "上課".
         const exam = exams.find((x) => !x.e.allDay && x.e.start <= T.addMinutes(start, lead) && x.e.end > start);
-        if (exam) continue;
+        if (exam || walked.has(+start)) continue;
         plan.push({ id: `${PREFIX}class-${key}-${b.start.replace(':', '')}`, at: T.addMinutes(start, -lead), title: `${lead} 分鐘後上課：${courseTitle(b.course)}`, body: `${b.start}　${b.course.room || ''}${b.course.roomChanged ? '（教室有改）' : ''}`.trim(), tab: 'class' });
       }
     }
     for (const { e, d } of exams) {
-      if (e.allDay || T.diffDays(ctx.today, e.startKey) >= CLASS_DAYS) continue;
+      if (e.allDay || walked.has(+e.start) || T.diffDays(ctx.today, e.startKey) >= CLASS_DAYS) continue;
       plan.push({ id: `${PREFIX}exam-${e.startKey}-${T.hm(e.start).replace(':', '')}`, at: T.addMinutes(e.start, -lead), title: `${lead} 分鐘後考試：${d.title}`, body: `${T.hm(e.start)}${d.place ? `　${d.place}${d.usualRoom ? '（平常教室）' : ''}` : ''}`, tab: 'agenda' });
     }
   }
@@ -65,6 +81,20 @@ function reminderPlan(ctx, opts = {}) {
       });
     }
   }
+  if (!off.select) {
+    for (const d of keyDates(ctx.today, sem)) {
+      if (!d.remind || !d.time) continue;
+      const name = d.name.replace(/^選課\s*/, '');
+      const id = d.startKey.replace(/-/g, '');
+      plan.push({ id: `${PREFIX}select-${id}-open`, at: T.addMinutes(T.at(d.startKey, d.time), -10), title: `10 分鐘後開始選課：${name}`, body: `${d.time} 開始，到 ${T.mdw(d.endKey)}${d.endTime || ''}。按一下直接開選課系統`, url: d.url, tab: 'agenda' });
+      if (d.endTime) plan.push({ id: `${PREFIX}select-${id}-close`, at: T.addMinutes(T.at(d.endKey, d.endTime), -60), title: `${name} 1 小時後截止`, body: `今天 ${d.endTime} 截止，按一下直接開選課系統`, url: d.url, tab: 'agenda' });
+    }
+  }
+  // At home for the holidays the sunset at school is of no interest.
+  const atSchool = !ctx.place && (!ctx.todayInfo.winterBreak || ctx.located);
+  if (!off.sunset && atSchool) for (const n of sunsetNotes(ctx.sunset, ctx.today)) plan.push({ ...n, id: `${PREFIX}${n.id}` });
+  const word = off.word ? null : tomorrowWord(ctx, ctx.air);
+  if (word) plan.push({ ...word, id: `${PREFIX}${word.id}` });
   const seen = new Set();
   return plan
     .filter((n) => n.at > now && !seen.has(n.id) && seen.add(n.id))

@@ -93,6 +93,27 @@ function createScriptableAdapter(sc) {
       return null;
     },
 
+    // A picture that is already on the phone, as a data URI for the in-app page.
+    pictureUri(name) {
+      const p = fm.joinPath(artDir, name);
+      if (!sc.Data || !fm.fileExists(p)) return null;
+      const data = sc.Data.fromFile(p);
+      return data ? `data:image/${/png$/.test(name) ? 'png' : 'jpeg'};base64,${data.toBase64String()}` : null;
+    },
+
+    // Writes one event into the iPhone's default calendar (synced with Google like the rest of it).
+    async addCalendarEvent(e) {
+      const ev = new sc.CalendarEvent();
+      ev.title = e.title;
+      ev.startDate = e.start;
+      ev.endDate = e.end;
+      ev.isAllDay = !!e.allDay;
+      if (e.location) ev.location = e.location;
+      ev.calendar = await sc.Calendar.defaultForEvents();
+      ev.save();
+      return ev.calendar ? ev.calendar.title : null;
+    },
+
     // Unfinished iPhone reminders due from a month ago until the end of tomorrow.
     async reminders(from, to) {
       const list = await sc.Reminder.incompleteDueBetween(from, to);

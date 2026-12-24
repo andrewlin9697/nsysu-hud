@@ -23,6 +23,9 @@ const configs = () => ({
   watchlist: readJson('config/watchlist.json'),
   macro: readJson('config/macro-events.json'),
   youbike: readJson('config/youbike.json'),
+  styles: readJson('config/styles.json'),
+  campus: readJson('config/campus.json'),
+  foods: readJson('config/foods.json'),
   notices: readJson('config/notices.json'),
 });
 

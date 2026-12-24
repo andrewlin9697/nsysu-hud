@@ -133,7 +133,7 @@ test('sunTimes: cloud cover is the average of the hours either side of sunset', 
 });
 
 test('cloud cover is requested, and forecasts cached before that still work', () => {
-  assert.match(configs().location.weather.forecastUrl, /[?&]hourly=[^&]*\bis_day,cloud_cover&/);
+  assert.match(configs().location.weather.forecastUrl, /[?&]hourly=[^&]*\bis_day,cloud_cover,cloud_cover_low,cloud_cover_mid,cloud_cover_high&/);
   const old = W.parseForecast(readJson('test/fixtures/open-meteo-2026-10-22.json'));
   assert.ok(old.hours.every((h) => h.cloud === null));
   const s = W.sunTimes(old, tp('2026-10-22 12:00'));
@@ -144,7 +144,7 @@ test('cloud cover is requested, and forecasts cached before that still work', ()
 test('sunTimes: null when a needed time is missing', () => {
   const now = tp('2026-10-22 12:00');
   assert.equal(W.sunTimes(null, now), null);
-  const f = wx('2026-10-22');
+  const f = wx('2026-10-22', { days: 2 });
   assert.equal(W.sunTimes(f, tp('2026-10-24 12:00')), null); // forecast two days old
   assert.equal(W.sunTimes(f, tp('2026-10-23 12:00')).next, 'sunset'); // one day old: fine until sunset
   assert.equal(W.sunTimes(f, tp('2026-10-23 18:00')), null); // tomorrow's sunrise isn't in it

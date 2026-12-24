@@ -14,7 +14,8 @@ test('every key date is a real date with a short name, an end after its start an
   assert.ok(String(sem._keyDatesSource || '').length > 0, 'say where the dates come from');
   for (const d of sem.keyDates) {
     const where = JSON.stringify(d);
-    assert.deepEqual(Object.keys(d).filter((k) => !['start', 'end', 'time', 'endTime', 'result', 'name', 'tentative', 'note', 'url'].includes(k)), [], where);
+    assert.deepEqual(Object.keys(d).filter((k) => !['start', 'end', 'time', 'endTime', 'result', 'name', 'tentative', 'note', 'url', 'remind'].includes(k)), [], where);
+    if ('remind' in d) assert.ok(d.remind === true && d.time && d.url, where);
     assert.ok(isDay(d.start), where);
     if ('end' in d) assert.ok(isDay(d.end) && d.end >= d.start, where);
     if ('time' in d) assert.match(d.time, /^(?:[01]\d|2[0-3]):[0-5]\d$/, where);

@@ -1,5 +1,5 @@
 'use strict';
-// Pages opened with the buttons (行程、課表、台股、天氣), dressed in today's style: the style gives a
+// Pages opened with the buttons (行程、課表、台股、天氣、工具), dressed in today's style: the style gives a
 // skin, pages/look.js makes sure everything on it can be read, and each page draws its own cards.
 
 const { createLook } = require('./pages/look');
@@ -10,6 +10,7 @@ const PAGES = {
   class: require('./pages/timetable'),
   stocks: require('./pages/stocks'),
   weather: require('./pages/weather'),
+  tools: require('./pages/tools'),
 };
 
 /** skin: { bg | gradient, card, text, sec, ter, accent, bar } and optionally { r, border, bw } for cards */

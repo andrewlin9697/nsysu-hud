@@ -25,9 +25,9 @@
     { "start": "2027-01-05", "time": "00:00", "name": "高鐵春節車票開賣", "note": "1/4 晚上 12 點開搶", "url": "https://irs.thsrc.com.tw/IMINT/?locale=tw" },
     { "start": "2027-01-15", "end": "2027-02-22", "name": "繳學雜費", "url": "https://tfstu.nsysu.edu.tw/tfstu/tfstu_login2.asp" },
     { "start": "2027-01-29", "time": "00:00", "name": "高鐵 228 車票開賣", "note": "1/28 晚上 12 點", "url": "https://irs.thsrc.com.tw/IMINT/?locale=tw" },
-    { "start": "2027-01-29", "time": "09:00", "end": "2027-02-01", "endTime": "17:00", "result": "2027-02-02 14:00", "name": "選課 初選一", "url": "https://selcrs.nsysu.edu.tw/" },
-    { "start": "2027-02-11", "time": "09:00", "end": "2027-02-12", "endTime": "17:00", "result": "2027-02-15 14:00", "name": "選課 初選二", "url": "https://selcrs.nsysu.edu.tw/" },
-    { "start": "2027-02-16", "time": "09:00", "end": "2027-02-17", "endTime": "17:00", "result": "2027-02-18 14:00", "name": "選課 加退選一", "url": "https://selcrs.nsysu.edu.tw/" },
-    { "start": "2027-02-24", "time": "09:00", "end": "2027-02-26", "endTime": "22:00", "result": "2027-03-02 14:00", "name": "選課 加退選二", "url": "https://selcrs.nsysu.edu.tw/" }
+    { "start": "2027-01-29", "time": "09:00", "end": "2027-02-01", "endTime": "17:00", "result": "2027-02-02 14:00", "name": "選課 初選一", "remind": true, "url": "https://selcrs.nsysu.edu.tw/" },
+    { "start": "2027-02-11", "time": "09:00", "end": "2027-02-12", "endTime": "17:00", "result": "2027-02-15 14:00", "name": "選課 初選二", "remind": true, "url": "https://selcrs.nsysu.edu.tw/" },
+    { "start": "2027-02-16", "time": "09:00", "end": "2027-02-17", "endTime": "17:00", "result": "2027-02-18 14:00", "name": "選課 加退選一", "remind": true, "url": "https://selcrs.nsysu.edu.tw/" },
+    { "start": "2027-02-24", "time": "09:00", "end": "2027-02-26", "endTime": "22:00", "result": "2027-03-02 14:00", "name": "選課 加退選二", "remind": true, "url": "https://selcrs.nsysu.edu.tw/" }
   ]
 }

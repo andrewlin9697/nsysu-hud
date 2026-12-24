@@ -1,6 +1,7 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
+require('../src/widget/hidden').clear(); // the rules are tested with everything visible
 const T = require('../src/lib/time');
 const { DEFAULT_ROTATION, styleFor, rotationOf } = require('../src/widget/rotation');
 const { cleanState, applyAction } = require('../src/widget/state');
@@ -11,9 +12,10 @@ const start = () => cleanState(null, now);
 
 test('a different style every day, all of them within one round', () => {
   const cfg = readJson('config/styles.json');
-  const days = Array.from({ length: 8 }, (_, i) => styleFor(T.addDays('2026-12-24', i), cfg).name);
+  const days = Array.from({ length: DEFAULT_ROTATION.length }, (_, i) => styleFor(T.addDays('2026-12-24', i), cfg).name);
   assert.deepEqual([...days].sort(), [...DEFAULT_ROTATION].sort());
-  assert.equal(styleFor('2027-01-01', cfg).name, styleFor('2026-12-24', cfg).name);
+  assert.equal(styleFor(T.addDays('2026-12-24', DEFAULT_ROTATION.length), cfg).name, styleFor('2026-12-24', cfg).name);
+  assert.equal(styleFor('2026-12-25', cfg).name, 'orbit'); // the new styles came in after this day
   assert.equal(styleFor('2026-12-01', cfg).name.length > 0, true); // before the epoch
 });
 

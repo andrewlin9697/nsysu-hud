@@ -83,6 +83,8 @@ async function loadConfig(adapter, opts = {}) {
     macro: cfg['macro-events'],
     youbike: cfg.youbike,
     styles: cfg.styles,
+    campus: cfg.campus,
+    foods: cfg.foods,
     _sources: sources,
   };
 }
