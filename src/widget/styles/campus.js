@@ -6,7 +6,7 @@
 
 const T = require('../../lib/time');
 const MAP = require('./campus-map.json'); // tenths of a point; made together with the pictures
-const { createCanvas, estimate, fitSize } = require('../draw');
+const { createCanvas, estimate, fitSize, clip } = require('../draw');
 const { buildingOf, dormOf } = require('../leave');
 const { brief, itemName } = require('./shorten');
 
@@ -25,6 +25,8 @@ const MOODS = {
 const ORDER = ['night', 'dusk', 'rain'];
 const LIT = { EC: 'ec', CM: 'cm', IL: 'il' };
 const SAME = { SS: 'CM', SW: 'IL' }; // two codes, one building
+// Places without classrooms, as they are written in a calendar.
+const MEET = [[/^(?:國立)?(?:中山大學)?\s*(?:學生)?活動中心/, 'ACT', '活動中心'], [/^(?:國立)?(?:中山大學)?\s*行政大樓/, 'ADM', '行政大樓'], [/逸仙館/, 'YAT', '逸仙館'], [/沙灘會館/, 'BCH', '沙灘會館']];
 const pictureOf = (mood, spot) => `campus-${mood}${spot ? `-${LIT[spot]}` : ''}-${VERSION}.jpg`;
 const shipOf = (n) => `campus-ship-${n}-${VERSION}.png`;
 
@@ -38,9 +40,10 @@ function tripOf(ctx, h, leave) {
   const campus = (ctx.cfg && ctx.cfg.campus) || {};
   const place = leave ? leave.room : h.place;
   const id = leave ? leave.to.id : buildingOf(place, campus);
-  const spot = SAME[id] || id;
+  const meet = id || !place ? null : MEET.find(([re]) => re.test(String(place)));
+  const spot = SAME[id] || id || (meet && meet[1]);
   if (!spot || !MAP.roof[spot]) return null;
-  const name = ((campus.buildings || {})[id] || {}).name || '';
+  const name = meet ? meet[2] : ((campus.buildings || {})[id] || {}).name || '';
   const code = /[\u4E00-\u9FFF]?[A-Z]{2} ?\d{3,4}(?:[-–]\d+|[A-Z])?/.exec(String(place || '')); // "電資大樓 工EC 3014 教室" → "工EC 3014"
   const dorm = (leave && leave.from) || (ctx.leave && ctx.leave.from) || dormOf(campus, ctx.settings);
   return { spot, name, room: code ? code[0] : name || String(place), note: leave ? (leave.usualRoom ? '平常教室' : '') : h.placeNote || '', dorm: dorm && MAP.dorm[dorm.id] ? dorm.id : null };
@@ -75,7 +78,7 @@ function chips(trip) {
 // ---------------------------------------------------------------- ships
 
 const LANES = [247, 271, 295]; // the water line of the first, second and third ship
-const LEFT = 197; // the words end here
+const LEFT = 190; // the words end here
 const SHIP = { w: 43, h: 29, half: 17 }; // the picture, half a hull
 const GAP = 6; // between a ship and its words
 
@@ -112,6 +115,12 @@ function namesOf(item, courses) {
   return out.length ? out : ['？'];
 }
 
+// "報名 116 學測" → "報名學測", "English Club 預約" → "English Club": before anything is cut off.
+function lesser(name) {
+  const words = name.replace(/(\D) \d+ (?=\D)/g, '$1 ').split(' ');
+  return words.map((_, n) => words.slice(0, words.length - n).join(' ').replace(/([\u4E00-\u9FFF]) (?=[\u4E00-\u9FFF])/g, '$1')).filter((x) => x.length > 1);
+}
+
 /**
  * Ships on their lanes: [{ item, text, size, w, y, ship, label, align }] (ship: middle of the hull, label: where the words
  * begin or end). Today lies at the beach, six weeks are far out; the words go to the side with room, and
@@ -122,15 +131,20 @@ function fleet(items, courses) {
   return items.map((item, n) => {
     const y = LANES[n];
     const shore = Math.min(shoreX(y), W - 11);
-    const first = shore - 4 - SHIP.half; // closest to the sand, furthest out
+    const first = shore + 1 - SHIP.half; // touching the sand, furthest out
     const last = LEFT + SHIP.half;
     const out = Math.min(1, Math.log(1 + Math.max(0, item.days)) / Math.log(43));
     const want = Math.min(first - out * (first - last), n ? shore - near[n - 1] : first);
     const when = whenOf(item);
     let best = null;
-    namesOf(item, courses).forEach((name, short) => {
+    const full = first - SHIP.half - GAP - LEFT;
+    const names = namesOf(item, courses);
+    const fits = (name) => estimate(`${name} ${when}`, 9.5, 'bold') <= full;
+    if (!names.some(fits)) names.push(...lesser(names[names.length - 1]).filter(fits).slice(0, 1));
+    if (!names.some(fits)) names.push(clip(names[names.length - 1], full - estimate(` ${when}`, 9.5, 'bold') - 1, 9.5, 'bold')); // the day stays readable
+    names.forEach((name, short) => {
+      if (!fits(name) && short < names.length - 1) return;
       const text = `${name} ${when}`;
-      const full = first - SHIP.half - GAP - LEFT;
       const size = fitSize(text, full, 12, 9.5, 'bold');
       const w = Math.min(full, estimate(text, size, 'bold'));
       for (const align of ['left', 'right']) {
@@ -146,16 +160,20 @@ function fleet(items, courses) {
 
 // ---------------------------------------------------------------- drawing
 
+// Whole canvas pixels, so that strips next to each other show no seam.
+const snap = (cv, v) => Math.round(v * cv.S) / cv.S;
+const strip = (cv, x, y0, y1, w, color) => { const [a, b] = [snap(cv, y0), snap(cv, y1)]; if (b > a) cv.rect(x, a, w, b - a, color); };
+
 // Until the picture is on the phone: the same map as lines.
 function sketch(ui, cv, mood, spot) {
   const { c } = ui;
   const mix = (a, b, t) => `#${[1, 3, 5].map((i) => Math.round(parseInt(a.slice(i, i + 2), 16) * (1 - t) + parseInt(b.slice(i, i + 2), 16) * t).toString(16).padStart(2, '0')).join('')}`;
-  const bands = (y0, y1, a, b, n) => { for (let i = 0; i < n; i++) cv.rect(0, y0 + ((y1 - y0) * i) / n, W, (y1 - y0) / n + 0.5, c(mix(a, b, i / (n - 1)))); };
+  const bands = (y0, y1, a, b, n) => { for (let i = 0; i < n; i++) strip(cv, 0, y0 + ((y1 - y0) * i) / n, y0 + ((y1 - y0) * (i + 1)) / n, W + 1, c(mix(a, b, i / (n - 1)))); };
   bands(0, H, mood.hill[0], mood.hill[1], 24);
   const coast = MAP.coast.slice(0, -1).map(at);
   const line = coast.map(([x, y], i) => [i ? 'L' : 'M', x, y]);
   cv.fill([...line, ['L', 420, 420], ['L', -60, 420], ['Z']], c(mood.sea[0]));
-  for (let i = 0; i < 12; i++) cv.rect(0, 235 + i * 10, W, 10.5, c(mood.sea[1], 0.06 + i * 0.05));
+  for (let i = 0; i < 12; i++) strip(cv, 0, 235 + i * 10, 245 + i * 10, W + 1, c(mood.sea[1], 0.06 + i * 0.05));
   cv.line(line.slice(0, -2), c('#8FB6E8', 0.16), 6);
   cv.line(line.slice(0, -2), c('#A9CBF2', 0.55), 1.2);
   for (const s of MAP.shapes) {
@@ -169,9 +187,12 @@ function sketch(ui, cv, mood, spot) {
 // The light over buildings that have no picture of their own.
 function beam(ui, cv, [x, y]) {
   const { c } = ui;
-  for (const [w, a] of [[24, 0.035], [15, 0.06], [8, 0.13], [3.4, 0.42]]) for (let i = 0; i < 9; i++) cv.rect(x - w / 2, y - (y / 9) * (i + 1), w, y / 9 + 0.2, c('#FFD08A', a * (1 - i / 10)));
+  const n = 14;
+  for (const [w, a, hex] of [[34, 0.018, '#FF9F3D'], [27, 0.022, '#FFA94A'], [21, 0.03, '#FFB45C'], [16, 0.04, '#FFBE70'], [12, 0.06, '#FFC883'], [8.6, 0.09, '#FFD296'], [5.8, 0.15, '#FFE0B2'], [3.4, 0.24, '#FFF0D2']]) {
+    for (let i = 0; i < n; i++) { const k = 1 + (i / n) * 0.35; strip(cv, x - (w * k) / 2, y - (y / n) * (i + 1), y - (y / n) * i, w * k, c(hex, a * (1 - (i / n) * 0.62))); }
+  }
   const oval = (r, a) => { cv.g.setFillColor(c('#FFD79A', a)); const S = cv.S; cv.g.fillEllipse(new ui.sc.Rect((x - r) * S, (y - r * 0.46) * S, r * 2 * S, r * 0.92 * S)); };
-  for (const [r, a] of [[17, 0.10], [11, 0.22], [5.5, 0.85]]) oval(r, a);
+  for (const [r, a] of [[34, 0.05], [25, 0.07], [17, 0.12], [11, 0.24], [6, 0.85]]) oval(r, a);
 }
 
 function route(ui, cv, dots) {
@@ -264,28 +285,29 @@ function art(f, env, leave) {
   return out;
 }
 
-// Date on the left, umbrella and temperature on the right.
+// Date and umbrella on the left, the temperature on the right.
 function topRow(ui, w, f, env) {
   const { c } = ui;
   const shadow = { color: c('#000A14', 0.8), radius: 3, y: 1 };
-  const top = ui.row(w, { h: 17 });
+  const top = ui.row(w, { h: 17, gap: 10 });
   const date = ui.row(top);
   ui.tap(date, { url: env.link('agenda') }, '行程');
   ui.text(date, f.date, 13, c('#FFFFFF'), { weight: 'semibold', shadow });
-  ui.fill(top);
   const wx = f.weather;
+  if (wx && wx.need) { // on the left, away from the beam
+    const rain = ui.row(top, { gap: 4 });
+    ui.tap(rain, { url: env.link('weather') }, '天氣');
+    ui.icon(rain, 'umbrella.fill', 12, c('#A9D3FF'));
+    ui.text(rain, wx.day === '明天' ? '明天帶傘' : '帶傘', 12, c('#D5E9FF'), { weight: 'semibold', shadow });
+  }
+  ui.fill(top);
   const temp = f.temp || (wx && wx.range);
-  if (!temp && !(wx && wx.need)) return;
+  if (!temp) return;
   const sky = ui.row(top, { gap: 4 });
   ui.tap(sky, { url: env.link('weather') }, '天氣');
-  if (wx && wx.need) {
-    ui.icon(sky, 'umbrella.fill', 12, c('#A9D3FF'));
-    ui.text(sky, wx.day === '明天' ? '明天帶傘' : '帶傘', 12, c('#D5E9FF'), { weight: 'semibold', shadow });
-    if (temp) ui.space(sky, 4);
-  }
   const icon = f.temp ? f.tempIcon : wx && wx.icon;
-  if (temp && icon) ui.icon(sky, icon, 13, c(isRain(icon) ? '#A9D3FF' : /sun|moon/.test(icon) ? '#FFE0A3' : '#E4EDF6'));
-  if (temp) ui.text(sky, temp, 13, c('#FFFFFF'), { weight: 'semibold', shadow });
+  if (icon) ui.icon(sky, icon, 13, c(isRain(icon) ? '#A9D3FF' : /sun|moon/.test(icon) ? '#FFE0A3' : '#E4EDF6'));
+  ui.text(sky, temp, 13, c('#FFFFFF'), { weight: 'semibold', shadow });
 }
 
 /**

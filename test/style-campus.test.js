@@ -50,13 +50,13 @@ test('every building of config/campus.json has a place on the map, and a route f
 
 test('the place of the hero decides which building lights up', () => {
   const trip = (place, o = {}) => campus.tripOf(ctxOf(o), { place, placeNote: null }, null);
-  for (const [place, spot, room] of [['工EC 3014', 'EC', '工EC 3014'], ['管CM 2090', 'CM', '管CM 2090'], ['社SS 3005', 'CM', '社SS 3005'], ['醫IL 3017', 'IL', '醫IL 3017'], ['西SW 10010', 'IL', '西SW 1001'], ['電資大樓 工EC 5012 教室', 'EC', '工EC 5012'], ['理SC 1005', 'SC', '理SC 1005'], ['體育館', 'GM', '體育館'], ['文LA 2001', 'LA', '文LA 2001']]) {
+  for (const [place, spot, room] of [['工EC 3014', 'EC', '工EC 3014'], ['管CM 2090', 'CM', '管CM 2090'], ['社SS 3005', 'CM', '社SS 3005'], ['醫IL 3017', 'IL', '醫IL 3017'], ['西SW 10010', 'IL', '西SW 1001'], ['電資大樓 工EC 5012 教室', 'EC', '工EC 5012'], ['理SC 1005', 'SC', '理SC 1005'], ['體育館', 'GM', '體育館'], ['文LA 2001', 'LA', '文LA 2001'], ['活動中心', 'ACT', '活動中心'], ['中山大學學生活動中心 3F', 'ACT', '活動中心'], ['逸仙館', 'YAT', '逸仙館']]) {
     const t = trip(place);
     assert.equal(t && t.spot, spot, place);
     assert.ok(t.room.startsWith(room.slice(0, 6)), `${place}: ${t.room}`);
     assert.equal(t.dorm, 'wuling');
   }
-  for (const place of [null, '', '左營', '11/2（一）16:00 場次', '7 車 12A']) assert.equal(trip(place), null, String(place));
+  for (const place of [null, '', '左營', '鼓山區活動中心', '11/2（一）16:00 場次', '7 車 12A']) assert.equal(trip(place), null, String(place));
   assert.equal(trip('工EC 3014', { settings: { dorm: 'cuiheng' } }).dorm, 'cuiheng');
   const leave = { room: '管CM 2090', to: { id: 'CM', name: '管理學院' }, from: { id: 'cuiheng' }, usualRoom: true };
   assert.deepEqual(campus.tripOf(ctxOf(), { place: '工EC 1' }, leave), { spot: 'CM', name: '管理學院', room: '管CM 2090', note: '平常教室', dorm: 'cuiheng' });
@@ -86,10 +86,12 @@ test('ships: the sooner, the closer to the beach; words beside them, on the wate
     const where = JSON.stringify(fleet.map((s) => [s.text, Math.round(s.ship), Math.round(s.label), s.size]));
     fleet.forEach((s, i) => {
       const shore = campus.shoreX(s.y);
-      assert.ok(s.ship - campus.SHIP.half >= campus.LEFT - 0.01 && s.ship + campus.SHIP.half <= shore, `${where}: ship ${i}`);
+      assert.ok(s.ship - campus.SHIP.half >= campus.LEFT - 0.01 && s.ship + campus.SHIP.half <= shore + 1.01, `${where}: ship ${i}`);
       const [from, to] = s.align === 'left' ? [s.label, s.label + s.w] : [s.label - s.w, s.label];
       assert.ok(from >= campus.LEFT - 0.01 && to <= Math.min(shore, 344), `${where}: words of ${i}: ${from}–${to}, shore ${shore}`);
       assert.ok(s.align === 'left' ? from >= s.ship + campus.SHIP.half + 4 : to <= s.ship - campus.SHIP.half - 4, `${where}: words on ship ${i}`);
+      assert.ok(estimate(s.text, s.size, 'bold') <= s.w + 0.5, `${where}: words of ${i} are cut`);
+      assert.ok(s.text.endsWith(campus.whenOf(s.item)), where);
       assert.ok(s.size >= 9.5 && s.text && !/undefined|null/.test(s.text), where);
     });
   }
@@ -141,7 +143,7 @@ test('campus: every moment, mood and phone; hero, live countdown, labels, taps',
     const taps = tapTargets(widget);
     assert.ok(taps.every((t) => t.visible && (t.id || t.url)), where);
     for (const s of campus.pickShips(ctx.focus, ctx)) assert.ok(taps.some((t) => t.url && (t.url === s.url || t.url.endsWith(`tab=${s.tab}`))), `${where}: ${s.title}`);
-    assert.ok(drawStats.ops - before.ops < 420, `${where}: ${drawStats.ops - before.ops} operations`);
+    assert.ok(drawStats.ops - before.ops < 520, `${where}: ${drawStats.ops - before.ops} operations`);
     assert.equal(drawStats.contexts - before.contexts, 1, where);
   }
   assert.ok(drawStats.maxPixels <= 916 * 914);

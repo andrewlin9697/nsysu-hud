@@ -383,7 +383,7 @@ class Finish:
         path = np.exp(-((self.xx - 268 - (self.yy - 230) * 0.05) / 55) ** 2)[..., None]  # moonlight on the water, beside the words
         wave = m.mean(axis=-1, keepdims=True); wave = wave / (self.blur(wave, 24 * self.k) + 1e-4)
         sea = m * (0.35 + self.m['path'] * path) + np.array(self.m['sea']) * (0.45 + 0.55 * np.clip(wave, 0, 1.9)) * (1 + 0.5 * path)
-        grey = sea @ [0.2126, 0.7152, 0.0722]; sea = 0.30 * sea + 0.70 * grey[..., None] * np.array([0.50, 0.93, 3.1])  # no coloured specks in the surf
+        grey = sea @ [0.2126, 0.7152, 0.0722]; sea = 0.30 * sea + 0.70 * grey[..., None] * np.array([0.52, 0.99, 2.35])  # no coloured specks in the surf
         m = m * (1 - self.water) + sea * self.water
         c = self.city; grey = c.mean(axis=-1, keepdims=True)
         c = c * (1 - self.water) + (c * 0.45 + grey * np.array([0.10, 0.16, 0.24])) * self.water  # no brown water
@@ -553,7 +553,7 @@ def chart(o, view, foot):
         return False
 
     out = {'_source': 'made by scripts/art/campus.py; map data © OpenStreetMap contributors (ODbL)', 'roof': {}, 'dorm': {}, 'routes': {}, 'lit': {}, 'shore': [], 'shapes': []}
-    ids = ['EC', 'CM', 'IL', 'SC', 'EN', 'GE', 'MA', 'IR', 'LA', 'FA', 'GM']
+    ids = ['EC', 'CM', 'IL', 'SC', 'EN', 'GE', 'MA', 'IR', 'LA', 'FA', 'GM', 'ACT', 'ADM', 'YAT', 'BCH']
     for i in ids: out['roof'][i] = ten(foot(i))
     for dorm, name in STARTS.items():
         homes = [b for b in G.BUILDINGS if b.name == name]
