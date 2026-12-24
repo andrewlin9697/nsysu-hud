@@ -1,9 +1,9 @@
-// NSYSU-HUD 主程式 v1.0.0（build 57a58be3ac）
+// NSYSU-HUD 主程式 v1.0.0（build 9511d55577）
 // 這個檔案是 `npm run build` 自動產生的，請不要直接修改；原始碼在 src/。
 // 安裝：只要把 install/HUD-Loader.js 貼到 Scriptable，它會自動下載並每天更新這個檔案。
 // https://github.com/andrewlin9697/nsysu-hud
 'use strict';
-const __HUD_BUILD__ = {"version":"1.0.0","hash":"57a58be3ac"};
+const __HUD_BUILD__ = {"version":"1.0.0","hash":"9511d55577"};
 const __HUD_MODULES__ = {
 "config/courses.json": [function (module, exports, require) {
 module.exports = {"_source":"NSYSU-OpenDev NSYSUCourseAPI 1151/20261021_160131/all.json（2026-10-22 取得），課號與教室已核對","semester":"1151","timezone":"Asia/Taipei","periods":{"1":["08:10","09:00"],"2":["09:10","10:00"],"3":["10:10","11:00"],"4":["11:10","12:00"],"5":["13:10","14:00"],"6":["14:10","15:00"],"7":["15:10","16:00"],"8":["16:10","17:00"],"9":["17:10","18:00"],"C":["12:10","13:00"]},"courses":[{"id":"EE1700B","name":"數位系統設計","short":"數位設計","nameEn":"Design of Digital Systems","teacher":"王朝欽","weekday":1,"periods":"234","room":"工EC 3009","building":"EC"},{"id":"CHEM115","name":"學術英語：化學實驗寫作與表達","short":"英語化學","nameEn":"Academic Writing for Experimental Reports in Chemistry","teacher":"傅安德","weekday":1,"periods":"567","room":"西SW 1007","building":"SW"},{"id":"GENL0001J","name":"中文思辨與表達（一）","short":"中文思辨","nameEn":"Critical Thinking and Expression in Chinese (I)","teacher":"陳明聖","weekday":2,"periods":"234","room":"醫IL 3017","building":"IL"},{"id":"GESP408","name":"國際商務領導英語（高級）","short":"商務英文","nameEn":"English for International Business Leadership (Advanced)","teacher":"傅安德","weekday":2,"periods":"567","room":"管CM 1019","building":"CM"},{"id":"EE1300B","name":"計算機概論","short":"計概","nameEn":"Introduction to Computers","teacher":"翁愷貽","weekday":3,"periods":"234","room":"工EC 2002","building":"EC"},{"id":"EE1301B","name":"計算機程式","short":"C++","nameEn":"Computer Programming","teacher":"魏家博","weekday":4,"periods":"234","room":"工EC 3014","building":"EC"},{"id":"EE1003B","name":"微積分（一）","short":"微積分","nameEn":"Calculus (I)","teacher":"陳美如","weekday":5,"periods":"234","room":"工EC 2011","building":"EC"},{"id":"PHY102E","name":"普通物理（一）","short":"普物","nameEn":"General Physics (I)","teacher":"岩本祥","weekday":5,"periods":"567","room":"工EC 3013","building":"EC"}],"buildingToYouBike":{"EC":"501209051","CM":"501209039","SW":"501209070","IL":"501209052","_note":"EC=工學院、CM=管理學院（社科院與管院之間的站）。SW、IL 沒有確認過最近的站，先用西灣藝廊、圖資大樓，之後可改。"}};
@@ -2313,6 +2313,7 @@ module.exports = { buildFocus, describe, matchCourses, baseName, tidy, compact, 
 // The large widget: today's style (or the dim night view, or an opened page), always with a way back
 // to the original layout if anything in here fails.
 
+const T = require('../lib/time');
 const { createUi } = require('./ui');
 const { addBar } = require('./bar');
 const { styleFor } = require('./rotation');
@@ -2335,7 +2336,7 @@ const STYLES = {
 function currentStyle(ctx, state, forced) {
   if (!forced && state && state.classicLarge) return { name: 'classic', index: 0, day: 0 };
   const s = forced ? { name: forced, day: 0 } : styleFor(ctx.today, ctx.cfg.styles, state);
-  if (!forced && s.name !== 'classic' && ctx.focus.night && !(state && state.awake === ctx.today)) return { ...s, name: 'night', base: s.name };
+  if (!forced && s.name !== 'classic' && ctx.focus.night && !(state && state.awake === ctx.today)) return { ...s, name: 'night', base: s.name, day: Math.abs(T.diffDays('2026-12-23', ctx.today)) }; // another tint every night
   return s;
 }
 
@@ -2373,7 +2374,7 @@ function renderLarge(sc, ctx, opts = {}) {
 }
 
 module.exports = { STYLES, currentStyle, makeEnv, neededArt, renderLarge };
-}, {"./ui":"src/widget/ui.js","./bar":"src/widget/bar.js","./rotation":"src/widget/rotation.js","./pages":"src/widget/pages.js","./styles/aurora":"src/widget/styles/aurora.js","./styles/wave":"src/widget/styles/wave.js","./styles/orbit":"src/widget/styles/orbit.js","./styles/bay":"src/widget/styles/bay.js","./styles/rpg":"src/widget/styles/rpg.js","./styles/play":"src/widget/styles/play.js","./styles/poster":"src/widget/styles/poster.js","./styles/bento":"src/widget/styles/bento.js","./styles/night":"src/widget/styles/night.js"}],
+}, {"../lib/time":"src/lib/time.js","./ui":"src/widget/ui.js","./bar":"src/widget/bar.js","./rotation":"src/widget/rotation.js","./pages":"src/widget/pages.js","./styles/aurora":"src/widget/styles/aurora.js","./styles/wave":"src/widget/styles/wave.js","./styles/orbit":"src/widget/styles/orbit.js","./styles/bay":"src/widget/styles/bay.js","./styles/rpg":"src/widget/styles/rpg.js","./styles/play":"src/widget/styles/play.js","./styles/poster":"src/widget/styles/poster.js","./styles/bento":"src/widget/styles/bento.js","./styles/night":"src/widget/styles/night.js"}],
 
 "src/widget/layout.js": [function (module, exports, require) {
 'use strict';
@@ -6942,110 +6943,862 @@ module.exports = { art: (f, env) => [skyOf(env).art], skin, render, factsOf, SKI
 module.exports = require('./bento');
 }, {"./bento":"src/widget/styles/bento.js"}],
 
-"src/widget/styles/bento.js": [function (module, exports, require) {
+"src/widget/styles/bento-tiles.js": [function (module, exports, require) {
 'use strict';
-// 資訊磚: rounded tiles, the hero in colour with a ring. The calmest style, built from stacks only,
-// so it is also the reference for how a style uses the focus model.
+// The tiles under the headline of 資訊磚: which four, what they say, and the small instrument each
+// one carries on its right: a calendar of dots, a clock, the sky, a gauge, the day's classes.
 
-const ACCENTS = ['#0A84FF', '#30D158', '#FF9F0A', '#BF5AF2', '#64D2FF', '#FF6482'];
-const HERO = { red: ['#FF453A', '#3A1F1D'], orange: ['#FF9F0A', '#35270F'], blue: ['#409CFF', '#14283F'], gray: ['#8E8E93', '#2C2C2E'] };
+const T = require('../../lib/time');
+const { createCanvas, estimate, clip } = require('../draw');
+const { formatPrice, formatPct, trendColor, limitText } = require('../stocks');
+const { hueOf } = require('../pages/look');
+const { brief, itemName } = require('./shorten');
 
-// "13" + "小時" / "42" + "分" / "56" + "天" — the time left in one number.
-function leftOver(h, now) {
-  if (h.target) {
-    const min = Math.max(0, Math.ceil((h.target - now) / 60000));
-    if (min < 100) return { n: String(min), unit: '分鐘' };
-    return { n: String(Math.round(min / 60)), unit: '小時' };
+// The picture an instrument is drawn on. It sits flush in the tile's upper right corner, so glows can
+// run to the edge while the drawing itself keeps to RIGHT.
+const ART = { w: 68, h: 52 };
+const RIGHT = ART.w - 12;
+const UP = '#FF6259'; // Taiwan: red = up, green = down
+const DOWN = '#3BD671';
+const RED = '#FF6A61';
+const ORANGE = '#FFB340';
+
+// ---------------------------------------------------------------- instruments (cv = canvas in points)
+
+/** Weeks as rows of seven dots, Monday first. The way from today to the target is lit. */
+function calendarDots(cv, c, hue, today, days) {
+  const start = (T.weekdayOf(today) + 6) % 7; // today's column
+  const rows = Math.max(3, Math.ceil((start + days + 1) / 7));
+  if (rows > 5) return;
+  const pitch = rows > 4 ? 6.4 : rows > 3 ? 7.2 : 8;
+  const r = pitch * 0.28;
+  const x0 = RIGHT - pitch * 6 - r;
+  const y0 = 14 + r;
+  for (let i = 0; i < rows * 7; i++) {
+    const x = x0 + (i % 7) * pitch;
+    const y = y0 + Math.floor(i / 7) * pitch;
+    const d = i - start;
+    if (d === days) { cv.circle(x, y, r + 2.4, c(hue, 0.25)); cv.circle(x, y, r + 0.9, c(hue)); } else if (d === 0) cv.circle(x, y, r + 0.3, c('#FFFFFF', 0.95));
+    else cv.circle(x, y, r, c('#FFFFFF', d > 0 && d < days ? 0.45 : d < 0 ? 0.09 : 0.15));
   }
-  return { n: String(h.days), unit: h.days ? '天' : '今天' };
 }
 
-function skin(ui) {
+// A clock face with its marks. → turn (0–1, clockwise from 12) and distance to a point
+function face(cv, c, x, y, r) {
+  const p = (turn, len) => [x + Math.sin(turn * 2 * Math.PI) * len, y - Math.cos(turn * 2 * Math.PI) * len];
+  cv.circle(x, y, r, c('#000000', 0.24));
+  cv.circleLine(x, y, r - 0.5, c('#FFFFFF', 0.16), 1);
+  return p;
+}
+function hand(cv, c, p, turn, len, width, color) {
+  cv.line([['M', ...p(turn + 0.5, 2.4)], ['L', ...p(turn, len)]], color, width);
+  cv.circle(...p(turn, len), width / 2, color);
+}
+function clock(cv, c, hue, time) {
+  const [hh, mm] = time.split(':').map(Number);
+  const r = 17;
+  const p = face(cv, c, RIGHT - r, 13 + r, r);
+  for (let i = 0; i < 12; i++) cv.line([['M', ...p(i / 12, r - 2.6)], ['L', ...p(i / 12, r - (i % 3 ? 4.1 : 5.6))]], c('#FFFFFF', i % 3 ? 0.3 : 0.75), 1);
+  hand(cv, c, p, ((hh % 12) + mm / 60) / 12, 6.8, 2.6, c('#FFFFFF'));
+  hand(cv, c, p, mm / 60, 10.6, 1.9, c(hue));
+  cv.circle(...p(0, 0), 2, c(hue));
+}
+
+// Today's classes as arcs on a clock face (08:00–20:00 goes round once), with a hand for now.
+function dayDial(cv, c, ctx) {
+  const r = 19;
+  const p = face(cv, c, RIGHT - r, 13 + r, r);
+  const turn = (min) => (Math.min(20 * 60 - 1, Math.max(8 * 60, min)) % 720) / 720;
+  const arc = (a, b, color, width) => { const n = Math.max(2, Math.ceil((b - a) / 12)); cv.line(Array.from({ length: n + 1 }, (_, i) => [i ? 'L' : 'M', ...p(turn(a + ((b - a) * i) / n), r - 4.5)]), color, width); };
+  for (let i = 0; i < 12; i++) cv.circle(...p(i / 12, r - 4.5), i % 3 ? 0.6 : 0.95, c('#FFFFFF', i % 3 ? 0.3 : 0.65));
+  const now = ctx.p.minutes;
+  for (const b of ctx.status.blocks) {
+    const [a, z] = [Math.max(8 * 60, b.startMin), Math.min(20 * 60 - 1, b.endMin)];
+    const hue = hueOf(b.course, ctx.courses);
+    if (z - a < 5) continue;
+    if (now > a) arc(a, Math.min(z, now), c(hue, 0.38), 5);
+    if (now < z) arc(Math.max(a, now), z, c(hue), 5);
+  }
+  if (now >= 8 * 60 && now < 20 * 60) { hand(cv, c, p, turn(now), r - 3, 1.7, c('#FFFFFF')); cv.circle(...p(0, 0), 2, c('#FFFFFF')); }
+}
+
+const CLOUD = [[10, 19, 8], [19.5, 13, 11.5], [30, 17.5, 8.5]];
+function cloud(cv, c, x, y, k, top, base) {
+  const part = (dx, dy, color, s) => { for (const [a, b, r] of CLOUD) cv.circle(x + (a + dx) * k, y + (b + dy) * k, r * k * s, color); };
+  part(0, 1.4, c(base), 1);
+  cv.round(x + 2 * k, y + 17 * k, 36.5 * k, 11.4 * k, 5.7 * k, c(base));
+  part(0, 0, c(top), 1);
+  cv.round(x + 2 * k, y + 16 * k, 36.5 * k, 10.4 * k, 5.2 * k, c(top));
+}
+// Light around a disc. It stops before the picture's lower and left edge, or that edge would show.
+function glow(cv, c, x, y, r, hex, a) {
+  const reach = Math.min(ART.h - y, x, r * 3) - r;
+  for (let i = 10; i > 0; i--) cv.circle(x, y, r + (i / 10) * reach, c(hex, a));
+}
+function sun(cv, c, x, y, r) {
+  glow(cv, c, x, y, r, '#FFE27A', 0.045);
+  cv.circle(x, y, r, c('#FFC93C'));
+  cv.circle(x - r * 0.08, y - r * 0.1, r * 0.84, c('#FFDB62'));
+}
+
+// Sky colours behind the weather, and what is drawn in it.
+const SKIES = [
+  [/bolt/, ['#23264D', '#4A4378']], [/rain|drizzle|snow/, ['#1E3355', '#3C6187']], [/fog|smoke/, ['#3B4653', '#5A6876']], [/sun\.max|sun\.min/, ['#15519E', '#2E83CF']], [/sun|moon/, ['#1C4E8F', '#3F7DB8']], [/./, ['#33465E', '#55697F']],
+];
+const skyOf = (icon) => SKIES.find(([re]) => re.test(icon))[1];
+function weatherArt(cv, c, icon) {
+  const x = RIGHT - 42;
+  const wet = /rain|drizzle|snow|bolt/.test(icon);
+  if (/sun\.max|sun\.min/.test(icon)) { sun(cv, c, RIGHT - 20, 29, 11.5); return; }
+  if (/moon/.test(icon) && !/cloud/.test(icon)) { cv.circle(RIGHT - 18, 31, 12.5, c('#E9EEF7')); return; }
+  if (/sun|moon/.test(icon)) sun(cv, c, RIGHT - 13, 22, 9);
+  const fog = /fog|smoke/.test(icon);
+  cloud(cv, c, x, wet || fog ? 8 : 15, 1, /bolt|heavy/.test(icon) ? '#C3CDDB' : '#F4F8FD', /bolt|heavy/.test(icon) ? '#94A2B5' : '#C2D2E4');
+  const drops = /heavy/.test(icon) ? 6 : /drizzle/.test(icon) ? 4 : 5;
+  if (/snow/.test(icon)) for (let i = 0; i < 5; i++) cv.circle(x + 7 + i * 7, 42 + (i % 2) * 5, 1.5, c('#FFFFFF', 0.95));
+  else if (wet) for (let i = 0; i < drops; i++) {
+    const dx = x + 8 + (i * 27) / (drops - 1);
+    const dy = 39.5 + (i % 2) * 4;
+    const len = /drizzle/.test(icon) ? 3 : 5.5;
+    if (/bolt/.test(icon) && i > 1 && i < 4) continue;
+    cv.line([['M', dx, dy], ['L', dx - len * 0.36, dy + len]], c('#9ADCFF', 0.95), 1.7);
+  }
+  if (/bolt/.test(icon)) cv.fill([['M', x + 22, 33], ['L', x + 15, 43], ['L', x + 20, 43], ['L', x + 17, 51], ['L', x + 27, 40], ['L', x + 21.5, 40], ['L', x + 25, 33], ['Z']], c('#FFD23F'));
+  if (fog) for (let i = 0; i < 3; i++) cv.round(x + 2 + i * 3, 39.5 + i * 4.2, 34 - i * 5, 2, 1, c('#FFFFFF', 0.6 - i * 0.12));
+}
+
+// Sunset or sunrise over the sea.
+function seaArt(cv, c) {
+  const x = RIGHT - 22;
+  const y = 29;
+  glow(cv, c, x, y, 13, '#FFD08A', 0.05);
+  cv.circle(x, y, 13, c('#FFB44A'));
+  cv.circle(x, y - 1, 11, c('#FFC766'));
+  for (const [w, dy, a] of [[52, 3, 1], [44, 7, 0.9], [36, 11, 0.8], [26, 15, 0.7]]) {
+    cv.round(x - w / 2, y + dy - 1.4, w, 2.8, 1.4, c('#6E2B3E', a));
+    cv.round(x - w / 4, y + dy + 1.8, w / 2, 1, 0.5, c('#FFD08A', 0.55 * a));
+  }
+}
+
+const LEVELS = ['#30D158', '#FFD60A', '#FF9F0A', '#FF453A', '#BF5AF2', '#D0476B'];
+const LEVEL_TOP = [0, 50, 100, 150, 200, 300, 500];
+function gauge(cv, c, aqi, index) {
+  const [x, y, r] = [RIGHT - 21.5, 36, 19];
+  const pt = (a, len) => [x - Math.cos(a) * len, y - Math.sin(a) * len];
+  LEVELS.forEach((hex, i) => {
+    const a0 = ((i + 0.09) / 6) * Math.PI;
+    const a1 = ((i + 0.91) / 6) * Math.PI;
+    cv.line(Array.from({ length: 6 }, (_, k) => [k ? 'L' : 'M', ...pt(a0 + ((a1 - a0) * k) / 5, r)]), c(hex, i === index ? 1 : 0.3), 5);
+  });
+  const lo = LEVEL_TOP[index];
+  const a = ((index + Math.min(1, (aqi - lo) / (LEVEL_TOP[index + 1] - lo))) / 6) * Math.PI;
+  cv.line([['M', ...pt(a, 0)], ['L', ...pt(a, 13)]], c('#FFFFFF'), 2);
+  cv.circle(x, y, 3, c('#FFFFFF'));
+}
+
+function spark(cv, c, hue, points) {
+  const lo = Math.min(...points);
+  const hi = Math.max(...points);
+  const [x0, x1, y0, y1] = [2, RIGHT - 3, 17, 42];
+  const xy = points.map((v, i) => [x0 + (i / (points.length - 1)) * (x1 - x0), hi === lo ? (y0 + y1) / 2 : y1 - ((v - lo) / (hi - lo)) * (y1 - y0)]);
+  const top = xy.map(([a, b], i) => [i ? 'L' : 'M', a, b]);
+  for (const [k, a] of [[1, 0.1], [0.66, 0.1], [0.33, 0.1]]) cv.fill([...top, ...[...xy].reverse().map(([p, q]) => ['L', p, q + (y1 + 6 - q) * k]), ['Z']], c(hue, a));
+  cv.line(top, c(hue), 2);
+  const [ex, ey] = xy[xy.length - 1];
+  cv.circle(ex, ey, 5, c(hue, 0.25));
+  cv.circle(ex, ey, 2.7, c('#FFFFFF'));
+}
+
+function weekDots(cv, c, hue, term) {
+  const [cols, pitch, r] = [6, 8, 2.2];
+  for (let i = 0; i < term.total; i++) {
+    const x = RIGHT - (cols - 1 - (i % cols)) * pitch - r;
+    const y = 15 + Math.floor(i / cols) * pitch;
+    const now = i + 1 === term.week;
+    const exam = term.exams.includes(i + 1);
+    if (now) cv.circle(x, y, r + 1.9, c('#FFFFFF', 0.3));
+    cv.circle(x, y, r + (now ? 0.5 : 0), now ? c('#FFFFFF') : exam ? c(ORANGE) : i + 1 < term.week ? c(hue, 0.75) : c('#FFFFFF', 0.16));
+  }
+}
+
+// ---------------------------------------------------------------- the tiles
+// { key, icon, hue, label, pre, big, unit, unitHue, sub, subHue, lines, sky, draw, tab | url | id, title }
+
+const timed = (t) => /^\d{1,2}:\d{2}$/.test(t || '');
+
+function weatherTile(f) {
+  const wx = f.weather;
+  if (!wx) return null;
+  return {
+    key: 'weather', icon: null, label: `${wx.day}天氣`, big: `${wx.hi}°`, unit: `/ ${wx.lo}°`, sub: wx.need && wx.rain ? `${wx.umbrella} ${wx.rain}` : wx.umbrella || wx.text, subHue: wx.need ? '#FFD98A' : null,
+    sky: skyOf(wx.icon), draw: (cv, c) => weatherArt(cv, c, wx.icon), tab: 'weather', title: '天氣',
+  };
+}
+
+// The class after the one in the headline, with the whole day on a dial.
+function classTile(ctx, h, m) {
+  const next = ctx.status.blocks.filter((b) => b.startAt > ctx.now && !(h.kind === 'class' && h.target && b.startAt.getTime() === h.target.getTime()))[0];
+  if (!next || !['now', 'class', 'exam'].includes(h.kind)) return null;
+  return {
+    key: 'class', icon: 'book.fill', hue: m.a, label: h.kind === 'class' ? '再下一堂' : '下一堂', big: next.start, sub: next.course.short || next.course.name, more: next.course.room,
+    draw: (cv, c) => dayDial(cv, c, ctx), tab: 'class', title: '今天的課',
+  };
+}
+
+const KIND_HUE = { class: 'a', term: 'a', date: 'a', opening: 'b', activity: 'b', event: 'b', review: 'c', todo: 'c', deadline: 'c', notice: 'd', market: 'd', macro: 'd' };
+
+function itemTile(i, ctx, m) {
+  const courses = ctx.courses && ctx.courses.courses;
+  const hue = i.color === 'red' ? RED : i.color === 'orange' && i.days <= 2 ? ORANGE : i.kind === 'exam' ? RED : m[KIND_HUE[i.kind] || 'a'];
+  const near = i.days <= 1;
+  const t = { key: i.id, icon: i.icon, hue, url: i.url, tab: i.tab, title: i.title, label: i.dateText };
+  if (i.overdue) Object.assign(t, { big: '過期', label: i.note || i.dateText, bigHue: RED });
+  else if (near && timed(i.time)) Object.assign(t, { big: i.time, label: i.days ? '明天' : '今天', draw: (cv, c) => clock(cv, c, hue, i.time) });
+  else if (near) Object.assign(t, { big: i.days ? '明天' : '今天' });
+  else Object.assign(t, { big: String(i.days), unit: '天後' });
+  if (i.tentative) t.pre = near ? '可能' : '約';
+  if (!t.draw && !i.overdue) t.draw = (cv, c) => calendarDots(cv, c, hue, ctx.today, i.days);
+  // Short enough for one line, or two lines when that would lose something.
+  const one = itemName(i, 11, courses);
+  const wide = estimate(one, 12.5, 'semibold');
+  Object.assign(t, wide <= 160 ? { sub: one } : { sub: clip(brief(i.title, 21, courses), 300, 12.5, 'medium'), lines: 2 });
+  if (!t.lines && i.place && wide + 6 + estimate(i.place, 11.5) <= 136) t.more = i.place;
+  return t;
+}
+
+function sunTile(ctx) {
+  const s = ctx.sun;
+  if (!s) return null;
+  const set = s.next === 'sunset';
+  return { key: 'sun', icon: null, label: set ? '日落' : '日出', big: T.hm(s.nextAt), sub: set && s.cloud != null ? `雲量 ${s.cloud}%` : `${T.dateKey(s.nextAt) === ctx.today ? '今天' : '明天'}早上`, sky: ['#47244F', '#B4503A'], draw: seaArt, tab: 'weather', title: '日出日落' };
+}
+
+function airTile(ctx) {
+  const a = ctx.airNow;
+  if (!a || !a.level) return null;
+  const more = a.peak && a.peak.aqi > a.aqi + 5;
+  return { key: 'air', icon: 'aqi.medium', hue: a.level.color, label: '空氣品質', big: String(a.aqi), unit: a.level.short, unitHue: a.level.color, sub: more ? `今天最高 ${a.peak.aqi}，${a.peak.hour} 時` : a.pm25 != null ? `PM2.5　${Math.round(a.pm25)}` : 'AQI', draw: (cv, c) => gauge(cv, c, a.aqi, a.index), tab: 'weather', title: '空氣品質' };
+}
+
+const trendHue = (p) => ({ up: UP, down: DOWN }[trendColor(p)] || null);
+function stockTile(ctx) {
+  const s = ctx.stocks;
+  const q = s.pinned[0];
+  if (!q || q.price == null) return null;
+  const x = s.index;
+  const days = Object.keys(s.history || {}).sort().map((k) => (s.history[k] && s.history[k][q.code] ? s.history[k][q.code].close : null)).filter((n) => Number.isFinite(n)).slice(-14);
+  const hue = trendHue(q.changePct) || '#C8CCD4';
+  return {
+    key: 'stock', icon: 'chart.bar.fill', hue, label: q.name, big: formatPrice(q.price), unit: days.length > 2 ? '' : limitText(q.limit) || formatPct(q.changePct), unitHue: hue,
+    sub: days.length > 2 ? `${formatPct(q.changePct)}　${s.status.label}` : x && x.price != null ? `加權 ${formatPrice(Math.round(x.price))} ${formatPct(x.changePct)}` : s.status.label,
+    subHue: days.length > 2 ? hue : x && x.price != null ? trendHue(x.changePct) : null, draw: days.length > 2 ? (cv, c) => spark(cv, c, hue, days) : null, tab: 'stocks', title: '台股',
+  };
+}
+
+function noticeTile(f, m) {
+  if (!f.noticeCount || !f.notice) return null;
+  return { key: 'notice', icon: 'megaphone.fill', hue: m.d, label: `${f.notice.group || '公告'}${f.noticeCount > 1 ? `・${f.noticeCount} 則` : ''}`, big: null, sub: clip(brief(f.notice.short, 22).replace(/[\s\-–—,，、:：]+$/, ''), 300, 13, 'medium'), lines: 2, url: f.notice.url, tab: 'agenda', title: f.notice.short };
+}
+
+function termTile(ctx, m) {
+  const t = ctx.term;
+  if (!t) return null;
+  return { key: 'term', icon: 'flag.fill', hue: m.a, label: '這學期', pre: '第', big: String(t.week), unit: '週', sub: t.text || `共 ${t.total} 週`, draw: (cv, c) => weekDots(cv, c, m.a, t), tab: 'class', title: '這學期' };
+}
+
+function nextClassTile(ctx, h, m) {
+  const n = ctx.status.next;
+  if (!n || h.kind === 'class' || n.dateKey === ctx.today || T.diffDays(ctx.today, n.dateKey) > 21) return null;
+  return { key: 'next', icon: 'book.fill', hue: m.a, label: `${n.rel}第一堂`, big: n.start, sub: n.course.short || n.course.name, more: n.course.room, draw: (cv, c) => clock(cv, c, m.a, n.start), tab: 'class', title: '下次上課' };
+}
+
+function offlineTile(ctx) {
+  if (ctx.weather.ok || ctx.stocks.ok || ctx.notices.feed) return null;
+  return { key: 'offline', icon: 'arrow.clockwise', hue: ORANGE, label: '沒有抓到資料', big: null, sub: '網路可能斷了，按這裡再試一次', lines: 2, id: 'refresh', tab: 'agenda', title: '重新整理' };
+}
+
+function dateTile(ctx, f, m) {
+  const [y, mo, d] = ctx.today.split('-').map(Number);
+  const first = `${y}-${T.pad2(mo)}-01`;
+  const lead = (T.weekdayOf(first) + 6) % 7;
+  const count = T.diffDays(first, mo === 12 ? `${y + 1}-01-01` : `${y}-${T.pad2(mo + 1)}-01`);
+  const month = (cv, c) => {
+    const pitch = 6;
+    for (let i = 0; i < count; i++) {
+      const x = RIGHT - (6 - ((lead + i) % 7)) * pitch - 2;
+      const y0 = 17 + Math.floor((lead + i) / 7) * pitch;
+      if (i + 1 === d) cv.circle(x, y0, 4.2, c(m.a, 0.3));
+      cv.circle(x, y0, i + 1 === d ? 2.6 : 1.7, i + 1 === d ? c(m.a) : c('#FFFFFF', i + 1 < d ? 0.12 : 0.34));
+    }
+  };
+  return { key: 'date', icon: 'calendar', hue: m.a, label: `${y} 年`, big: f.md, unit: `週${f.weekday}`, sub: f.tag, draw: month, tab: 'agenda', title: '行程' };
+}
+
+/** Up to four tiles, the most useful first. A class day shows its bar; quiet days get the air, the
+ *  sunset, a stock or the term instead of something that is still weeks away. */
+function tilesFor(f, env, m) {
+  const { ctx } = env;
+  const h = f.hero;
+  const out = [];
+  const add = (t) => { if (t && out.length < 4 && !out.some((x) => x.key === t.key)) out.push(t); };
+  const minor = (i) => ['market', 'macro', 'notice'].includes(i.kind);
+  add(weatherTile(f));
+  const classes = classTile(ctx, h, m);
+  add(classes);
+  const items = f.items.filter((i) => !(classes && i.kind === 'class' && !i.days));
+  const bad = ctx.airNow && ctx.airNow.index >= 2;
+  const near = items.filter((i) => (minor(i) ? i.days <= 2 : i.days <= 14));
+  near.slice(0, bad ? 2 : 4).forEach((i) => add(itemTile(i, ctx, m)));
+  if (bad) add(airTile(ctx));
+  near.forEach((i) => add(itemTile(i, ctx, m)));
+  if (ctx.sun && ctx.sun.isUp && ctx.sun.minutes <= 300) add(sunTile(ctx));
+  add(offlineTile(ctx));
+  add(airTile(ctx));
+  add(noticeTile(f, m));
+  add(stockTile(ctx));
+  add(termTile(ctx, m));
+  add(nextClassTile(ctx, h, m));
+  items.forEach((i) => add(itemTile(i, ctx, m)));
+  add(dateTile(ctx, f, m));
+  return out;
+}
+
+/** The instrument as a transparent picture, ART.w × ART.h, or null. */
+function artOf(ui, t) {
+  if (!t.draw) return null;
+  const cv = createCanvas(ui, ART.w, ART.h, { scale: 3 });
+  t.draw(cv, ui.c);
+  return cv.done();
+}
+
+module.exports = { tilesFor, artOf, ART };
+}, {"../../lib/time":"src/lib/time.js","../draw":"src/widget/draw.js","../stocks":"src/widget/stocks.js","../pages/look":"src/widget/pages/look.js","./shorten":"src/widget/styles/shorten.js"}],
+
+"src/widget/styles/bento.js": [function (module, exports, require) {
+'use strict';
+// 資訊磚: the headline on a glowing tile, a ring for the time left, and four small tiles that each
+// carry their own instrument (bento-tiles.js). Every appearance is made of another material; the
+// headline keeps its colour, because that one means something: red = exam, blue = class.
+
+const { createCanvas, estimate } = require('../draw');
+const { mix, rgba, hexOf } = require('../pages/look');
+const { brief, variantOf, CJK_RE } = require('./shorten');
+const { tilesFor, artOf, ART } = require('./bento-tiles');
+
+// bg: behind the tiles, card: a tile from top to bottom, edge: its hairline. Accents, by meaning:
+// a = classes and dates, b = events, c = things to do, d = news and markets.
+const MATERIALS = [
+  { name: '石墨', bg: ['#1C1C1F', '#121214'], card: ['#38383E', '#28282C'], edge: '#FFFFFF', a: '#5AB0FF', b: '#C39BFF', c: '#5FE0A5', d: '#FFC65A' },
+  { name: '午夜', bg: ['#0E1526', '#080C17'], card: ['#273454', '#19223A'], edge: '#A9C4FF', a: '#7CC4FF', b: '#FFA9C6', c: '#7FE7CB', d: '#FFC877' },
+  { name: '松林', bg: ['#0D1814', '#070E0B'], card: ['#21382E', '#152620'], edge: '#A9F0CE', a: '#86E3AE', b: '#8FD8F2', c: '#FFD777', d: '#FFAB8C' },
+  { name: '梅紫', bg: ['#1A0F1F', '#0F0912'], card: ['#3B2745', '#271A2E'], edge: '#EBC0FF', a: '#C6A4FF', b: '#FF9CCB', c: '#85E3DE', d: '#FFC97C' },
+  { name: '赤陶', bg: ['#1C120C', '#110A06'], card: ['#3F2D21', '#2A1D15'], edge: '#FFD9B5', a: '#FFB982', b: '#F4DD94', c: '#A5DDB8', d: '#FF9C88' },
+  { name: '黑曜', bg: ['#050506', '#000000'], card: ['#222226', '#121214'], edge: '#FFFFFF', a: '#4DA3FF', b: '#D07CFF', c: '#3ADB76', d: '#FFB02E' },
+];
+
+// The headline's tile by colour. glow: soft lights [x, y, radius, colour, strength]; ring: tail → head.
+const MOODS = {
+  red: { base: ['#561519', '#2C0A11'], ink: '#FFC2BC', ring: ['#A3182C', '#FF6B52'], glow: [[208, 4, 128, '#FF3B30', 0.05], [226, 118, 84, '#FF9330', 0.034], [30, 138, 84, '#C2185B', 0.036]] },
+  orange: { base: ['#54310A', '#2B1804'], ink: '#FFDFAE', ring: ['#B25A00', '#FFC04D'], glow: [[208, 4, 128, '#FF9F0A', 0.045], [226, 118, 84, '#FF5E3A', 0.036], [30, 138, 84, '#D98A00', 0.03]] },
+  blue: { base: ['#15346A', '#0A1B3C'], ink: '#B9DBFF', ring: ['#1746B5', '#54C1FF'], glow: [[208, 4, 128, '#2F7DFF', 0.052], [226, 118, 84, '#22C7E8', 0.034], [30, 138, 84, '#6A4DFF', 0.036]] },
+  teal: { base: ['#0D4242', '#072325'], ink: '#B4F3E6', ring: ['#0C7C6E', '#5DF0C8'], glow: [[208, 4, 128, '#16C7A5', 0.046], [226, 118, 84, '#3E9BFF', 0.036], [30, 138, 84, '#1FA36B', 0.03]] },
+  gray: { base: ['#3A404E', '#1F232C'], ink: '#DCE3EE', ring: ['#5A6478', '#C9D4E8'], glow: [[208, 4, 128, '#8EA0C0', 0.04], [226, 118, 84, '#B7A5D8', 0.026], [30, 138, 84, '#6E7D99', 0.03]] },
+};
+const moodOf = (h) => (h.kind === 'term' || h.kind === 'free' ? MOODS.teal : MOODS[h.color] || MOODS.blue);
+
+const HERO = { w: 224, h: 122 };
+const RING = { w: 100, size: 80, top: 9 };
+const GAP = 8;
+const R = 22; // the widget's corner minus the margin, so the curves run in parallel
+const blend = (a, b, t) => hexOf(mix(rgba(a), rgba(b), t));
+
+const barLook = (m) => ({ bg: [m.edge, 0.13], fg: ['#FFFFFF', 0.88], onBg: blend(m.a, '#FFFFFF', 0.2), onFg: '#101114' });
+
+function skin(ui, env) {
+  const m = MATERIALS[variantOf(env, MATERIALS.length)];
   const { c } = ui;
-  return { bg: c('#1C1C1E'), card: c('#2C2C2E'), text: c('#FFFFFF'), sec: c('#EBEBF5', 0.62), ter: c('#EBEBF5', 0.38), accent: c('#409CFF'), bar: {} };
+  return {
+    gradient: ui.gradient([[0, c(m.bg[0])], [1, c(m.bg[1])]]), card: c(blend(m.card[0], m.card[1], 0.5)), text: c('#FFFFFF'), sec: c('#FFFFFF', 0.68), ter: c('#FFFFFF', 0.46),
+    accent: c(m.a), border: c(m.edge, 0.12), bw: 0.7, r: 16, bar: barLook(m),
+  };
+}
+
+// Light from above: a bright hairline along the top, then the colour falls off.
+function lit(ui, [top, bottom]) {
+  const { c } = ui;
+  const shine = c(blend(top, '#FFFFFF', 0.2));
+  return ui.gradient([[0, shine], [0.012, shine], [0.028, c(top)], [1, c(bottom)]]);
+}
+// The same, painted. Pictures behind text are opaque, so nothing depends on what shows through them.
+function litCanvas(ui, w, h, [top, bottom], scale) {
+  const cv = createCanvas(ui, w, h, { opaque: true, scale });
+  const n = 40;
+  for (let i = 0; i < n; i++) cv.rect(0, (h / n) * i, w, h / n + 1, ui.c(blend(top, bottom, i / (n - 1))));
+  cv.rect(0, 0, w, 1.2, ui.c(blend(top, '#FFFFFF', 0.26)));
+  return cv;
+}
+const at = (B, u, cjk) => Math.max(0, (B - u) * 0.712 - (cjk ? u * 0.16 : 0)); // top padding that puts text of size u on the baseline of size B in a centred row
+
+// ---------------------------------------------------------------- the headline
+
+function heroArt(ui, mood) {
+  const { c } = ui;
+  const cv = litCanvas(ui, HERO.w, HERO.h, mood.base);
+  // Soft lights: many faint discs, packed like a bell curve so no edge shows.
+  const n = 34;
+  for (const [x, y, r, hex, a] of mood.glow) for (let i = 1; i <= n; i++) cv.circle(x, y, r * Math.sqrt(Math.log((n + 1) / i) / Math.log(n + 1)) * 1.25, c(hex, a * 0.55));
+  for (let i = 0; i < 6; i++) cv.circleLine(HERO.w - 6, 6, 34 + i * 25, c('#FFFFFF', 0.085 - i * 0.012), 1);
+  return cv.done();
+}
+
+const DOES = { 後開始: '開始', 後下課: '下課', 後上課: '上課', 後開放: '開放', 後結束: '結束' };
+
+/** Words and sizes: title and place share a line when they fit, else the number gets smaller.
+ *  Heights are counted with 1.4 × size for a line with Chinese in it, which is what iOS may use. */
+function heroText(h, courses) {
+  const room = HERO.w - 28;
+  const place = h.place ? `${h.place}${h.placeNote ? `（${h.placeNote}）` : ''}` : h.target && h.kind !== 'now' ? '' : h.when;
+  const unit = h.unit || (/^\d{1,2}:\d{2}$/.test(h.big) ? DOES[h.verb] || '' : '');
+  const title = brief(h.title, 13.5, courses);
+  const tw = estimate(title, 15, 'semibold');
+  if (!place || tw + 8 + estimate(place, 12) <= room) return { title, place, unit, size: 52, rows: 1 };
+  if (tw <= room / 0.85) return { title, place, unit, size: 40, rows: 2 };
+  return { title: brief(h.title, 25, courses), place, unit, size: 37, rows: 3 };
+}
+
+function heroTile(ui, parent, h, env) {
+  const { c } = ui;
+  const mood = moodOf(h);
+  const t = heroText(h, env.ctx.courses && env.ctx.courses.courses);
+  const white = c('#FFFFFF');
+  const soft = c('#FFFFFF', 0.78);
+  const p = ui.col(parent, { r: R, h: HERO.h, pad: [11, 14, 8, 14], image: heroArt(ui, mood), border: c('#FFFFFF', 0.14), bw: 0.7 });
+  ui.tap(p, { url: h.url || env.link(h.tab) }, h.title);
+  const head = ui.row(p, { gap: 5, h: 17.5 });
+  ui.icon(head, h.icon, 14, c(mood.ink));
+  const day = ['接下來', '快截止了'].includes(h.label) && h.target ? `・${h.day}` : '';
+  ui.text(head, `${h.label}${day}${t.rows === 3 && t.place ? `・${t.place}` : ''}`, 12.5, c(mood.ink), { weight: 'semibold', scale: 0.8 });
+  ui.fill(head);
+  ui.fill(p);
+  const size = CJK_RE.test(h.big) ? t.size * 0.86 : t.size;
+  const num = ui.row(p, { gap: 5 });
+  ui.text(num, h.big, size, white, { weight: 'bold', design: 'Rounded', scale: 0.6, shadow: { color: c('#000000', 0.3), radius: 6, y: 2 } });
+  if (t.unit) ui.text(ui.col(num, { pad: [at(size, 15, true), 0, 0, 0] }), t.unit, 15, soft, { weight: 'semibold' });
+  ui.fill(num);
+  const line = ui.row(p, { gap: 7 });
+  ui.text(line, t.title, t.rows === 3 ? 13.5 : 15, white, { weight: 'semibold', scale: 0.72, lines: t.rows === 3 ? 2 : 1 });
+  if (t.rows === 1 && t.place) ui.text(ui.col(line, { pad: [at(15, 12), 0, 0, 0] }), t.place, 12, soft, { scale: 0.8 });
+  ui.fill(line);
+  if (t.rows === 2) ui.text(p, t.place, 12, soft, { scale: 0.75 });
+}
+
+// ---------------------------------------------------------------- the ring
+
+/** What the ring says: { n, unit, icon, below } — below is null when the live timer goes there. */
+function ringText(h, now) {
+  if (h.target) {
+    const min = Math.max(0, Math.ceil((h.target - now) / 60000));
+    return min < 100 ? { n: String(min), unit: '分鐘', below: null } : { n: String(Math.round(min / 60)), unit: '小時', below: null };
+  }
+  if (h.kind === 'term') return { n: String(Math.round(h.progress * 100)), unit: '%', below: '寒假過了' };
+  if (h.days > 0) return { n: String(h.days), unit: '天', below: h.kind === 'class' ? h.day : h.unit || !h.when ? '倒數' : h.when };
+  return { icon: h.icon, below: h.kind === 'exam' ? '全天' : h.progressLabel || h.day || '今天' };
+}
+
+// The ring on its tile: it brightens towards its head and glows a little.
+function ringArt(ui, value, [tail, head], card) {
+  const { c } = ui;
+  const cv = litCanvas(ui, RING.w, HERO.h, card, 3);
+  const [x, y, th] = [RING.w / 2, RING.top + RING.size / 2, 8.5];
+  const r = RING.size / 2 - th / 2 - 3;
+  const v = Math.min(1, Math.max(0, value));
+  const pt = (t) => { const a = t * 2 * Math.PI - Math.PI / 2; return [x + r * Math.cos(a), y + r * Math.sin(a)]; };
+  const arc = (a, b) => { const n = Math.max(1, Math.ceil((b - a) * 80)); return Array.from({ length: n + 1 }, (_, i) => [i ? 'L' : 'M', ...pt(a + ((b - a) * i) / n)]); };
+  cv.circleLine(x, y, r, c('#000000', 0.26), th);
+  cv.circleLine(x, y, r, c(head, 0.12), th);
+  if (v <= 0) return cv.done();
+  const w = Math.max(v, 0.004);
+  // Glow: the same shape a little wider, with round ends, twice.
+  const cap = (t, wide, dir) => { const [px, py] = pt(t); const a0 = t * 2 * Math.PI - Math.PI / 2; return Array.from({ length: 9 }, (_, i) => { const a = a0 + (dir > 0 ? 0 : Math.PI) + (i / 8) * Math.PI; return ['L', px + wide * Math.cos(a), py + wide * Math.sin(a)]; }); };
+  const edge = (a, b, len) => { const k = Math.max(2, Math.ceil(Math.abs(b - a) * 80)); return Array.from({ length: k + 1 }, (_, i) => { const t = (a + ((b - a) * i) / k) * 2 * Math.PI - Math.PI / 2; return ['L', x + len * Math.cos(t), y + len * Math.sin(t)]; }); };
+  if (w < 0.97) for (const extra of [4.2, 2.8, 1.4]) { const wide = th / 2 + extra; const line = [...edge(0, w, r + wide), ...cap(w, wide, 1), ...edge(w, 0, r - wide), ...cap(0, wide, -1)]; line[0] = ['M', line[0][1], line[0][2]]; cv.fill([...line, ['Z']], c(head, 0.07)); }
+  else for (const extra of [4.2, 2.8, 1.4]) cv.circleLine(x, y, r, c(head, 0.07), th + extra * 2);
+  cv.circle(...pt(0), th / 2, c(tail));
+  const n = Math.max(1, Math.ceil(w * 64));
+  for (let i = 0; i < n; i++) cv.line(arc((w * i) / n, Math.min(w, (w * (i + 1)) / n + 0.004)), c(blend(tail, head, n > 1 ? i / (n - 1) : 1)), th);
+  if (w > 0.93) cv.circle(...pt(w + 0.012), th / 2, c('#000000', 0.28));
+  cv.circle(...pt(w), th / 2, c(head));
+  cv.circle(...pt(w), 1.7, c('#FFFFFF', 0.95));
+  return cv.done();
+}
+
+function ringTile(ui, parent, h, env, m) {
+  const { c } = ui;
+  const t = ringText(h, env.now);
+  const mood = moodOf(h);
+  const q = ui.col(parent, { r: R, h: HERO.h, w: RING.w, pad: [RING.top, 0, 0, 0], image: ringArt(ui, h.progress, mood.ring, m.card), border: c(m.edge, 0.12), bw: 0.7 });
+  ui.tap(q, { url: h.url || env.link(h.tab) }, h.title);
+  const s = ui.col(q, { h: RING.size });
+  ui.fill(s);
+  if (t.icon) ui.centered(s, (x) => ui.icon(x, t.icon, 26, c(mood.ink)));
+  else {
+    ui.centered(s, (x) => ui.text(x, t.n, t.n.length > 2 ? 20 : 25, c('#FFFFFF'), { weight: 'bold', design: 'Rounded' }));
+    ui.centered(s, (x) => ui.text(x, t.unit, 10.5, c('#FFFFFF', 0.66), { weight: 'medium' }));
+  }
+  ui.fill(s);
+  ui.space(q, 4);
+  ui.centered(ui.col(q, { pad: [0, 7, 0, 7] }), (r) => (t.below == null
+    ? ui.timer(r, h.target, env.now, 13, c('#FFFFFF', 0.86), { design: 'Rounded', weight: 'semibold', w: Math.ceil(ui.timerWidth(h.target, env.now, 13) * 0.96) })
+    : ui.text(r, t.below, 11.5, c('#FFFFFF', 0.72), { weight: 'medium', scale: 0.7 })));
+  ui.fill(q);
+}
+
+// ---------------------------------------------------------------- the small tiles
+
+const NUM = 24;
+function smallTile(ui, parent, t, env, m) {
+  const { c } = ui;
+  const white = c('#FFFFFF');
+  const sec = c('#FFFFFF', t.sky ? 0.86 : 0.66);
+  const q = ui.col(parent, { r: R, gradient: lit(ui, t.sky || m.card), border: c(t.sky ? '#FFFFFF' : m.edge, t.sky ? 0.18 : 0.12), bw: 0.7 });
+  ui.tap(q, t.id ? { id: t.id } : { url: t.url || env.link(t.tab) }, t.title, env.link(t.tab));
+  const two = t.lines === 2 && t.big != null; // a long title: the date moves up to the number
+  const art = two ? null : artOf(ui, t);
+
+  // Upper part: words on the left, the instrument in the corner.
+  const top = ui.row(q, { align: 'top' });
+  const left = ui.col(top, { pad: [two ? 7 : 8, 12, 0, 0] });
+  if (!two) {
+    const row = ui.row(left, { h: 15.5, gap: 5 });
+    if (t.icon) ui.icon(row, t.icon, 12.5, c(t.hue));
+    ui.text(row, t.label, 11, sec, { weight: 'medium', scale: 0.75 });
+    ui.fill(left);
+  }
+  if (t.big != null) {
+    const size = two ? 19 : NUM;
+    const n = ui.row(left, { h: two ? 23 : 29, gap: 3 });
+    const small = (str, hue) => ui.text(ui.col(n, { pad: [at(size, 12.5, CJK_RE.test(str)), 0, 0, 0] }), str, 12.5, hue ? c(hue) : sec, { weight: hue ? 'semibold' : 'medium', scale: 0.8 });
+    if (two && t.icon) { ui.icon(n, t.icon, 13, c(t.hue)); ui.space(n, 2); }
+    if (t.pre) small(t.pre);
+    ui.text(n, t.big, CJK_RE.test(t.big) ? size - 3 : size, t.bigHue ? c(t.bigHue) : white, { weight: 'bold', design: 'Rounded', scale: 0.7 });
+    if (t.unit) small(t.unit, t.unitHue);
+    if (two) small(` ${t.label}`);
+  }
+  ui.fill(top);
+  if (art) { const img = top.addImage(art); img.imageSize = new ui.sc.Size(ART.w, ART.h); }
+
+  if (two) ui.fill(q);
+
+  // Lower part: the name, or a longer text.
+  if (t.lines === 2) {
+    const s = ui.col(q, { pad: [0, 12, 8, 12] });
+    ui.text(s, t.sub, two ? 12.5 : 13, white, { weight: 'medium', lines: 2, scale: 0.8 });
+    ui.fill(ui.row(s)); // keeps the tile full width
+  } else {
+    const s = ui.row(q, { h: 25, pad: [0, 12, 7.5, 12], gap: 6 });
+    ui.text(s, t.sub, 12.5, t.subHue ? c(t.subHue) : white, { weight: 'medium', scale: 0.72 });
+    if (t.more) ui.text(s, t.more, 11.5, sec, { scale: 0.8 });
+    ui.fill(s);
+  }
 }
 
 function render(ui, f, env) {
   const { c } = ui;
-  const S = skin(ui);
+  const m = MATERIALS[variantOf(env, MATERIALS.length)];
   const w = new ui.sc.ListWidget();
-  w.backgroundColor = S.bg;
+  w.backgroundGradient = ui.gradient([[0, c(m.bg[0])], [1, c(m.bg[1])]]);
   w.setPadding(10, 10, 10, 10);
-  const h = f.hero;
-  const [hot, tint] = HERO[h.color] || HERO.blue;
-
-  // Row 1: the hero, and how long until it.
-  const top = ui.row(w, { gap: 8, align: 'top' });
-  const a = ui.col(top, { pad: [12, 14, 12, 12], r: 24, bg: c(tint), h: 126, gap: 1 });
-  ui.tap(a, { url: h.url || env.link(h.tab) }, h.title);
-  const head = ui.row(a, { gap: 5 });
-  ui.icon(head, h.icon, 15, c(hot));
-  ui.text(head, h.label, 12, c(hot), { weight: 'semibold' });
-  ui.fill(head);
-  ui.fill(a);
-  const big = ui.row(a, { align: 'bottom', gap: 4 });
-  ui.text(big, h.big, h.big.length > 5 ? 34 : 46, S.text, { weight: 'bold', design: 'Rounded', scale: 0.5 });
-  if (h.unit) ui.text(big, h.unit, 16, S.sec, { weight: 'semibold' });
-  ui.text(a, h.title, 14, S.text, { weight: 'semibold', scale: 0.65 });
-  ui.text(a, h.place ? `${h.place}${h.placeNote ? `（${h.placeNote}）` : ''}` : h.when, 12, S.sec, { scale: 0.65 });
-
-  const b = ui.col(top, { pad: [0, 0, 0, 0], r: 24, bg: S.card, h: 126, w: 104 });
-  ui.fill(b);
-  const left = leftOver(h, env.now);
-  ui.centered(b, (r) => ui.ring(r, h.progress, { size: 72, thickness: 7, color: c(hot), track: c(hot, 0.2) }, (s) => {
-    ui.text(s, left.n, 25, S.text, { weight: 'bold', design: 'Rounded' });
-    ui.text(s, left.unit, 10, S.sec);
-  }));
-  ui.space(b, 5);
-  ui.centered(b, (r) => (h.target ? ui.timer(r, h.target, env.now, 11, S.sec, { design: 'Rounded' }) : ui.text(r, h.verb || '倒數', 11, S.sec)));
-  ui.fill(b);
-  ui.space(w, 8);
-
-  // Rows 2–3: four tiles — weather, then what comes next.
-  const tiles = [];
-  if (f.weather) {
-    const wx = f.weather;
-    tiles.push({ icon: wx.icon, color: '#FFD60A', label: `${wx.day}天氣`, big: `${wx.hi}°`, unit: `／${wx.lo}°`, sub: wx.need ? `${wx.umbrella} ${wx.rain}` : wx.umbrella || wx.text, hot: wx.need, tab: 'weather' });
+  const top = ui.row(w, { gap: GAP, align: 'top' });
+  heroTile(ui, top, f.hero, env);
+  ringTile(ui, top, f.hero, env, m);
+  const tiles = tilesFor(f, env, m);
+  // Four tiles make two rows; with fewer, the first ones get a whole row each.
+  const rows = tiles.length > 3 ? [tiles.slice(0, 2), tiles.slice(2, 4)] : tiles.length === 3 ? [tiles.slice(0, 1), tiles.slice(1)] : tiles.map((t) => [t]);
+  for (const list of rows) {
+    ui.space(w, GAP);
+    const line = ui.row(w, { gap: GAP });
+    for (const t of list) smallTile(ui, line, t, env, m);
   }
-  const accent = ACCENTS[env.day % ACCENTS.length];
-  for (const i of f.items) {
-    if (tiles.length >= 4) break;
-    const t = i.days >= 2 ? { big: String(i.days), unit: '天後' } : i.time ? { big: i.time, unit: '' } : { big: i.days ? '明天' : '今天', unit: '' };
-    tiles.push({ ...t, icon: i.icon, color: i.color === 'red' ? '#FF453A' : i.color === 'orange' ? '#FF9F0A' : accent, label: i.days < 2 && i.time ? i.when.split(' ')[0] : i.dateText, sub: i.short, url: i.url, tab: i.tab });
-  }
-  if (tiles.length < 4 && f.noticeCount) tiles.push({ icon: 'megaphone.fill', color: accent, label: f.notice.group, big: String(f.noticeCount), unit: '則公告', sub: f.notice.short, url: f.notice.url });
-  while (tiles.length < 4) tiles.push(null);
-  for (let n = 0; n < 4; n += 2) {
-    const line = ui.row(w, { gap: 8 });
-    for (const t of tiles.slice(n, n + 2)) {
-      const q = ui.col(line, { pad: [9, 12, 9, 10], r: 20, bg: S.card, h: 76 });
-      if (!t) { const e = ui.row(q); ui.fill(e); ui.fill(q); continue; }
-      ui.tap(q, { url: t.url || env.link(t.tab || 'agenda') }, t.sub);
-      const l = ui.row(q, { gap: 5 });
-      ui.icon(l, t.icon, 13, c(t.color));
-      ui.text(l, t.label, 11, S.sec, { weight: 'medium' });
-      ui.fill(l);
-      ui.fill(q);
-      const m = ui.row(q, { align: 'bottom', gap: 2 });
-      ui.text(m, t.big, 22, S.text, { weight: 'bold', design: 'Rounded', scale: 0.6 });
-      if (t.unit) ui.text(m, t.unit, 12, S.sec, { weight: 'medium' });
-      ui.text(q, t.sub, 12, t.hot ? c('#FF9F0A') : S.text, { scale: 0.65 });
-    }
-    if (n === 0) ui.space(w, 8);
-  }
-  ui.fill(w);
-  env.bar(w, S.bar);
+  ui.space(w, GAP);
+  env.bar(w, barLook(m));
   return w;
 }
 
-module.exports = { skin, render, leftOver };
-}, {}],
+module.exports = { skin, render, heroText, ringText, MATERIALS };
+}, {"../draw":"src/widget/draw.js","../pages/look":"src/widget/pages/look.js","./shorten":"src/widget/styles/shorten.js","./bento-tiles":"src/widget/styles/bento-tiles.js"}],
 
 "src/widget/styles/night.js": [function (module, exports, require) {
 'use strict';
-// Placeholder until this style is drawn; looks like 資訊磚.
-module.exports = require('./bento');
-}, {"./bento":"src/widget/styles/bento.js"}],
+// 深夜: from midnight to 06:00 the widget turns its light down, whatever the style of the day is.
+// Pure black, and nothing on it is brighter than 45 % white (LIMIT). One drawing: the moon in
+// tonight's phase travels along an arc from midnight to sunrise, over faint stars and a
+// constellation of the season. 換風格 wakes the style of the day.
+
+const T = require('../../lib/time');
+const { createCanvas, estimate, clip } = require('../draw');
+const { brief, itemName, CJK_RE } = require('./shorten');
+
+const HOUR = 3600000;
+const LIMIT = 0.171; // relative luminance of 45 % white on black
+
+// Solid colours, strongest first: hi = the big number, mid = names, low = the rest, line = hairlines
+// and buttons, link = between stars. The red keeps eyes used to the dark; the blue is moonlight.
+const LOOKS = [
+  { hi: '#717171', mid: '#5C5C5C', low: '#484848', line: '#1B1B1B', link: '#262626', faint: '#101010', moon: [112, 112, 112] },
+  { hi: '#A3301F', mid: '#892719', low: '#701F13', line: '#260B06', link: '#371009', faint: '#160603', moon: [146, 44, 29] },
+  { hi: '#4C6793', mid: '#3F567C', low: '#344766', line: '#111A29', link: '#192439', faint: '#0A0F18', moon: [76, 102, 146] },
+];
+const lookOf = (env) => LOOKS[(env.day || 0) % LOOKS.length];
+const barLook = (k) => ({ bg: k.line, fg: k.mid, onBg: k.low, onFg: '#000000' });
+
+function skin(ui, env) {
+  const k = lookOf(env);
+  const { c } = ui;
+  return { bg: c('#000000'), card: c(k.faint), text: c(k.hi), sec: c(k.mid), ter: c(k.low), accent: c(k.mid), border: c(k.line), bar: barLook(k) };
+}
+
+// ---------------------------------------------------------------- the moon
+
+/** Tonight's moon: { angle, lit } — angle 0 = new, 180 = full, 360 = new again; lit = 0–1.
+ *  Main terms of Meeus, Astronomical Algorithms, ch. 48: right to within a few hours. */
+function moonPhase(date) {
+  const t = (date.getTime() / 86400000 + 2440587.5 - 2451545) / 36525;
+  const sin = (deg) => Math.sin((deg * Math.PI) / 180);
+  const d = 297.8501921 + 445267.1114034 * t;
+  const sun = 357.5291092 + 35999.0502909 * t;
+  const moon = 134.9633964 + 477198.8675055 * t;
+  const e = d + 6.289 * sin(moon) - 2.1 * sin(sun) + 1.274 * sin(2 * d - moon) + 0.658 * sin(2 * d) + 0.214 * sin(2 * moon) + 0.11 * sin(d);
+  const angle = ((e % 360) + 360) % 360;
+  return { angle, lit: (1 - Math.cos((angle * Math.PI) / 180)) / 2 };
+}
+
+const PHASES = [[12, '新月'], [80, '眉月'], [100, '上弦月'], [168, '盈凸月'], [192, '滿月'], [260, '虧凸月'], [280, '下弦月'], [348, '殘月'], [361, '新月']];
+const phaseName = (angle) => PHASES.find(([to]) => angle < to)[1];
+
+// The dark plains on the disc: x, y, radius on a disc of radius 1, north up. Overlapping, so they
+// run into each other like the real ones.
+const PLAINS = [
+  [-0.6, -0.2, 0.24], [-0.68, 0.02, 0.2], [-0.56, 0.18, 0.17], [-0.42, -0.02, 0.18], [-0.4, -0.5, 0.24], [-0.2, -0.5, 0.26], [-0.3, -0.34, 0.2], [0.2, -0.46, 0.19], [0.27, -0.34, 0.17],
+  [0.36, -0.16, 0.2], [0.5, -0.08, 0.18], [0.77, -0.32, 0.09], [0.64, 0.12, 0.13], [0.7, 0.22, 0.1], [0.48, 0.27, 0.09], [-0.24, 0.26, 0.18], [-0.12, 0.38, 0.15], [-0.55, 0.42, 0.1], [0, -0.14, 0.12],
+];
+const BRIGHT = [[-0.1, 0.7, 0.06], [-0.3, -0.14, 0.045], [-0.64, -0.4, 0.035]];
+
+/** Draws the disc with its plains, then lays the night side over it. turn: degrees clockwise. */
+function drawMoon(cv, ui, k, x, y, r, phase, turn) {
+  const { c } = ui;
+  const black = (a) => c('#000000', a);
+  const [cos, sin] = [Math.cos((turn * Math.PI) / 180), Math.sin((turn * Math.PI) / 180)];
+  const at = (px, py) => [x + r * (px * cos - py * sin), y + r * (px * sin + py * cos)];
+  const tone = (f) => c(`#${k.moon.map((v) => Math.round(v * f).toString(16).padStart(2, '0')).join('')}`);
+  cv.circle(x, y, r + 5, black(1)); // the arc stops short of the moon
+  cv.circle(x, y, r, tone(0.94));
+  for (const f of [1.3, 1.12, 0.94, 0.76, 0.56]) for (const [px, py, pr] of PLAINS) cv.circle(...at(px, py), pr * r * f, black(0.052));
+  for (const [px, py, pr] of BRIGHT) cv.circle(...at(px, py), pr * r, tone(1));
+  for (const [f, a] of [[0.97, 0.2], [0.92, 0.12], [0.86, 0.07]]) cv.circleLine(x, y, r * f, black(a), r * 0.07); // darker towards the edge
+  // Waxing: the left side is dark, waning: the right. Several edges close together make a soft one.
+  const waxing = phase.angle < 180;
+  const edge = Math.cos((phase.angle * Math.PI) / 180) * (waxing ? 1 : -1);
+  const side = waxing ? -1 : 1;
+  if (phase.lit < 0.985) {
+    for (const soft of [-0.1, -0.05, 0, 0.05, 0.1]) {
+      const e = Math.max(-1, Math.min(1, edge + soft));
+      const pts = [];
+      for (let i = 0; i <= 24; i++) { const a = -Math.PI / 2 + (i / 24) * Math.PI; pts.push(at(side * 1.03 * Math.cos(a), 1.03 * Math.sin(a))); }
+      for (let i = 24; i >= 0; i--) { const a = -Math.PI / 2 + (i / 24) * Math.PI; pts.push(at(e * Math.cos(a), 1.03 * Math.sin(a))); }
+      cv.fill([...pts.map(([a, b], i) => [i ? 'L' : 'M', a, b]), ['Z']], black(0.36));
+    }
+  }
+  cv.circleLine(x, y, r - 0.3, tone(0.3), 0.6);
+}
+
+// ---------------------------------------------------------------- the sky
+
+// Constellations that are up between midnight and dawn, in degrees around their middle (north up,
+// as seen from Taiwan): [name, stars [x, y, size], lines].
+const SKY = {
+  orion: ['獵戶座', [[-5, -7.4, 3], [2.5, -6.3, 2], [-1.6, 1.9, 2], [-0.3, 1.2, 2], [0.7, 0.3, 2], [-3.3, 9.7, 2], [5.1, 8.2, 3], [0, -9.9, 1]], [[0, 2], [2, 3], [3, 4], [4, 1], [2, 5], [4, 6], [0, 7], [7, 1]]],
+  leo: ['獅子座', [[9, 6, 3], [9.1, 1.2, 1], [5.9, -1.8, 2], [6.5, -5.4, 1], [11.7, -8, 1], [13.5, -5.8, 1], [-6.8, -2.5, 2], [-7, 2.6, 1], [-15.5, 3.4, 2]], [[0, 1], [1, 2], [2, 3], [3, 4], [4, 5], [2, 6], [6, 8], [8, 7], [7, 0], [6, 7]]],
+  scorpius: ['天蠍座', [[10.1, -12.2, 2], [11.1, -9.4, 2], [11, -5.9, 1], [6.1, -6.4, 1], [4.3, -5.6, 3], [2.6, -3.8, 1], [-0.4, 2.3, 2], [-0.8, 6, 1], [-1.1, 10.4, 1], [-4.4, 11.2, 1], [-9, 11, 2], [-11.4, 8.1, 1], [-9.1, 5.1, 2]], [[0, 1], [1, 2], [1, 3], [3, 4], [4, 5], [5, 6], [6, 7], [7, 8], [8, 9], [9, 10], [10, 11], [11, 12]]],
+  cassiopeia: ['仙后座', [[6.2, 0.9, 2], [2.3, 3.5, 2], [0, -0.7, 2], [-3.6, -0.2, 2], [-6.4, -3.7, 1]], [[0, 1], [1, 2], [2, 3], [3, 4]]],
+  dipper: ['北斗七星', [[10.2, -6.2, 3], [12.2, -0.9, 2], [5.3, 1.8, 2], [2, -1.5, 1], [-3.4, -0.5, 2], [-7.8, 0.6, 2], [-12.6, 6.2, 2]], [[0, 1], [1, 2], [2, 3], [3, 0], [3, 4], [4, 5], [5, 6]]],
+};
+const BY_MONTH = ['orion', 'dipper', 'leo', 'dipper', 'scorpius', 'scorpius', 'scorpius', 'cassiopeia', 'cassiopeia', 'cassiopeia', 'orion', 'orion'];
+
+// The same stars all night, others tomorrow.
+function dice(text) {
+  let a = [...text].reduce((h, ch) => Math.imul(h ^ ch.charCodeAt(0), 16777619) >>> 0, 2166136261);
+  return () => { a = (a + 0x6d2b79f5) >>> 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+}
+
+const W = 352;
+const H = 351;
+const ARC = { x: 176, top: 79, r: 316, from: 46, to: 306 }; // the moon goes from x = from to x = to
+const MOON = 21;
+const arcY = (x) => ARC.top + ARC.r - Math.sqrt(ARC.r ** 2 - (x - ARC.x) ** 2);
+
+/** How much of the night (midnight to sunrise) has gone, 0–1. */
+function nightGone(ctx) {
+  const start = T.at(ctx.today, 0);
+  const end = ctx.sun && ctx.sun.sunrise > start ? ctx.sun.sunrise : T.at(ctx.today, '06:00');
+  return Math.min(1, Math.max(0, (ctx.now - start) / (end - start)));
+}
+
+function drawSky(ui, k, ctx) {
+  const { c } = ui;
+  const cv = createCanvas(ui, W, H, { opaque: true });
+  cv.rect(0, 0, W, H, c('#000000'));
+  const p = nightGone(ctx);
+  const mx = ARC.from + (ARC.to - ARC.from) * p;
+  const my = arcY(mx);
+  const rnd = dice(ctx.today);
+
+  // The constellation stands where the moon isn't.
+  const [, stars, lines] = SKY[BY_MONTH[ctx.p.m - 1]];
+  const wide = Math.max(...stars.map((s) => s[0])) - Math.min(...stars.map((s) => s[0]));
+  const tall = Math.max(...stars.map((s) => s[1])) - Math.min(...stars.map((s) => s[1]));
+  const zoom = Math.min(62 / wide, 46 / tall);
+  const cx = p < 0.5 ? 272 : 80;
+  const cy = 66;
+  const star = ([x, y]) => [cx + x * zoom, cy + y * zoom];
+
+  const far = (x, y) => Math.hypot(x - mx, y - my) > MOON + 12 && Math.hypot(x - cx, y - cy) > 42 && Math.abs(y - arcY(x)) > 5;
+  for (let i = 0, n = 0; n < 30 && i < 200; i++) {
+    const x = 16 + rnd() * 320;
+    const y = 40 + rnd() ** 1.4 * (x < 130 ? 88 : 104); // the headline starts below
+    const big = rnd();
+    if (!far(x, y)) continue;
+    cv.circle(x, y, 0.45 + big ** 3 * 0.6, c(big > 0.8 ? k.low : big > 0.4 ? k.line : k.faint));
+    n += 1;
+  }
+  cv.line(lines.flatMap(([a, b]) => [['M', ...star(stars[a])], ['L', ...star(stars[b])]]), c(k.link), 0.7);
+  for (const s of stars) { cv.circle(...star(s), 2.4 + s[2] * 0.3, c('#000000')); cv.circle(...star(s), 0.5 + s[2] * 0.32, c(s[2] > 2 ? k.mid : k.low)); }
+
+  // The arc: travelled part clearer, both ends fading out, a mark on every hour.
+  const seg = (a, b, color, width) => { const n = Math.max(1, Math.ceil((b - a) / 9)); cv.line(Array.from({ length: n + 1 }, (_, i) => { const x = a + ((b - a) * i) / n; return [i ? 'L' : 'M', x, arcY(x)]; }), color, width); };
+  for (let i = 0; i < 6; i++) { seg(-2 + i * 8, -2 + (i + 1) * 8, c(k.low, (i + 1) / 7), 1); seg(306 + i * 8, 306 + (i + 1) * 8, c(k.line, 1 - i / 6), 1); }
+  if (mx > 46) seg(46, mx, c(k.low), 1);
+  if (mx < 306) seg(Math.max(46, mx), 306, c(k.line), 1);
+  const hours = ctx.sun && ctx.sun.sunrise ? (ctx.sun.sunrise - T.at(ctx.today, 0)) / HOUR : 6;
+  for (let hr = 0; hr <= hours; hr++) { const x = ARC.from + ((ARC.to - ARC.from) * hr) / hours; cv.circle(x, arcY(x), 1.5, c(x <= mx ? k.low : k.line)); }
+  drawMoon(cv, ui, k, mx, my, MOON, moonPhase(ctx.now), (p - 0.5) * 70);
+  return cv.done();
+}
+
+// ---------------------------------------------------------------- words
+
+/** The first thing with a time today. The headline can be an evening exam while a class comes first. */
+function firstToday(ctx) {
+  const h = ctx.focus.hero;
+  const times = [
+    ...ctx.status.blocks.map((b) => b.startAt),
+    ...ctx.focus.items.filter((i) => i.time && !i.days && !['macro', 'market', 'notice'].includes(i.kind)).map((i) => i.at),
+    ...(h.target && T.dateKey(h.target) === ctx.today ? [h.target] : []),
+  ].filter((t) => t > ctx.now);
+  return times.sort((a, b) => a - b)[0] || null;
+}
+
+/** "睡 7 小時還來得及", or '' when that isn't true: it needs half an hour more than it says, up to
+ *  40 minutes before the first thing of the day. */
+function sleepText(ctx) {
+  const first = firstToday(ctx);
+  const hours = first ? Math.floor(((first - ctx.now) / 60000 - 40 - 30) / 60) : 0;
+  return hours >= 7 ? `睡 ${Math.min(8, hours)} 小時還來得及` : '';
+}
+
+// One more thing at most: what comes before the headline today, else the next thing this week.
+function oneMore(ctx) {
+  const list = ctx.focus.items.filter((i) => i.days <= 7 && !['macro', 'market', 'notice'].includes(i.kind));
+  const first = firstToday(ctx);
+  const i = list.find((x) => first && x.time && !x.days && x.at.getTime() === first.getTime()) || list[0];
+  if (!i) return null;
+  const when = i.overdue ? '已過期' : i.days >= 2 ? `${i.tentative ? '約 ' : ''}${i.days} 天後` : `${i.tentative ? '可能' : ''}${i.days ? '明天' : '今天'}${i.time ? ` ${i.time}` : ''}`;
+  return { item: i, when };
+}
+
+function render(ui, f, env) {
+  const { c } = ui;
+  const { ctx } = env;
+  const k = lookOf(env);
+  const h = f.hero;
+  const courses = ctx.courses && ctx.courses.courses;
+  const [hi, mid, low] = [c(k.hi), c(k.mid), c(k.low)];
+  const w = new ui.sc.ListWidget();
+  w.backgroundColor = c('#000000');
+  w.backgroundImage = drawSky(ui, k, ctx);
+  w.setPadding(16, 12, 13, 12);
+  const clear = c('#000000', 0.01); // taps need a background, and even 1 % white can be seen on black
+  const line = (o) => ui.row(w, { pad: [0, 9, 0, 9], ...o });
+
+  const top = line({ gap: 5, h: 17 });
+  ui.icon(top, 'moon.stars.fill', 13, low);
+  ui.text(top, `深夜　${f.date}　${phaseName(moonPhase(env.now).angle)}`, 12, low, { weight: 'medium' });
+  ui.fill(top);
+  if (ctx.sun && ctx.sun.sunrise > ctx.now) { ui.icon(top, 'sunrise.fill', 12, low); ui.text(top, `日出 ${T.hm(ctx.sun.sunrise)}`, 12, low, { weight: 'medium' }); }
+  ui.fill(w);
+
+  const a = ui.col(w, { pad: [0, 9, 0, 9], bg: clear });
+  ui.tap(a, { url: h.url || env.link(h.tab) }, h.title);
+  const place = h.place ? `${h.place}${h.placeNote ? `（${h.placeNote}）` : ''}` : h.target ? '' : h.when;
+  const title = brief(h.title, place ? 12 : 18, courses);
+  // A long title gets two lines, and the place moves up to the label.
+  const long = estimate(title, 16, 'semibold') * 0.8 + (place ? estimate(place, 13) * 0.8 + 8 : 0) > 308;
+  ui.text(a, long && place ? `${h.label}・${place}` : h.label, 12.5, mid, { weight: 'medium', scale: 0.8 });
+  const size = CJK_RE.test(h.big) || long ? 46 : 60;
+  const num = ui.row(a, { gap: 6 });
+  ui.text(num, h.big, size, hi, { weight: 'semibold', design: 'Rounded', scale: 0.5 });
+  if (h.unit) ui.text(ui.col(num, { pad: [(size - 20) * 0.712, 0, 0, 0] }), h.unit, 20, mid, { weight: 'semibold' });
+  ui.fill(num);
+  const names = ui.row(a, { gap: 8 });
+  ui.text(names, long ? clip(title, 560, 15, 'semibold') : title, long ? 15 : 16, mid, { weight: 'semibold', scale: 0.75, lines: long ? 2 : 1 });
+  if (place && !long) ui.text(names, place, 13, low, { scale: 0.7 });
+  ui.fill(names);
+  const sleep = sleepText(ctx);
+  if (h.target || sleep) {
+    ui.space(a, 2);
+    const t = ui.row(a, { gap: 5 });
+    if (h.target) { ui.timer(t, h.target, env.now, 13, low, { design: 'Rounded', weight: 'medium', w: Math.ceil(ui.timerWidth(h.target, env.now, 13) * 0.93) }); ui.text(t, sleep ? `${h.verb}，${sleep}` : h.verb, 13, low, { scale: 0.8 }); } else ui.text(t, sleep, 13, low);
+    
+    ui.fill(t);
+  }
+
+  const more = oneMore(ctx);
+  const wx = f.weather;
+  if (wx || more) factsLine(ui, w, env, k, wx, more, line, clear);
+  ui.space(w, wx || more ? 9 : 14);
+  env.bar(w, barLook(k));
+  return w;
+}
+
+// A hairline, then the weather on the left and one more thing on the right.
+function factsLine(ui, w, env, k, wx, more, line, clear) {
+  const { c } = ui;
+  const [mid, low] = [c(k.mid), c(k.low)];
+  const courses = env.ctx.courses && env.ctx.courses.courses;
+  ui.space(w, 9);
+  ui.fill(ui.row(line({}), { h: 1, bg: c(k.line) }));
+  ui.space(w, 8);
+  const facts = line({ h: 17 });
+  const name = more ? itemName(more.item, 7, courses) : '';
+  const room = 308 - (more ? estimate(name, 12) + estimate(more.when, 12, 'medium') + 5 + 14 : 0);
+  if (wx) {
+    const q = ui.row(facts, { gap: 5, bg: clear });
+    ui.icon(q, wx.icon, 13, low);
+    const say = wx.umbrella || wx.text;
+    const ways = [`${wx.day} ${wx.range} ${wx.rain ? `${wx.rain} ` : ''}${say}`, `${wx.range} ${wx.rain ? `${wx.rain} ` : ''}${say}`, `${wx.range} ${say}`];
+    ui.text(q, ways.find((x) => estimate(x, 12) + 18 <= room) || ways[2], 12, low, { scale: 0.8 });
+    ui.tap(q, { url: env.link('weather') }, '天氣');
+  }
+  ui.fill(facts);
+  if (more) {
+    const q = ui.row(facts, { gap: 5, bg: clear });
+    ui.text(q, name, 12, low, { scale: 0.75 });
+    ui.text(q, more.when, 12, mid, { weight: 'medium', scale: 0.8 });
+    ui.tap(q, { url: more.item.url || env.link(more.item.tab) }, more.item.title);
+  }
+}
+
+module.exports = { skin, render, moonPhase, phaseName, nightGone, firstToday, sleepText, oneMore, LOOKS, LIMIT };
+}, {"../../lib/time":"src/lib/time.js","../draw":"src/widget/draw.js","./shorten":"src/widget/styles/shorten.js"}],
 
 "src/widget/styles/orbit-layout.js": [function (module, exports, require) {
 'use strict';
@@ -8484,11 +9237,620 @@ function render(ui, f, env) {
 module.exports = { art, skin, render, coverOf, fitTitle, heroTrack, itemTrack };
 }, {"../../lib/time":"src/lib/time.js","../draw":"src/widget/draw.js","../focus":"src/widget/focus.js","../stocks":"src/widget/stocks.js","./play-covers":"src/widget/styles/play-covers.js"}],
 
+"src/widget/styles/poster-digits.js": [function (module, exports, require) {
+'use strict';
+// Letter outlines for 大字海報, as SVG paths (absolute M L H V Q Z, y grows downwards, baseline at 0).
+// Digits, ":" and "/": Barlow Condensed Black, © 2017 The Barlow Project Authors, SIL OFL 1.1; capital height 700.
+// Chinese characters: Noto Sans TC Black, © 2014–2021 Adobe, SIL OFL 1.1; 1000 units to the em.
+// Licence: https://scripts.sil.org/OFL
+// [advance width, path]
+module.exports = {
+  '0': [459, 'M16 -206V-494Q16 -559 42 -608Q69 -658 118 -685Q166 -712 229 -712Q293 -712 342 -685Q390 -658 416 -608Q443 -559 443 -494V-206Q443 -141 416 -92Q390 -42 342 -15Q293 12 229 12Q166 12 118 -15Q69 -42 42 -92Q16 -141 16 -206ZM255 -195V-505Q255 -526 248 -538Q241 -551 229 -551Q218 -551 211 -538Q204 -526 204 -505V-195Q204 -174 211 -162Q218 -149 229 -149Q241 -149 248 -162Q255 -174 255 -195Z'],
+  '1': [303, 'M104 -700H268Q275 -700 279 -696Q283 -692 283 -685V-15Q283 -8 279 -4Q275 0 268 0H110Q103 0 99 -4Q95 -8 95 -15V-523Q95 -529 89 -529H23Q16 -529 12 -533Q8 -537 8 -544V-660Q8 -673 20 -677L86 -697Q95 -700 104 -700Z'],
+  '2': [463, 'M252 -161H438Q445 -161 449 -157Q453 -153 453 -146V-15Q453 -8 449 -4Q445 0 438 0H33Q26 0 22 -4Q18 -8 18 -15V-150Q18 -161 25 -169L86 -237Q136 -292 162 -323Q189 -354 210 -385Q257 -453 257 -504Q257 -547 231 -547Q219 -547 212 -538Q204 -528 204 -512V-470Q204 -463 200 -459Q196 -455 189 -455H29Q22 -455 18 -459Q14 -463 14 -470V-520Q18 -576 48 -618Q77 -661 127 -684Q177 -708 240 -708Q301 -708 348 -682Q395 -657 421 -610Q447 -564 447 -504Q447 -448 431 -404Q415 -361 378 -312Q345 -268 300 -222Q256 -175 249 -168Q246 -166 247 -164Q248 -161 252 -161Z'],
+  '3': [454, 'M437 -685V-551Q437 -540 430 -532L327 -424Q325 -422 326 -420Q326 -417 330 -417Q376 -413 406 -372Q437 -332 437 -276V-172Q437 -120 410 -79Q384 -38 337 -15Q290 8 230 8Q167 8 118 -15Q69 -38 42 -79Q14 -120 14 -172V-217Q14 -224 18 -228Q22 -232 29 -232H187Q194 -232 198 -228Q202 -224 202 -217V-190Q202 -173 210 -163Q217 -153 230 -153Q243 -153 251 -164Q259 -174 259 -190V-303Q259 -319 251 -330Q243 -340 230 -340Q214 -340 195 -323Q188 -318 184 -318Q179 -318 174 -323L94 -406Q90 -410 90 -416Q90 -423 95 -427L205 -533Q208 -535 207 -538Q206 -540 202 -540H45Q38 -540 34 -544Q30 -548 30 -555V-685Q30 -692 34 -696Q38 -700 45 -700H422Q429 -700 433 -696Q437 -692 437 -685Z'],
+  '4': [530, 'M522 -322V-182Q522 -175 518 -171Q514 -167 507 -167H477Q471 -167 471 -161V-15Q471 -8 467 -4Q463 0 456 0H298Q291 0 287 -4Q283 -8 283 -15V-161Q283 -167 277 -167H23Q16 -167 12 -171Q8 -175 8 -182V-293Q8 -302 11 -311L132 -688Q136 -700 149 -700H318Q326 -700 330 -696Q333 -691 331 -683L228 -344Q227 -337 233 -337H277Q283 -337 283 -343V-411Q283 -418 287 -422Q291 -426 298 -426H456Q463 -426 467 -422Q471 -418 471 -411V-343Q471 -337 477 -337H507Q514 -337 518 -333Q522 -329 522 -322Z'],
+  '5': [459, 'M445 -260V-171Q445 -87 387 -40Q329 8 231 8Q141 8 86 -35Q30 -78 20 -164L18 -189Q18 -204 33 -204H191Q206 -204 207 -192Q207 -183 208 -180Q212 -152 231 -152Q243 -152 250 -161Q257 -170 257 -184V-250Q257 -264 250 -273Q243 -282 231 -282Q215 -282 208 -270Q204 -263 201 -260Q198 -257 192 -257H32Q25 -257 21 -261Q17 -265 17 -272V-685Q17 -692 21 -696Q25 -700 32 -700H428Q435 -700 439 -696Q443 -692 443 -685V-554Q443 -547 439 -543Q435 -539 428 -539H211Q205 -539 205 -533V-419Q205 -415 207 -414Q209 -413 212 -415Q228 -429 248 -436Q269 -444 291 -444Q362 -444 404 -394Q445 -345 445 -260Z'],
+  '6': [460, 'M446 -260V-171Q446 -87 388 -40Q330 8 232 8Q141 8 84 -35Q28 -78 21 -164Q19 -188 19 -204L17 -524Q16 -609 74 -658Q133 -708 229 -708Q322 -708 380 -658Q437 -608 437 -524V-485Q437 -478 433 -474Q429 -470 422 -470H264Q257 -470 253 -474Q249 -478 249 -485V-511Q249 -525 242 -534Q236 -543 229 -543Q219 -543 212 -534Q206 -525 206 -511V-419Q206 -415 208 -414Q210 -413 213 -415Q229 -429 250 -436Q270 -444 292 -444Q363 -444 404 -394Q446 -345 446 -260ZM231 -312Q220 -312 213 -303Q206 -294 206 -280V-184Q206 -170 213 -161Q220 -152 231 -152Q242 -152 248 -161Q255 -170 255 -184V-280Q255 -294 248 -303Q242 -312 231 -312Z'],
+  '7': [435, 'M71 -17 229 -532Q230 -539 224 -539H163Q157 -539 157 -533V-505Q157 -498 153 -494Q149 -490 142 -490H21Q14 -490 10 -494Q6 -498 6 -505L7 -685Q7 -692 11 -696Q15 -700 22 -700H414Q421 -700 425 -696Q429 -692 429 -685V-548Q429 -539 426 -530L266 -12Q263 0 249 0H84Q76 0 72 -4Q69 -9 71 -17Z'],
+  '8': [452, 'M370 -357Q402 -337 419 -298Q436 -256 436 -207Q436 -160 419 -117Q396 -60 344 -26Q293 8 226 8Q158 8 106 -26Q55 -59 32 -117Q16 -158 16 -207Q16 -259 32 -298Q47 -334 80 -356Q86 -361 81 -364Q48 -389 32 -427Q16 -466 16 -513Q16 -562 32 -600Q55 -653 107 -684Q159 -715 226 -715Q292 -715 344 -686Q396 -656 419 -600Q436 -560 436 -513Q436 -468 419 -427Q404 -391 370 -365Q365 -362 370 -357ZM226 -429Q237 -429 244 -440Q251 -451 251 -469V-515Q251 -532 244 -543Q237 -554 226 -554Q215 -554 208 -543Q201 -532 201 -515V-469Q201 -451 208 -440Q215 -429 226 -429ZM226 -288Q215 -288 208 -277Q201 -266 201 -248V-192Q201 -175 208 -164Q215 -153 226 -153Q237 -153 244 -164Q251 -175 251 -192V-248Q251 -266 244 -277Q237 -288 226 -288Z'],
+  '9': [456, 'M227 8Q134 8 76 -42Q19 -92 19 -176V-215Q19 -222 23 -226Q27 -230 34 -230H192Q199 -230 203 -226Q207 -222 207 -215V-189Q207 -175 214 -166Q220 -157 227 -157Q237 -157 244 -166Q250 -175 250 -189V-281Q250 -285 248 -286Q246 -287 243 -285Q208 -256 164 -256Q93 -256 52 -306Q10 -355 10 -440V-529Q10 -613 68 -660Q126 -708 224 -708Q315 -708 372 -665Q428 -622 435 -536Q437 -512 437 -496L439 -176Q440 -91 382 -42Q323 8 227 8ZM250 -420V-516Q250 -530 243 -539Q236 -548 225 -548Q214 -548 208 -539Q201 -530 201 -516V-420Q201 -406 208 -397Q214 -388 225 -388Q236 -388 243 -397Q250 -406 250 -420Z'],
+  ':': [318, 'M67 -416Q67 -458 94 -484Q120 -510 161 -510Q202 -510 228 -484Q255 -458 255 -416Q255 -376 228 -349Q201 -322 161 -322Q120 -322 94 -348Q67 -375 67 -416ZM67 -94Q67 -136 94 -162Q120 -188 161 -188Q202 -188 228 -162Q255 -136 255 -94Q255 -54 228 -27Q201 0 161 0Q120 0 94 -26Q67 -53 67 -94Z'],
+  '/': [470, 'M14 -17 258 -688Q262 -700 275 -700H432Q440 -700 444 -696Q447 -691 444 -683L200 -12Q196 0 183 0H26Q18 0 14 -4Q11 -9 14 -17Z'],
+  '今': [1000, 'M151 -384H750V-235H151ZM560 -808Q595 -769 643 -730Q691 -690 748 -653Q805 -616 864 -584Q924 -551 981 -527Q962 -511 940 -487Q918 -463 898 -438Q879 -413 866 -392Q810 -422 752 -462Q693 -502 636 -548Q580 -594 528 -644Q477 -694 435 -745ZM472 -869 618 -800Q556 -707 478 -630Q400 -552 312 -490Q224 -427 132 -378Q114 -410 82 -448Q51 -487 19 -515Q106 -552 192 -604Q277 -656 350 -723Q423 -790 472 -869ZM735 -384H760L785 -391L901 -337Q867 -286 827 -231Q787 -176 744 -120Q701 -63 658 -7Q615 49 574 100L421 30Q463 -19 508 -74Q553 -128 596 -182Q638 -237 674 -285Q710 -333 735 -369ZM339 -551H691V-414H339Z'],
+  '明': [1000, 'M138 -804H426V-180H138V-312H292V-673H138ZM140 -559H343V-430H140ZM570 -816H859V-682H570ZM570 -580H859V-450H570ZM570 -348H859V-218H570ZM62 -804H196V-97H62ZM805 -816H949V-64Q949 -11 936 20Q924 51 892 68Q859 85 814 90Q768 95 706 95Q703 75 695 49Q687 23 677 -2Q667 -27 656 -45Q680 -44 706 -44Q731 -43 752 -43Q773 -43 781 -43Q795 -43 800 -48Q805 -53 805 -66ZM482 -816H625V-450Q625 -384 617 -308Q609 -233 587 -158Q565 -82 522 -14Q479 53 409 103Q398 89 378 70Q358 51 336 33Q315 15 299 6Q362 -39 399 -94Q436 -150 454 -211Q472 -272 477 -333Q482 -394 482 -451Z'],
+  '後': [1000, 'M528 -446 659 -408Q613 -304 540 -212Q466 -120 383 -61Q374 -75 356 -95Q339 -115 321 -135Q303 -155 289 -167Q365 -214 428 -288Q492 -361 528 -446ZM722 -553 833 -609Q856 -576 884 -536Q911 -496 936 -458Q961 -419 976 -390L857 -323Q844 -353 820 -393Q797 -433 771 -475Q745 -517 722 -553ZM415 -346Q460 -260 536 -195Q611 -130 718 -88Q825 -46 961 -27Q946 -12 930 10Q913 33 898 56Q884 80 875 99Q732 72 623 19Q514 -34 434 -116Q354 -197 297 -309ZM549 -334H802V-220H446ZM755 -334H782L805 -339L895 -299Q861 -211 807 -145Q753 -79 682 -31Q610 17 524 49Q438 81 340 101Q334 83 322 60Q311 38 298 16Q285 -6 273 -21Q360 -34 438 -58Q515 -83 578 -120Q641 -156 686 -205Q731 -254 755 -315ZM224 -633 352 -587Q322 -526 280 -464Q238 -401 190 -346Q143 -291 95 -250Q89 -266 76 -292Q63 -318 48 -344Q33 -371 21 -387Q79 -431 134 -497Q190 -563 224 -633ZM209 -855 337 -805Q306 -760 267 -714Q228 -668 186 -627Q144 -586 103 -554Q95 -569 82 -588Q68 -608 54 -628Q40 -647 28 -660Q62 -685 96 -718Q131 -752 160 -788Q190 -824 209 -855ZM141 -400 267 -526 278 -522V96H141ZM376 -561Q372 -576 364 -600Q356 -625 347 -652Q338 -678 330 -697Q347 -701 363 -710Q379 -718 398 -730Q411 -738 438 -757Q465 -776 496 -802Q527 -828 552 -858L698 -795Q645 -748 579 -702Q513 -657 451 -628V-624Q451 -624 440 -618Q428 -611 414 -602Q399 -592 388 -581Q376 -570 376 -561ZM376 -561 375 -650 437 -685 698 -688Q683 -665 668 -634Q652 -602 644 -582Q568 -580 520 -578Q472 -576 444 -573Q415 -570 400 -567Q385 -564 376 -561ZM355 -357Q352 -370 345 -394Q338 -418 330 -444Q321 -470 313 -488Q341 -493 366 -504Q391 -516 427 -536Q447 -546 484 -569Q522 -592 569 -624Q616 -656 664 -694Q712 -733 751 -773L886 -700Q783 -612 664 -540Q544 -468 431 -419V-414Q431 -414 420 -408Q408 -403 393 -394Q378 -385 366 -376Q355 -366 355 -357ZM355 -357 352 -453 421 -493 848 -515Q850 -490 854 -458Q859 -426 863 -406Q741 -398 657 -392Q573 -386 520 -382Q466 -377 434 -373Q403 -369 385 -366Q367 -362 355 -357Z'],
+  '天': [1000, 'M573 -416Q620 -282 722 -188Q823 -93 987 -52Q970 -36 951 -12Q932 12 915 38Q898 63 887 84Q768 46 682 -18Q597 -82 538 -174Q478 -265 436 -382ZM101 -794H898V-644H101ZM62 -496H936V-346H62ZM414 -743H568V-550Q568 -488 559 -418Q550 -348 524 -276Q498 -204 448 -136Q398 -68 318 -10Q237 47 117 88Q108 70 92 46Q75 22 56 -1Q38 -24 22 -38Q127 -71 198 -118Q268 -166 311 -222Q354 -277 376 -335Q399 -393 406 -449Q414 -505 414 -552Z'],
+  '過': [1000, 'M340 -522H880V-414H465V-83H340ZM409 -828H854V-490H724V-723H534V-490H409ZM563 -386H763V-159H563V-248H660V-296H563ZM798 -522H929V-201Q929 -161 921 -136Q913 -112 887 -98Q862 -85 830 -82Q799 -79 760 -79Q757 -105 748 -136Q738 -168 727 -191Q744 -190 762 -190Q779 -190 785 -190Q798 -190 798 -202ZM498 -386H600V-134H498ZM569 -674H779V-586H672V-465H569ZM57 -790 166 -855Q201 -820 236 -778Q272 -736 293 -705L180 -627Q168 -649 147 -678Q126 -706 102 -736Q79 -765 57 -790ZM40 -620H248V-506H40ZM257 -199Q282 -131 326 -98Q371 -66 436 -56Q502 -47 587 -46Q641 -46 712 -48Q783 -51 856 -55Q930 -59 990 -65Q980 -51 971 -27Q962 -3 955 22Q948 48 944 68Q889 71 829 74Q769 76 707 77Q645 78 584 78Q497 78 430 69Q363 60 312 36Q262 11 224 -36Q187 -84 160 -162ZM195 -381H239L261 -384L320 -360Q299 -192 245 -76Q191 39 110 99Q101 85 84 66Q67 47 48 30Q30 12 16 3Q90 -47 135 -140Q180 -232 195 -360ZM61 -254V-356L108 -381H250L249 -270H124Q107 -270 88 -266Q68 -261 61 -254ZM61 -254Q58 -269 50 -291Q41 -313 32 -334Q23 -356 17 -368Q30 -371 43 -378Q56 -385 71 -401Q82 -411 101 -436Q120 -461 142 -493Q165 -525 186 -556Q206 -586 219 -607V-611L254 -625L340 -587Q323 -561 300 -527Q277 -493 252 -457Q226 -421 201 -388Q176 -354 155 -330Q155 -330 141 -322Q127 -315 108 -303Q89 -291 75 -278Q61 -265 61 -254Z'],
+  '期': [1000, 'M617 -813H865V-682H617ZM617 -589H865V-462H617ZM617 -363H865V-234H617ZM803 -813H943V-58Q943 -8 932 22Q921 52 892 69Q863 86 822 91Q781 96 724 95Q721 66 710 26Q698 -15 684 -42Q712 -40 742 -40Q773 -40 783 -40Q794 -40 798 -44Q803 -49 803 -60ZM557 -813H693V-443Q693 -383 690 -312Q686 -240 676 -166Q666 -93 647 -25Q628 43 597 96Q585 83 564 66Q542 50 520 36Q498 21 482 14Q517 -49 533 -128Q549 -208 553 -290Q557 -372 557 -443ZM36 -746H532V-620H36ZM174 -578H404V-469H174ZM174 -424H404V-315H174ZM25 -267H521V-141H25ZM111 -844H241V-223H111ZM334 -844H467V-223H334ZM141 -142 278 -102Q250 -47 209 8Q168 62 128 98Q115 85 94 69Q73 53 51 38Q29 22 12 13Q51 -16 86 -58Q121 -99 141 -142ZM292 -89 402 -150Q422 -129 444 -103Q467 -77 488 -52Q508 -26 520 -5L403 63Q393 43 374 16Q355 -10 334 -38Q312 -66 292 -89Z'],
+  '月': [1000, 'M279 -811H766V-669H279ZM280 -573H771V-435H280ZM276 -339H763V-198H276ZM176 -811H326V-467Q326 -402 318 -326Q311 -250 291 -172Q271 -95 232 -26Q193 43 130 95Q119 80 98 59Q78 38 56 19Q33 0 17 -10Q72 -56 104 -112Q136 -168 152 -229Q167 -290 172 -351Q176 -412 176 -468ZM697 -811H852V-81Q852 -20 836 14Q820 48 782 66Q742 85 686 90Q631 94 554 94Q550 72 540 44Q530 16 518 -12Q506 -40 494 -59Q526 -57 562 -56Q597 -55 626 -55Q654 -55 666 -55Q683 -55 690 -62Q697 -68 697 -83Z'],
+};
+}, {}],
+
 "src/widget/styles/poster.js": [function (module, exports, require) {
 'use strict';
-// Placeholder until this style is drawn; looks like 資訊磚.
-module.exports = require('./bento');
-}, {"./bento":"src/widget/styles/bento.js"}],
+// 大字海報: a Swiss poster. The one big value is set as large as the format allows, on flat colour, and
+// a few small bold blocks hang from thick rules that line up with the edges of the digits.
+//
+// layout() is pure: it decides where everything goes, for any size of widget. render() draws the
+// letters and colour fields on one picture and puts the text, the countdown and the taps on top.
+
+const T = require('../../lib/time');
+const { createCanvas, estimate, clip } = require('../draw');
+const { brief, itemName } = require('./shorten');
+const GLYPHS = require('./poster-digits');
+
+// The user's widget. Others are narrower for their height, so the picture is a little taller than
+// this one: here its top and bottom (BLEED) are cut off, there it fits without losing the sides.
+const W = 352;
+const H = 351;
+const BLEED = 9;
+const M = 20; // margin
+const FOOT = 42; // the bar along the bottom edge
+const AREA = H - FOOT;
+const RULE = 5;
+
+// ---------------------------------------------------------------- colours
+
+// field, ink (text and the first number), pop (the second number or a second field), text on pop, bar,
+// and the cards of the opened pages, on which ink can be read as well. The first is the one from the mock-up.
+const SCHEMES = [
+  { name: '朱紅', field: '#FF3D1F', ink: '#0B0B0B', pop: '#FFF6EA', onPop: '#0B0B0B', bar: '#0B0B0B', barText: '#FFF6EA', card: '#FFF6EA' },
+  { name: '鈷藍', field: '#1335E0', ink: '#FFFFFF', pop: '#FFE100', onPop: '#0B1C8C', bar: '#FFFFFF', barText: '#1335E0', card: '#0B1C8C' },
+  { name: '酸黃', field: '#F4F000', ink: '#0B0B0B', pop: '#FF1C78', onPop: '#0B0B0B', bar: '#0B0B0B', barText: '#F4F000', card: '#FFFFFF' },
+  { name: '深綠', field: '#004D38', ink: '#FFF1DC', pop: '#FF9FC6', onPop: '#003325', bar: '#FFF1DC', barText: '#004D38', card: '#00382A' },
+  { name: '紫羅蘭', field: '#5A1EF5', ink: '#FFFFFF', pop: '#C8FF1E', onPop: '#2A0A8A', bar: '#FFFFFF', barText: '#5A1EF5', card: '#2E0C9C' },
+  { name: '黑', field: '#0A0A0A', ink: '#FFFFFF', pop: '#FF331F', onPop: '#0A0A0A', bar: '#FFFFFF', barText: '#0A0A0A', card: '#1F1F1F' },
+  { name: '琥珀', field: '#FFAA00', ink: '#1B0F66', pop: '#C4002F', onPop: '#FFFFFF', bar: '#1B0F66', barText: '#FFAA00', card: '#FFF4DF' },
+  { name: '粉紅', field: '#FFB3D1', ink: '#74001A', pop: '#DB0022', onPop: '#FFFFFF', bar: '#74001A', barText: '#FFB3D1', card: '#FFF1F5' },
+  { name: '米白', field: '#F3EBDC', ink: '#111111', pop: '#F23B1D', onPop: '#111111', bar: '#111111', barText: '#F3EBDC', card: '#FFFFFF' },
+];
+
+// Where both numbers are light, a line in the field's colour keeps them apart when they overlap.
+const KEYLINE = new Set(['鈷藍', '深綠', '紫羅蘭']);
+
+// ---------------------------------------------------------------- letters
+
+const CAP = 700;
+const KERN = -14;
+// Where a digit can be made taller without touching its curves or strokes: at heights where every
+// outline runs straight up. [from, to, share of the extra height]; from ≠ to is a diagonal, pulled along.
+const GROW = {
+  0: [[-350, -350, 1]], 1: [[-300, -300, 1]], 2: [[-504, -504, 1]], 3: [[-530, -428, 0.42], [-200, -200, 0.58]], 4: [[-680, -350, 0.8], [-90, -90, 0.2]],
+  5: [[-480, -480, 0.5], [-188, -188, 0.5]], 6: [[-500, -500, 0.5], [-220, -220, 0.5]], 7: [[-525, -20, 1]], 8: [[-513, -513, 0.5], [-207, -207, 0.5]], 9: [[-480, -480, 0.5], [-200, -200, 0.5]],
+  ':': [[-250, -250, 1]], '/': [[-683, -17, 1]],
+};
+
+const parsed = {};
+// "M16 -206V-494Q…" → [['M', 16, -206], ['L', 16, -494], ['Q', …], ['Z']]
+function outline(ch) {
+  if (parsed[ch]) return parsed[ch];
+  const out = [];
+  let at = [0, 0];
+  for (const part of GLYPHS[ch][1].match(/[MLHVQZ][^MLHVQZ]*/g)) {
+    const n = (part.match(/-?\d+/g) || []).map(Number);
+    const k = part[0];
+    if (k === 'Z') { out.push(['Z']); continue; }
+    const v = k === 'H' ? [n[0], at[1]] : k === 'V' ? [at[0], n[0]] : n;
+    out.push([k === 'H' || k === 'V' ? 'L' : k, ...v]);
+    at = v.slice(-2);
+  }
+  parsed[ch] = out;
+  return out;
+}
+
+// Moves everything above `a` up by `d`. What lies between a and b is pulled along; an outline that
+// turns exactly on the cut gets a straight piece there.
+function raise(cmds, [a, b, share], extra) {
+  const d = extra * share;
+  const map = (y, up) => (y < a || (y === a && up) ? y - d : y >= b ? y : b - (b - y) * (1 + d / (b - a)));
+  const out = [];
+  let at = null;
+  let went = null;
+  for (const [k, ...v] of cmds) {
+    if (k === 'Z') { out.push([k]); continue; }
+    if (k === 'M') { went = map(v[1], a !== b); out.push([k, v[0], went]); at = v; continue; }
+    const up = a !== b || Math.min(at[1], ...v.filter((n, i) => i % 2)) < a;
+    const from = map(at[1], up);
+    if (from !== went) out.push(['L', at[0], from]);
+    const to = v.map((n, i) => (i % 2 ? map(n, up) : n));
+    out.push([k, ...to]);
+    at = v.slice(-2);
+    went = to[to.length - 1];
+  }
+  return out;
+}
+
+const drawable = (s) => !!s && [...s].every((ch) => GLYPHS[ch]);
+const isHan = (s) => /[\u2E80-\u9FFF]/.test(s);
+
+/** Sets a word in font units. → { cmds, w, top, bottom, inks: [[left, right] of each letter] }, ink starting at x = 0 */
+function set(str, extra = 0) {
+  const cmds = [];
+  const inks = [];
+  let [x, top, bottom] = [0, 0, 0];
+  for (const ch of str) {
+    const c = extra && GROW[ch] ? GROW[ch].reduce((p, cut) => raise(p, cut, extra), outline(ch)) : outline(ch);
+    const xs = c.flatMap(([, ...v]) => v.filter((n, i) => i % 2 === 0));
+    const ys = c.flatMap(([, ...v]) => v.filter((n, i) => i % 2));
+    for (const [k, ...v] of c) cmds.push([k, ...v.map((n, i) => (i % 2 ? n : n + x))]);
+    inks.push([Math.min(...xs) + x, Math.max(...xs) + x]);
+    if (isHan(ch)) [top, bottom] = [Math.min(top, ...ys), Math.max(bottom, ...ys)];
+    x += GLYPHS[ch][0] + KERN;
+  }
+  if (!isHan(str)) [top, bottom] = [-CAP - extra, 0];
+  const x0 = inks[0][0];
+  return { cmds: cmds.map(([k, ...v]) => [k, ...v.map((n, i) => (i % 2 ? n : n - x0))]), w: inks[inks.length - 1][1] - x0, top, bottom, inks: inks.map((i) => i.map((n) => n - x0)) };
+}
+
+/**
+ * A word filling a box: as wide as `w`, unless that makes it higher than `max`; digits then grow
+ * taller until they are `min` high. Round letters rise a little above the line, as they should.
+ * → { cmds, w, h, inks } in points, top left at 0, 0. What has no outline here comes back as { text, size, … }.
+ */
+function fitWord(str, { w, min = 0, max = 1000 }) {
+  if (!drawable(str)) {
+    const em = widthOf(str, 1, 'black');
+    const size = Math.min(w / em, max / 0.94);
+    return { text: str, size, w: em * size, h: 0.94 * size, inks: [[0, em * size]] };
+  }
+  let s = set(str);
+  const han = isHan(str);
+  const kx = Math.min(w / s.w, max / (s.bottom - s.top));
+  let ky = kx;
+  if ((s.bottom - s.top) * kx < min) {
+    if (han) ky = Math.min(kx * 1.22, min / (s.bottom - s.top));
+    else s = set(str, min / kx - CAP);
+  }
+  return { cmds: s.cmds.map(([k, ...v]) => [k, ...v.map((n, i) => (i % 2 ? (n - s.top) * ky : n * kx))]), w: s.w * kx, h: (s.bottom - s.top) * ky, inks: s.inks.map((i) => i.map((n) => n * kx)) };
+}
+
+// ---------------------------------------------------------------- small text
+
+const CJK_ALL = /[\u2E80-\u9FFF\uF900-\uFAFF\uFF00-\uFFEF…]/g;
+// Chinese is exactly one em wide in every weight; only the rest is an estimate.
+function widthOf(str, size, weight = 'bold') {
+  const rest = String(str).replace(CJK_ALL, '');
+  const wide = (rest.match(/[+%&@MWmw]/g) || []).length * 0.2; // wider than the estimate thinks
+  return (String(str).length - rest.length + wide) * size + estimate(rest, size, weight);
+}
+
+const NO_START = /^[）」』，。、！？：；／/・…%°]/;
+const NO_END = /[（「『]$/;
+const memo = new Map(); // emptied for every poster
+
+// A title cut into pieces that stay whole, their widths in em, and what a break before each one costs.
+function pieces(text) {
+  const key = `p|${text}`;
+  if (memo.has(key)) return memo.get(key);
+  const atoms = String(text).replace('課表還沒', '課表\u200B還沒').match(/[A-Za-z0-9.:+#'’&%_-]+|\s+|[^\s]/g) || [];
+  const run = []; // how many Chinese characters in a row end here
+  atoms.forEach((x, i) => { run[i] = /^[\u2E80-\u9FFF\uF900-\uFAFF]$/.test(x) ? (run[i - 1] || 0) + 1 : 0; });
+  // Free at a space, cheap between words of two characters, dear for a single one left alone.
+  const cost = atoms.map((x, i) => {
+    if (!i) return 0;
+    const before = atoms[i - 1];
+    if (NO_START.test(x) || NO_END.test(before)) return 9;
+    if (/^[\s\u200B]/.test(x) || /[\s\u200B]$/.test(before) || /^[/・、，]$/.test(before)) return 0.05;
+    if (!run[i] || !run[i - 1]) return /\d$/.test(before) ? 2.5 : 0.4; // "10樓"
+    return (!run[i + 1] && run[i] === run[i - 1] + 1 ? 2.5 : 0) + (run[i - 1] === 1 ? 2.5 : 0) + (run[i - 1] % 2 ? 1.3 : 0.3);
+  });
+  const out = { atoms, cost, em: atoms.map((x) => (x === '\u200B' ? 0 : widthOf(x, 1, 'heavy'))) };
+  memo.set(key, out);
+  return out;
+}
+
+/** The best way to break a title into at most `max` lines. → { lines, cost }, or null if it doesn't fit */
+function breakLines(text, width, size, max) {
+  const key = `${text}|${width}|${size}|${max}`;
+  if (memo.has(key)) return memo.get(key);
+  const { atoms, cost, em } = pieces(text);
+  const join = (s, e) => atoms.slice(s, e).join('').replace(/\u200B/g, '').trim();
+  const best = Array.from({ length: max + 1 }, () => []);
+  best[0][0] = { c: 0, from: -1 };
+  let found = null;
+  for (let n = 1; n <= max && !found; n++) {
+    for (let e = 1; e <= atoms.length; e++) {
+      let w = atoms[e - 1].trim() ? 0 : -em[e - 1] * size; // a space at the end takes no room
+      for (let s = e - 1; s >= 0; s--) { // backwards: of two equal ways, the longer first line wins
+        w += em[s] * size;
+        if (w > width) break;
+        const p = best[n - 1][s];
+        if (!p || !atoms[s].trim()) continue;
+        const slack = 1 - w / width;
+        const c = p.c + slack * slack + (s ? cost[s] : 0);
+        if (!best[n][e] || c < best[n][e].c - 1e-9) best[n][e] = { c, from: s };
+      }
+    }
+    const end = best[n][atoms.length];
+    if (!end) continue;
+    found = { lines: [], cost: end.c };
+    for (let k = n, e = atoms.length; k > 0; k--) { const { from } = best[k][e]; found.lines.unshift(join(from, e)); e = from; }
+  }
+  memo.set(key, found);
+  return found;
+}
+
+const SIZES = [27, 25, 23, 21, 19, 18, 17, 16, 15, 14, 13];
+/** Name and type as one tight block. o: { w, h, max, top } → { lines, size } */
+function fitTitle(name, type, o) {
+  let pick = null;
+  for (const size of SIZES) {
+    if (size > (o.top || 27)) continue;
+    const a = breakLines(name, o.w, size, 4);
+    const b = type ? breakLines(type, o.w, size, 2) : { lines: [], cost: 0 };
+    if (!a || !b) continue;
+    const lines = [...a.lines, ...b.lines];
+    if (lines.length > (o.max || 3) || lines.length * lead(size) > o.h) continue;
+    const score = size - 5 * (a.lines.length - 1) - 5 * (a.cost + b.cost);
+    if (!pick || score > pick.score) pick = { lines, size, score };
+  }
+  if (pick) return pick;
+  // Too long for this column: the first lines at the smallest size.
+  const size = SIZES[SIZES.length - 1];
+  const rows = Math.max(1, Math.min(o.max || 3, Math.floor(o.h / lead(size))) - (type ? 1 : 0));
+  const lines = [];
+  let line = '';
+  for (const ch of String(name)) {
+    if (widthOf(line + ch, size, 'heavy') > o.w) { lines.push(line.trim()); line = ''; }
+    line += ch;
+  }
+  lines.push(line.trim());
+  const cut = lines.slice(0, rows);
+  if (lines.length > rows) cut[rows - 1] = `${cut[rows - 1].slice(0, -1)}…`;
+  return { lines: type ? [...cut, type] : cut, size, score: 0, cut: true };
+}
+const lead = (size) => Math.round(size * 1.2 * 2) / 2;
+
+// ---------------------------------------------------------------- what the poster says
+
+// "09:10" → ["09", "10"], "56" + 天, "明天" → ["明", "天"], "2/23" → ["2/", "23"]
+function split(big, unit) {
+  const s = String(big);
+  let m = /^(\d{1,2}):(\d{2})$/.exec(s);
+  if (m) return { kind: 'time', a: m[1].padStart(2, '0'), b: m[2] };
+  m = /^(\d{1,2}\/)(\d{1,2})$/.exec(s);
+  if (m) return { kind: 'date', a: m[1], b: m[2], month: `${m[1].slice(0, -1)}月` };
+  if (/^\d+$/.test(s)) return { kind: 'days', a: s, b: unit || null };
+  if (s.length === 2 && drawable(s)) return { kind: 'word', a: s[0], b: s[1] };
+  return { kind: 'other', a: s, b: unit || null };
+}
+
+function content(f, env) {
+  const h = f.hero;
+  const { ctx } = env;
+  const courses = (ctx.courses && ctx.courses.courses) || [];
+  const aside = /^(.{2,}?)\s*[（(]([^（）()]{2,})[）)]$/.exec(h.name); // 機車駕照（苓雅監理站）
+  const md = h.days > 0 ? T.md(T.addDays(ctx.today, h.days)) : '';
+  const rest = h.day && h.when.startsWith(`${h.day} `) ? h.when.slice(h.day.length + 1) : h.when;
+  const facts = [];
+  // The calendar gave no room: the one of the usual class is a guess and has to read like one.
+  const place = h.place ? (h.placeNote === '平常教室' ? `平常在${h.place}` : h.place) : aside ? aside[2] : null;
+  if (place) facts.push(place);
+  if (h.placeNote && h.placeNote !== '平常教室') facts.push(h.placeNote);
+  const p = split(h.big, h.unit);
+  if (p.kind === 'days') facts.push(h.when);
+  else if (p.kind === 'date' && h.when !== f.date) facts.push(`${h.day} ${f.date}`.trim(), h.when);
+  else if (h.kind === 'class' || h.kind === 'now') facts.push(rest);
+  else if (h.kind === 'exam' && p.kind === 'time') facts.push(h.when, md ? T.mdw(T.addDays(ctx.today, h.days)) : null);
+  else facts.push(h.when);
+  const type = h.type === '考試' && /考|駕照|測/.test(h.name) ? '' : h.type;
+  const name = aside ? aside[1] : h.name;
+  // "期末考" and "明天 09:10" already say it all; "後天的考試" is said when the day is the big word.
+  const obvious = (!!type && p.kind !== 'word') || h.kind === 'event' || h.label === '接下來';
+  const kicker = obvious && h.verb !== '後結束' ? '' : h.label;
+  const told = [kicker, name, ...facts].join('|');
+  const plain = p.kind === 'days' ? `${h.big} ${h.unit}後` : (p.kind === 'word' || p.kind === 'other') && !told.includes(h.big) ? (h.big === '過期' ? '已過期' : h.big) : '';
+  return {
+    ...p,
+    kicker, name, type, place,
+    facts: facts.filter(Boolean),
+    big: String(h.big), target: h.target, verb: h.verb, doing: h.verb === '後到' ? '到期' : h.verb.replace(/^後/, ''), plain,
+    hero: { url: h.url || env.link(h.tab), label: h.title },
+    weather: f.weather ? { a: f.weather.range, day: f.weather.day, b: f.weather.umbrella ? f.weather.umbrella.replace('不用帶傘', '免帶傘') : f.weather.text, need: f.weather.need, url: env.link('weather') } : null,
+    notices: f.noticeCount && f.notice ? { a: `${f.noticeCount} 則`, b: '新公告', url: f.notice.url || env.link('agenda'), label: '新公告' } : null,
+    items: f.items.slice(0, 5).map((i) => ({ ...rowOf(i), names: namesOf(i, courses), url: i.url || env.link(i.tab || 'agenda'), label: i.title })),
+  };
+}
+
+// From the full name to the shortest one that still says it.
+function namesOf(i, courses) {
+  const names = [12, 9, 7, 5.5, 4.2].map((n) => itemName(i, n, courses));
+  return [...names, names[4].replace(/公布期限$/, '公布')];
+}
+
+// First column of the timetable: "23:59", "明天", "5 天", "過期".
+const rowOf = (i) => ({ a: i.overdue ? '過期' : i.days >= 2 ? `${i.tentative ? '約 ' : ''}${i.days} 天` : i.tentative ? `約${i.days ? '明天' : '今天'}` : i.days === 1 ? '明天' : i.time || '今天' });
+
+// ---------------------------------------------------------------- blocks of text
+
+const SMALL = 12;
+const LINE = 17.5;
+const COL = 49; // first column of the timetable
+const timerEm = (target, now) => { const s = Math.abs(target - now) / 1000; return s >= 36000 ? 4.86 : s >= 3600 ? 4.16 : s >= 600 ? 3.12 : 2.42; };
+
+// The block with what, where and when. o: { w, h, max, top, rule, tw: width of the title if smaller }. Facts are worth a smaller title.
+const GAIN = [0, 8, 13, 15.5, 16.5];
+function titleBlock(c, o, color) {
+  const line = (s) => ({ t: 'text', s, size: 13, weight: 'bold', h: 18, color });
+  const kick = c.kicker ? [line(c.kicker)] : [];
+  const room = o.h - RULE - 6 - 3 - kick.length * 18;
+  // A long fact takes two lines when there is room for them. Otherwise a place keeps its first words;
+  // anything else is said in full or not at all.
+  const fits = (t) => widthOf(t, 13) <= o.w * 1.12;
+  const short = (t) => (fits(t) ? [t] : t === c.place ? [clip(brief(t, o.w / 13), o.w * 1.05, 13, 'bold')] : []);
+  const two = (t) => { const b = !fits(t) && breakLines(t, o.w, 13, 2); return b ? b.lines : short(t); };
+  let best = null;
+  for (const form of [two, short]) {
+    for (let n = Math.min(c.facts.length, 4); n >= 0; n--) {
+      const told = c.facts.slice(0, n).map(form).filter((t) => t.length);
+      const facts = told.flat();
+      const title = fitTitle(c.name, c.type, { w: o.tw || o.w, h: room - facts.length * 18, max: o.max || 3, top: o.top });
+      const score = title.score + GAIN[told.length] - (title.cut ? 40 - 7 * title.lines.length : 0) - facts.filter((t) => t.endsWith('…')).length * 2 - (form === two ? 0 : 1);
+      if (!best || score > best.score) best = { title, facts, score };
+    }
+  }
+  const { title, facts } = best;
+  const rows = [{ t: 'rule', h: RULE, w: o.rule || o.w, color }, { t: 'gap', h: 6 }, ...kick,
+    ...title.lines.map((s) => ({ t: 'text', s, size: title.size, weight: 'heavy', h: lead(title.size), color, scale: 1 })), { t: 'gap', h: 3 }, ...facts.map(line)];
+  rows.cut = !!title.cut || title.size < 15;
+  return rows;
+}
+
+// The countdown, then a small timetable: weather and what comes next.
+function timeBlock(c, o, color, now) {
+  const rows = [{ t: 'rule', h: RULE, w: o.rule || o.w, color }, { t: 'gap', h: 5 }];
+  if (c.target) {
+    const size = Math.min(o.timer || 28, Math.floor((o.w / timerEm(c.target, now)) * 2) / 2);
+    rows.push({ t: 'timer', size, h: Math.ceil(size * 1.2), w: Math.min(o.w, Math.ceil(size * timerEm(c.target, now))), color, at: c.target });
+    if (c.verb) rows.push({ t: 'text', s: c.verb, named: `${c.big} ${c.doing}`, size: 13, weight: 'bold', h: 18, color });
+  } else if (c.plain) rows.push({ t: 'text', s: c.plain, size: 19, weight: 'heavy', h: 24, color });
+  let room = o.h - rows.reduce((n, r) => n + r.h, 0);
+  const wide = o.w - COL;
+  const table = [];
+  if (c.weather) table.push({ a: c.weather.a, b: [`${c.weather.day}${c.weather.b}`, c.weather.b].find((s) => widthOf(s, SMALL) <= wide) || c.weather.b, strong: c.weather.need, url: c.weather.url, label: '天氣' });
+  for (const i of c.items) table.push({ a: i.a, b: i.names.find((s) => widthOf(s, SMALL) <= wide * 1.17) || clip(i.names[i.names.length - 1], wide * 1.1, SMALL, 'bold'), url: i.url, label: i.label });
+  if (c.notices) table.push(c.notices);
+  for (const r of table.slice(0, o.max == null ? 9 : o.max)) {
+    if (room < LINE) break;
+    rows.push({ t: 'pair', h: LINE, size: SMALL, color, ...r });
+    room -= LINE;
+  }
+  return rows;
+}
+const heightOf = (rows) => (rows || []).reduce((n, r) => n + r.h, 0);
+
+// ---------------------------------------------------------------- compositions
+
+const shape = (word, x, y, color) => ({ ...word, x, y, color });
+// On the narrowest phone the picture shrinks around its middle while the columns keep to the edges:
+// how far a column on the right has to stay from a letter that ends at x, and how wide one on the
+// left can be next to a letter that starts at x.
+const NARROW = 329 / W;
+const APART = W - 329 + 6; // two columns that keep to opposite edges come this much closer
+const clear = (x) => Math.max(16, W - 329 + 3 - x * (1 - NARROW));
+const before = (x) => Math.min(x - M - 17, x * NARROW - M - 4, 190);
+
+
+// 對角: the first part top left, the second bottom right and over it, text in the two free corners.
+function diagonal(c, k, now) {
+  const b = c.b || '';
+  const pa = fitWord(c.a, { w: isHan(c.a) ? 166 : 190, min: 150, max: 160 });
+  // Digits run on behind the bar and always reach 20 points into the first number; characters stand free.
+  const tall = AREA + 13 - (M + pa.h - 20);
+  const pb = b ? fitWord(b, isHan(b) ? { w: 158, max: 158 } : { w: 182, min: tall, max: tall }) : null;
+  const by = pb ? (isHan(b) ? AREA - 10 : AREA + 13) - pb.h : 180;
+  const bx = W - M - (pb ? pb.w : 0);
+  const shapes = [shape(pa, M, M, k.ink)];
+  if (pb) shapes.push({ ...shape(pb, bx, by, k.pop), line: KEYLINE.has(k.name) ? 5 : 0 });
+  const right = M + pa.w;
+  const edge = (pb ? pb.inks : []).map(([x]) => bx + x).reverse().find((x) => x >= right + clear(right) && W - M - x >= 92);
+  const tx = edge || right + clear(right);
+  const lw = Math.min(before(bx), tx - M - APART);
+  const ly = M + pa.h + 14;
+  return {
+    shapes, fields: [],
+    cols: [
+      { x: M, w: lw, side: 'l', bottom: timeBlock(c, { w: lw, h: AREA - 13 - ly, rule: Math.min(lw, pa.inks[0][1]) }, k.ink, now) },
+      { x: tx, w: W - M - tx, side: 'r', top: titleBlock(c, { w: W - M - tx, h: by - M - 8 }, k.ink), padTop: M },
+    ],
+  };
+}
+
+// 疊放: two rows of the same width, each standing on the edge of its field, all text beside them.
+function stacked(c, k, now) {
+  const b = c.b || '';
+  const ratio = (s) => (s ? fitWord(s, { w: 100 }).h / 100 : 0);
+  const gap = 14;
+  const w = Math.max(118, Math.min(172, (AREA - M - gap) / (ratio(c.a) + ratio(b))));
+  const pa = fitWord(c.a, { w, min: 118, max: 156 });
+  const cut = Math.round(M + pa.h + (isHan(c.a) ? 8 : 0));
+  const room = AREA - cut - gap;
+  const pb = b ? fitWord(b, { w, min: isHan(b) ? 0 : room, max: isHan(b) ? room - 10 : room }) : null;
+  const x = M + Math.max(pa.w, pb ? pb.w : 0) + 18;
+  const cw = W - M - x;
+  return {
+    shapes: [shape(pa, M, M, k.ink), ...(pb ? [shape(pb, M, cut + gap, k.field)] : [])],
+    fields: [{ y: cut, h: AREA - cut, color: k.pop }],
+    cols: [{ x, w: cw, side: 'r', top: titleBlock(c, { w: cw, h: cut - M - 6 }, k.ink), padTop: M, bottom: timeBlock(c, { w: cw, h: AREA - 13 - cut - gap }, k.onPop, now), hang: cut + gap }],
+    split: cut,
+  };
+}
+
+// 巨字: one number as a wall from edge to edge, everything else in a narrow column.
+function wall(c, k, now) {
+  const [big, small] = c.month ? [c.b, c.month] : [c.a, c.b];
+  const han = isHan(big);
+  const pa = fitWord(big, { w: 218, min: AREA + 22, max: AREA + 22 });
+  const ax = big.length === 1 && !han ? M : -8;
+  const ay = han ? (AREA - pa.h) / 2 : -9;
+  const x = Math.max(ax + pa.w + 13, 214);
+  const cw = W - M - x;
+  const pb = small ? fitWord(small, { w: cw, max: 78 }) : null;
+  const top = pb ? M + pb.h + 17 : M;
+  let cols;
+  for (const max of [2, 1, 0]) {
+    const tb = timeBlock(c, { w: cw, h: 118, max, timer: 23 }, k.ink, now);
+    const tt = titleBlock(c, { w: cw, h: AREA - 13 - heightOf(tb) - 8 - top, max: 3 + 2 - max }, k.ink);
+    cols = [{ x, w: cw, side: 'r', top: tt, padTop: top, bottom: tb }];
+    if (!tt.cut) break;
+  }
+  return { shapes: [shape(pa, ax, ay, k.pop), ...(pb ? [shape(pb, x, M, k.ink)] : [])], fields: [], cols };
+}
+
+// 橫幅: the whole value on one line across the poster; under each half a block of text of its width.
+function banner(c, k, now) {
+  const w = W - 2 * M;
+  const size = 168;
+  const shapes = [];
+  let bx;
+  if (c.b && !isHan(c.a + c.b) && drawable(c.a + c.b)) {
+    const [na, nb] = [set(c.a).w, set(c.b).w];
+    const colon = c.kind === 'time';
+    const gap = colon ? 236 : 22;
+    const u = Math.min(w / (na + gap + nb), 0.24);
+    const pa = fitWord(c.a, { w: na * u, min: size });
+    const pb = fitWord(c.b, { w: nb * u, min: size });
+    bx = W - M - pb.w;
+    shapes.push(shape(pa, M, M, k.ink), shape(pb, bx, M, k.pop));
+    if (colon) {
+      const d = 150 * u;
+      const x = (M + pa.w + bx - d) / 2;
+      for (const y of [0.3, 0.7]) shapes.push(shape({ cmds: [['M', 0, 0], ['L', d, 0], ['L', d, d], ['L', 0, d], ['Z']], w: d, h: d, inks: [[0, d]] }, x, M + size * y - d / 2, k.ink));
+    }
+  } else {
+    const pb = c.b ? fitWord(c.b, isHan(c.a) ? { w: (w - 12) / 2, min: size, max: size } : { w: Math.max(118, Math.min(w - fitWord(c.a, { w: 999, max: size }).w - 26, 170)) }) : null;
+    const pa = fitWord(c.a, { w: w - (pb ? pb.w + 14 : 0), min: size, max: size });
+    bx = pb ? W - M - pb.w : W - M - 120;
+    shapes.push(shape(pa, M, M, k.ink));
+    if (pb) shapes.push(shape(pb, bx, M + pa.h - pb.h, k.pop));
+  }
+  bx = Math.min(bx, W - M - 118);
+  const y = M + Math.max(...shapes.map((s) => s.h)) + 14;
+  const h = AREA - 11 - y;
+  const lw = bx - M - 14;
+  const cw = W - M - bx;
+  return {
+    shapes, fields: [],
+    cols: [
+      { x: M, w: lw, side: 'l', flex: true, bottom: titleBlock(c, { w: lw, tw: lw - APART, h, max: 3, rule: Math.min(lw, shapes[0].w) }, k.ink), hang: y },
+      { x: bx, w: cw, side: 'r', bottom: timeBlock(c, { w: cw, h, timer: 22 }, k.ink, now), hang: y },
+    ],
+  };
+}
+
+const COMPS = [diagonal, stacked, wall, banner];
+
+/**
+ * Pure: everything about today's poster on the user's phone (W × H).
+ * → { scheme, comp, fields: [{ y, h, color }], shapes: [{ cmds, x, y, w, h, inks, color }], cols, hero }
+ * cols: [{ x, w, side, top, padTop, bottom, hang }]; top and bottom are lists of rows, `hang` is where
+ * bottom starts. On other phones 'l' columns keep to the left edge, 'r' ones to the right edge, and
+ * bottom blocks to the bar; a `flex` column gives way in between. 9 schemes and 4 compositions: 36 posters, neighbours differ in both.
+ */
+function layout(f, env) {
+  memo.clear();
+  const scheme = SCHEMES[env.day % SCHEMES.length];
+  const c = content(f, env);
+  const l = COMPS[env.day % COMPS.length](c, scheme, env.now);
+  for (const col of l.cols) if (col.bottom && col.hang == null) col.hang = AREA - 13 - heightOf(col.bottom);
+  // When the line "明天 09:10" found no room, the one under the countdown names the time: "09:10 開始".
+  const rows = l.cols.flatMap((col) => [...(col.top || []), ...(col.bottom || [])]);
+  if (!rows.some((r) => String(r.s || '').includes(c.big))) for (const r of rows) if (r.named) r.s = r.named;
+  return { ...l, scheme, comp: COMPS[env.day % COMPS.length].name, hero: c.hero };
+}
+
+// ---------------------------------------------------------------- drawing
+
+function drawPicture(ui, k, l) {
+  const cv = createCanvas(ui, W, H + 2 * BLEED, { opaque: true });
+  cv.rect(0, 0, W, H + 2 * BLEED, ui.c(k.field));
+  for (const f of l.fields) cv.rect(0, f.y + BLEED, W, H + BLEED - f.y, ui.c(f.color));
+  for (const s of l.shapes) {
+    if (s.text) { cv.text(s.text, s.x, s.y + BLEED - 0.2 * s.size, { size: s.size, color: ui.c(s.color), weight: 'black', w: s.w * 1.1 }); continue; }
+    const cmds = s.cmds.map(([c, ...v]) => [c, ...v.map((n, i) => (i % 2 ? n + s.y + BLEED : n + s.x))]);
+    if (s.line) cv.line(cmds, ui.c(k.field), s.line);
+    cv.fill(cmds, ui.c(s.color));
+  }
+  return cv.done();
+}
+
+function drawRow(ui, env, parent, r, w, under) {
+  if (r.t === 'gap') return ui.space(parent, r.h);
+  const color = ui.c(r.color);
+  if (r.t === 'rule') return r.w > 0 ? ui.block(parent, r.w, r.h, color) : ui.fill(ui.row(parent, { h: r.h, bg: color }));
+  if (r.t === 'timer') return ui.timer(parent, r.at, env.now, r.size, color, { weight: 'heavy', w: r.w, h: r.h });
+  const line = ui.row(parent, { w, h: r.h, bg: under });
+  if (r.t === 'pair') {
+    ui.tap(line, { url: r.url }, r.label);
+    const a = ui.row(line, { w: COL, h: r.h });
+    ui.text(a, r.a, r.size, color, { weight: 'heavy', scale: 0.8 });
+    ui.fill(a);
+    ui.text(line, r.b, r.size, color, { weight: r.strong ? 'heavy' : 'semibold', scale: 0.75 });
+  } else ui.text(line, r.s, r.size, color, { weight: r.weight, scale: r.scale || 0.72 });
+  return ui.fill(line);
+}
+
+// An invisible area over the letters that opens what they are about. Its colour is the field's own.
+function hit(ui, parent, l, o = {}) {
+  const s = ui.col(parent, { ...o, bg: ui.c(l.scheme.field, 0.01) });
+  ui.tap(s, { url: l.hero.url }, l.hero.label);
+  if (!o.w) ui.fill(ui.row(s));
+  ui.fill(s);
+  return s;
+}
+
+function drawBlock(ui, env, parent, rows, l, w, under) {
+  let part = null; // rows about the hero share one tap area
+  for (const r of rows) {
+    if (r.t === 'pair') { part = null; drawRow(ui, env, parent, r, w, under); continue; }
+    if (!part) { part = ui.col(parent, { w, bg: under }); ui.tap(part, { url: l.hero.url }, l.hero.label); }
+    drawRow(ui, env, part, r, w);
+  }
+}
+
+// In a flexible column a rule of full width is as flexible.
+const wide = (col) => (col.flex ? col.bottom.map((r) => (r.t === 'rule' && r.w >= col.w - 1 ? { ...r, w: 0 } : r)) : col.bottom);
+
+function render(ui, f, env) {
+  const w = new ui.sc.ListWidget();
+  const l = layout(f, env);
+  const k = l.scheme;
+  w.backgroundColor = ui.c(k.field);
+  w.backgroundImage = drawPicture(ui, k, l);
+  w.setPadding(0, 0, 0, 0);
+  const body = ui.row(w, { align: 'top' });
+  l.cols.forEach((col, i) => {
+    const prev = l.cols[i - 1];
+    if (i === 0 && col.side === 'l') ui.space(body, col.x);
+    else if (prev && prev.flex) ui.space(body, col.x - prev.x - prev.w);
+    else hit(ui, body, l);
+    const cw = col.flex ? 0 : col.w;
+    const s = ui.col(body, { w: cw });
+    if (col.top) { ui.space(s, col.padTop); drawBlock(ui, env, s, col.top, l, cw, ui.c(k.field, 0.01)); }
+    hit(ui, s, l, { w: cw });
+    if (col.bottom) { drawBlock(ui, env, s, wide(col), l, cw, ui.c(l.split ? k.pop : k.field, 0.01)); ui.space(s, AREA - col.hang - heightOf(col.bottom)); }
+  });
+  const last = l.cols[l.cols.length - 1];
+  ui.space(body, W - last.x - last.w);
+  // The buttons are cut out of a solid bar on which the letters stand.
+  const bar = ui.col(w, { h: FOOT, bg: ui.c(k.bar), pad: [7, 14, 7, 14] });
+  env.bar(bar, { bg: [k.bar, 0.01], fg: k.barText, onBg: k.barText, onFg: k.bar, r: 0 });
+  return w;
+}
+
+// The opened pages: the same flat colours, square cards that everything can be read on, square buttons.
+function skin(ui, env) {
+  const { c } = ui;
+  const k = SCHEMES[env.day % SCHEMES.length];
+  return {
+    bg: c(k.field), card: c(k.card), text: c(k.ink), sec: c(k.ink, 0.74), ter: c(k.ink, 0.56), accent: c(k.pop), r: 0,
+    bar: { bg: k.bar, fg: k.barText, onBg: k.pop, onFg: k.onPop, r: 0 },
+  };
+}
+
+module.exports = { render, skin, layout, fitWord, breakLines, split, widthOf, SCHEMES, COMPS, SIZE: { W, H, BLEED, M, FOOT } };
+}, {"../../lib/time":"src/lib/time.js","../draw":"src/widget/draw.js","./shorten":"src/widget/styles/shorten.js","./poster-digits":"src/widget/styles/poster-digits.js"}],
 
 "src/widget/styles/rpg-mini.json": [function (module, exports, require) {
 module.exports = {"hero":{"w":38,"h":34,"colors":["#140A26","#44263A","#22131F","#FFCFA6","#FFF1A6","#A85E0A","#1F4BB0","#FFD84A","#F2A818","#3B82F6","#B5603F","#F5AE5A","#E9A077","#FF6B6B","#8FC1FF","#FFC2A8","#F02B4C","#A8123A","#12255C","#74443F","#5E0A28","#D07A2E","#2A1430","#F7D2A2","#C98A5B","#4A2412","#FF9DB0","#C2506B","#A66A48","#33334F","#FF9C8A","#DCEBFF","#FFE9CF","#8C4A1E","#8B93B5","#FFFFFF","#E2465C","#8E1F38","#A8513F","#DDE4F5"],"runs":[[11,0,2,16,0,2,9,1,2,18,1,2,8,2,1,20,2,2,7,3,1,22,3,1,34,3,1,7,4,1,23,4,1,33,4,1,35,4,1,6,5,1,23,5,1,32,5,1,35,5,1,6,6,1,23,6,1,31,6,1,35,6,1,6,7,1,23,7,1,30,7,1,35,7,1,6,8,1,24,8,1,29,8,1,35,8,1,6,9,1,24,9,1,29,9,1,34,9,1,6,10,1,24,10,1,28,10,1,34,10,1,7,11,1,24,11,1,28,11,1,33,11,1,4,12,4,23,12,1,27,12,1,32,12,1,3,13,1,23,13,1,27,13,1,32,13,1,0,14,1,2,14,1,10,14,1,22,14,1,26,14,1,31,14,1,1,15,1,7,15,15,25,15,1,31,15,1,4,16,3,22,16,1,25,16,1,30,16,1,3,17,1,6,17,1,17,17,2,22,17,1,24,17,1,30,17,1,2,18,1,7,18,1,16,18,1,19,18,3,24,18,1,29,18,1,0,19,1,2,19,1,8,19,2,15,19,1,21,19,1,23,19,1,28,19,1,1,20,2,8,20,1,10,20,6,22,20,2,28,20,1,2,21,1,8,21,1,16,21,1,23,21,3,27,21,1,2,22,1,7,22,1,17,22,1,22,22,1,26,22,2,2,23,1,7,23,1,18,23,1,21,23,1,27,23,1,2,24,1,7,24,1,19,24,3,27,24,1,2,25,1,7,25,1,20,25,3,26,25,1,3,26,1,7,26,1,19,26,1,23,26,3,4,27,16,24,27,1,8,28,1,14,28,1,19,28,1,23,28,1,7,29,1,13,29,1,20,29,2,23,29,1,8,30,1,14,30,1,20,30,1,22,30,1,9,31,5,15,31,5],[15,0,1,11,1,1,14,1,2,9,2,2,12,2,2,17,2,3,8,3,3,15,3,2,18,3,4,8,4,2,15,4,3,19,4,3,7,5,3,12,5,7,20,5,2,7,6,2,11,6,4,16,6,4,21,6,2,7,7,7,16,7,2,19,7,2,22,7,1,7,8,7,16,8,1,19,8,1,22,8,1,8,9,5,9,10,3,9,11,3,10,12,2,11,13,1],[13,0,2,12,1,2,16,1,2,11,2,1,16,2,1,17,3,1,18,4,1,22,4,1,19,5,1,22,5,1,15,6,1,20,6,1,14,7,2,18,7,1,21,7,1,15,8,1,18,8,1,21,8,1,7,9,1,7,10,2,8,11,1,8,12,2,9,13,2],[14,8,1,17,8,1,20,8,1,13,9,8,12,10,9,12,11,3,16,11,4,12,12,3,16,12,2,12,13,2,15,13,2,25,22,1,24,23,2,22,24,3],[30,8,2,30,9,1,29,10,1,29,11,1,28,12,1,28,13,1,27,14,1,26,15,2,26,16,1,25,17,2,25,18,1,24,19,1,24,20,1],[33,9,1,32,10,2,32,11,1,31,12,1,31,13,1,30,14,1,30,15,1,29,16,1,28,17,2,28,18,1,27,19,1,27,20,1,26,21,1],[20,19,1,17,20,2,21,20,1,12,21,2,15,21,1,18,21,2,22,21,1,12,22,2,15,22,2,20,22,1,12,23,6,11,24,7,18,25,1],[32,8,1,31,9,1,30,10,1,30,11,1,29,12,1,29,13,1,28,14,1,28,15,1,27,16,1,26,18,1,25,19,1,25,20,1],[32,9,1,31,10,1,31,11,1,30,12,1,30,13,1,29,14,1,29,15,1,28,16,1,27,17,1,27,18,1,26,19,1,26,20,1],[18,18,1,18,19,2,16,20,1,19,20,2,10,21,2,20,21,2,11,22,1,21,22,1,9,23,3,9,24,2,18,24,1,9,25,1],[23,9,1,23,10,1,22,11,2,21,12,2,20,13,1,22,13,1,19,14,3,26,23,1,26,24,1,25,25,1],[4,17,2,3,18,4,3,19,1,3,20,1,3,21,1,3,22,1,3,23,1,3,24,1,3,25,1,4,26,1],[23,8,1,21,9,2,21,10,2,21,11,1,18,12,2,17,13,3,11,14,6,25,24,1,23,25,2],[7,13,1,5,14,5,4,15,1,9,16,4,0,17,1,2,17,1,7,17,1,11,17,2,16,17,1],[17,18,1,16,19,2,9,20,1,9,21,1,8,22,3,8,23,1,8,24,1,8,25,1,8,26,1],[4,13,3,3,14,2,0,15,1,2,15,2,2,16,1,7,16,2,13,16,7,13,17,3],[8,13,1,0,16,1,3,16,1,20,16,1,1,17,1,8,17,3,12,18,3],[5,15,2,1,16,1,19,17,1,0,18,2,11,18,1,15,18,1],[17,21,1,18,22,2,19,23,2,10,25,8,19,25,1,9,26,10],[14,2,2,11,3,2,10,4,4,10,5,2,9,6,2],[21,16,1,20,17,2,8,18,3,1,19,1,10,19,5],[4,19,4,4,20,4,4,21,4,4,23,3,4,24,1],[15,11,1,20,11,1,15,12,1,20,12,1],[33,5,1,32,6,1,31,7,2],[33,6,2,33,7,2,33,8,2],[4,22,3,5,25,2,5,26,2],[20,26,1,20,27,2,20,28,1],[22,27,1,21,28,2,22,29,1],[13,3,2,14,4,1],[34,4,1,34,5,1],[14,13,1,21,13,1],[14,21,1,14,22,1],[23,22,2,22,23,2],[5,24,2,4,25,1],[22,26,1,23,27,1],[9,28,5,15,28,4],[8,29,5,14,29,6],[9,30,5,15,30,5],[17,14,2],[21,26,1]]},"slime":{"w":64,"h":58,"colors":["#140A26","#37C1E8","#93ECF8","#EAFFFF","#FFFFFF","#B9A79C","#1382B8","#0B4A7A","#F8F1DF","#1A0A20","#F4F7FF","#A8123A","#F02B4C","#FF6B6B","#FF9DB0"],"runs":[[33,3,2,32,4,1,35,4,1,31,5,1,35,5,1,30,6,1,36,6,1,29,7,1,36,7,1,28,8,1,37,8,1,27,9,1,38,9,1,26,10,1,39,10,1,24,11,2,40,11,1,23,12,1,41,12,1,22,13,1,42,13,1,21,14,1,43,14,1,20,15,1,44,15,1,19,16,1,45,16,1,19,17,1,45,17,1,18,18,1,46,18,1,17,19,1,46,19,1,17,20,1,47,20,1,16,21,1,47,21,1,15,22,2,48,22,1,14,23,1,49,23,1,12,24,2,50,24,2,11,25,1,52,25,1,10,26,1,53,26,1,9,27,1,54,27,1,9,28,1,25,28,2,38,28,2,54,28,1,8,29,1,24,29,1,27,29,1,37,29,1,40,29,1,55,29,1,7,30,1,24,30,1,27,30,1,37,30,1,40,30,1,56,30,1,7,31,1,20,31,5,27,31,11,40,31,4,56,31,1,7,32,1,19,32,1,24,32,1,27,32,1,37,32,1,40,32,1,44,32,1,56,32,1,6,33,1,19,33,1,24,33,1,27,33,1,37,33,1,40,33,1,44,33,1,57,33,1,6,34,1,19,34,1,25,34,2,38,34,2,44,34,1,57,34,1,6,35,1,19,35,1,44,35,1,57,35,1,6,36,1,19,36,1,44,36,1,57,36,1,6,37,1,17,37,3,44,37,1,46,37,1,57,37,1,6,38,1,15,38,2,19,38,2,44,38,2,47,38,2,57,38,1,7,39,1,14,39,1,21,39,1,43,39,1,49,39,1,56,39,1,7,40,1,13,40,1,22,40,1,42,40,1,50,40,1,56,40,1,7,41,1,13,41,1,22,41,1,42,41,1,50,41,1,56,41,1,8,42,1,13,42,1,22,42,1,42,42,1,50,42,1,55,42,1,9,43,1,13,43,1,22,43,1,42,43,1,50,43,1,54,43,1,9,44,1,14,44,1,21,44,1,43,44,1,49,44,1,54,44,1,10,45,1,15,45,2,19,45,2,44,45,2,47,45,2,53,45,1,11,46,1,17,46,2,45,46,2,52,46,1,12,47,2,18,47,1,45,47,1,50,47,2,14,48,1,18,48,1,45,48,1,49,48,1,15,49,2,18,49,1,45,49,1,47,49,2,17,50,2,45,50,2,19,51,26,22,52,20],[34,6,1,34,7,2,34,8,2,33,9,3,34,10,2,34,11,3,33,12,5,33,13,6,33,14,7,32,15,9,31,16,14,30,17,15,28,18,14,27,19,13,45,19,1,26,20,14,26,21,14,46,21,1,25,22,15,46,22,1,24,23,15,44,23,3,24,24,15,43,24,4,23,25,5,29,25,6,36,25,3,43,25,5,23,26,6,35,26,5,42,26,7,22,27,8,34,27,14,51,27,3,21,28,4,27,28,11,40,28,4,46,28,8,19,29,5,28,29,9,41,29,10,53,29,1,18,30,6,28,30,9,41,30,9,51,30,5,17,31,3,44,31,9,16,32,3,45,32,6,15,33,4,45,33,6,14,34,5,45,34,4,13,35,6,45,35,4,12,36,7,45,36,3,10,37,7,45,37,1,47,37,1,12,38,3,11,39,3,19,39,1,48,39,1,10,40,3,19,40,1,10,41,3,18,41,1,47,41,1,10,42,3,16,42,2,45,42,1,12,43,1,12,44,1,12,45,1,14,47,2],[34,4,1,34,5,1,33,6,1,33,7,1,33,8,1,36,8,1,32,9,1,36,9,2,32,10,2,36,10,3,32,11,2,37,11,3,32,12,1,38,12,3,31,13,2,39,13,3,30,14,3,40,14,3,28,15,4,41,15,3,27,16,4,26,17,4,24,18,4,24,19,3,23,20,3,23,21,3,23,22,2,47,22,1,23,23,1,47,23,2,23,24,1,47,24,3,48,25,3,22,26,1,49,26,4,21,27,1,48,27,3,16,28,1,19,28,2,14,29,5,54,29,1,14,30,4,13,31,4,12,32,4,11,33,4,11,34,3,10,35,3,8,36,4,7,37,3,7,38,5,18,38,1,8,39,3,47,39,1,8,40,2,18,40,1,47,40,1,8,41,2,17,41,1,45,41,2,9,42,1,14,42,2,43,42,2,10,43,2,10,44,2,11,45,1],[33,4,1,32,5,2,31,6,2,30,7,3,29,8,4,28,9,4,27,10,5,26,11,6,24,12,8,23,13,2,28,13,3,22,14,3,28,14,2,21,15,3,27,15,1,20,16,4,20,17,6,19,18,5,18,19,3,22,19,2,18,20,1,17,21,2,17,22,1,15,23,2,14,24,3,12,25,5,51,25,1,11,26,6,10,27,7,10,28,6,9,29,5,8,30,6,8,31,5,8,32,4,7,33,4,7,34,4,7,35,3,7,36,1,17,38,1,46,38,1,15,39,4,44,39,3,14,40,4,43,40,4,14,41,3,43,41,2],[25,13,3,25,14,3,24,15,3,24,16,3,21,19,1,19,20,4,19,21,4,18,22,2,22,22,1,17,23,2,20,23,1,40,23,1,17,24,2,17,25,2,17,26,3,17,27,4,20,37,24,21,38,23,22,39,1,25,39,1,28,39,1,31,39,1,34,39,1,37,39,1,40,39,3,25,40,1,28,40,1,31,40,1,34,40,1,37,40,1,40,40,2,23,41,19,23,42,19,25,43,1,28,43,1,31,43,1,34,43,1,37,43,1,40,43,2],[23,39,2,26,39,2,29,39,2,32,39,2,35,39,2,38,39,2,23,40,2,26,40,2,29,40,2,32,40,2,35,40,2,38,40,2,23,43,2,26,43,2,29,43,2,35,43,2,38,43,2,23,44,2,26,44,2,29,44,2,35,44,2,38,44,2,23,47,2,26,47,2,29,47,2,32,47,2,35,47,2,38,47,2,23,48,2,26,48,2,29,48,2,32,48,2,35,48,2,38,48,2],[35,6,1,42,18,4,40,19,5,40,20,7,40,21,6,42,22,4,43,23,1,51,29,2,50,30,1,53,31,3,51,32,5,51,33,6,49,34,8,49,35,5,48,36,5,48,37,3,49,38,2,20,39,1,48,40,1,19,41,1,18,42,1,46,42,1,15,43,2,43,43,3,13,44,1,13,45,2,12,46,5,16,47,1,15,48,2,17,49,1],[54,35,3,53,36,4,51,37,6,51,38,6,50,39,6,20,40,2,49,40,1,51,40,5,20,41,2,48,41,2,51,41,5,19,42,3,47,42,3,51,42,4,14,43,1,17,43,5,46,43,4,51,43,3,15,44,6,44,44,5,50,44,4,17,45,2,46,45,1,49,45,4,47,46,5,17,47,1,46,47,4,17,48,1,46,48,3,46,49,1],[22,44,1,25,44,1,28,44,1,31,44,1,34,44,1,37,44,1,40,44,3,21,45,23,19,46,26,19,47,4,25,47,1,28,47,1,31,47,1,34,47,1,37,47,1,40,47,5,19,48,4,25,48,1,28,48,1,31,48,1,34,48,1,37,48,1,40,48,5,19,49,26,19,50,26],[20,22,2,40,22,2,19,23,1,21,23,2,39,23,1,41,23,2,19,24,4,39,24,4,19,25,4,28,25,1,35,25,1,39,25,4,20,26,2,29,26,1,34,26,1,40,26,2,30,27,4],[25,29,2,38,29,2,25,30,2,38,30,2,25,31,2,38,31,2,25,32,2,38,32,2,25,33,2,38,33,2],[35,32,2,41,32,3,35,33,2,41,33,3,35,34,3,40,34,4,35,35,9,35,36,9],[28,32,7,28,33,7,27,34,8,26,35,9,26,36,9,32,43,2,32,44,2],[30,26,4,20,32,4,20,33,4,20,34,5,20,35,6,20,36,6],[17,28,2,44,28,2]]}};

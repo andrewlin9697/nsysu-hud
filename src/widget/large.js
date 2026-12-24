@@ -2,6 +2,7 @@
 // The large widget: today's style (or the dim night view, or an opened page), always with a way back
 // to the original layout if anything in here fails.
 
+const T = require('../lib/time');
 const { createUi } = require('./ui');
 const { addBar } = require('./bar');
 const { styleFor } = require('./rotation');
@@ -24,7 +25,7 @@ const STYLES = {
 function currentStyle(ctx, state, forced) {
   if (!forced && state && state.classicLarge) return { name: 'classic', index: 0, day: 0 };
   const s = forced ? { name: forced, day: 0 } : styleFor(ctx.today, ctx.cfg.styles, state);
-  if (!forced && s.name !== 'classic' && ctx.focus.night && !(state && state.awake === ctx.today)) return { ...s, name: 'night', base: s.name };
+  if (!forced && s.name !== 'classic' && ctx.focus.night && !(state && state.awake === ctx.today)) return { ...s, name: 'night', base: s.name, day: Math.abs(T.diffDays('2026-12-23', ctx.today)) }; // another tint every night
   return s;
 }
 
