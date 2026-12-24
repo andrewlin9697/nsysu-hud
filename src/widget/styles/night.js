@@ -181,7 +181,7 @@ function oneMore(ctx) {
   const first = firstToday(ctx);
   const i = list.find((x) => first && x.time && !x.days && x.at.getTime() === first.getTime()) || list[0];
   if (!i) return null;
-  const when = i.overdue ? '已過期' : i.days >= 2 ? `${i.tentative ? '約 ' : ''}${i.days} 天後` : `${i.tentative ? '可能' : ''}${i.days ? '明天' : '今天'}${i.time ? ` ${i.time}` : ''}`;
+  const when = i.overdue ? '已過期' : i.until ? i.until : i.days >= 2 ? `${i.tentative ? '約 ' : ''}${i.days} 天後` : `${i.tentative ? '可能' : ''}${i.days ? '明天' : '今天'}${i.time ? ` ${i.time}` : ''}`;
   return { item: i, when };
 }
 

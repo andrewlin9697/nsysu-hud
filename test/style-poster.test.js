@@ -209,7 +209,7 @@ function checkWidget(w, f, now, where) {
   const texts = widgetTexts(w);
   const all = texts.join('|');
   assert.ok(all.includes(f.hero.big), `${where}: ${f.hero.big} is missing in ${all}`);
-  assert.ok([f.hero.name, f.hero.title].some((t) => all.replace(/\|/g, '').includes(t.slice(0, 4))), `${where}: ${f.hero.name} is missing in ${all}`);
+  assert.ok([f.hero.name, f.hero.title].some((t) => all.replace(/[|\s]/g, '').includes(t.replace(/\s/g, '').slice(0, 4))), `${where}: ${f.hero.name} is missing in ${all}`);
   assert.ok(!/undefined|NaN|\bnull\b|\[object/.test(all), `${where}: ${all}`);
   if (f.hero.target && f.hero.target > now) assert.ok(kinds(w).includes('date'), `${where}: no live timer`);
   const taps = tapTargets(w);

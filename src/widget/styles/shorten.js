@@ -54,6 +54,7 @@ function itemName(i, max, courses) {
 
 // "今天 14:00" / "明天" / "5 天" / "約 5 天" / "可能明天"
 function whenShort(i) {
+  if (i.until) return i.until;
   if (i.days >= 2) return `${i.tentative ? '約 ' : ''}${i.days} 天`;
   return `${i.tentative ? '可能' : ''}${i.days === 1 ? '明天' : '今天'}${i.time ? ` ${i.time}` : ''}`;
 }

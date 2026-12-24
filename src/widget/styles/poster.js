@@ -290,7 +290,7 @@ function namesOf(i, courses) {
 }
 
 // First column of the timetable: "23:59", "明天", "5 天", "過期".
-const rowOf = (i) => ({ a: i.overdue ? '過期' : i.days >= 2 ? `${i.tentative ? '約 ' : ''}${i.days} 天` : i.tentative ? `約${i.days ? '明天' : '今天'}` : i.days === 1 ? '明天' : i.time || '今天' });
+const rowOf = (i) => ({ a: i.overdue ? '過期' : i.until ? i.until : i.days >= 2 ? `${i.tentative ? '約 ' : ''}${i.days} 天` : i.tentative ? `約${i.days ? '明天' : '今天'}` : i.days === 1 ? '明天' : i.time || '今天' });
 
 // ---------------------------------------------------------------- blocks of text
 

@@ -146,7 +146,7 @@ EEARS 各活動什麼時候開放，是預約系統自己公告的規則（不�
 | EEARS 活動預約提醒 | `config/activities.json` | `types` 要提醒哪些活動（`english_table`、`job_talk`、`english_club`、`other`）；`remindEveAt` 前一晚幾點提醒（寫 `""` 就關掉）；`remindBeforeMinutes` 提前幾分鐘；`notifyNewSessions`、`notifyFreedSpots` 開關新場次和空位通知 |
 | 天氣地點 | `config/location.json` | Open-Meteo 網址（只由手機呼叫） |
 
-考試和作業倒數**不用改設定**：直接在 Google 日曆（或 iPhone 行事曆）建立事件，標題含「考試、期中、期末、小考、Quiz、Exam、Midterm、Final」會當成考試，含「截止、繳交、報名、deadline、due」會當成截止。
+考試和作業倒數**不用改設定**：直接在 Google 日曆（或 iPhone 行事曆）建立事件，標題含「考試、期中、期末、小考、段考、測驗、隨堂考、上機考、補考、Quiz、Exam、Midterm、Final」，或是「考」開頭、「考」結尾（像「考 C++」「模擬考」）會當成考試，前一晚和考前 10 分鐘會提醒；含「截止、繳交、報名、deadline、due」會當成截止。「期末聚餐、考試範圍、考完、檢討、停課、期末報告」這類不會當成考試。教室寫在標題（像「微積分 期中考 SC1005」）也認得。
 
 ## 常見問題
 

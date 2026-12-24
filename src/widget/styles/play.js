@@ -106,7 +106,7 @@ function itemTrack(i, env) {
     kicker: i.kind === 'todo' ? `待辦・${when}` : `${i.tentative ? '可能是 ' : ''}${when}`, name: opening ? i.title.replace(/ 開放預約$/, '') : compact(i.title, 14), type: '',
     sub: i.place ? `${i.place}${i.note === '平常教室' ? '（平常教室）' : ''}` : i.note ? `${i.note}${opening ? ' 場次' : ''}` : '', extra: '',
     progress: 1 - wait / (days * T.DAY_MS), left: label, since: null, mid: '', target: live ? i.at : null,
-    right: i.days <= 2 ? `${i.tentative ? '可能' : ''}${dayName(i)}` : `${i.tentative ? '約' : '剩'} ${i.days} 天`, playing: false, url: i.url, tab: i.tab,
+    right: i.until ? i.until : i.days <= 2 ? `${i.tentative ? '可能' : ''}${dayName(i)}` : `${i.tentative ? '約' : '剩'} ${i.days} 天`, playing: false, url: i.url, tab: i.tab,
   };
   if (i.overdue) Object.assign(t, { kicker: '還沒完成・已過期', left: '時間到了', right: '', progress: 1 });
   return t;
@@ -321,8 +321,8 @@ function queue(f, env, n) {
   const rows = f.items.slice(n, n + 2).map((i) => ({
     cover: coverOf(i, courses),
     title: compact(i.title, 15),
-    sub: i.overdue ? i.note : spaced(i.days || !i.time ? i.dateText : '今天', i.time, i.place),
-    right: i.overdue ? '已過期' : i.time && !i.days ? i.time : `${i.tentative ? (i.days <= 2 ? '可能' : '約 ') : ''}${i.days <= 2 ? dayName(i) : `${i.days} 天後`}`,
+    sub: i.overdue || (i.until && i.note) ? i.note : i.until ? '進行中' : spaced(i.days || !i.time ? i.dateText : '今天', i.time, i.place),
+    right: i.overdue ? '已過期' : i.until ? i.until : i.time && !i.days ? i.time : `${i.tentative ? (i.days <= 2 ? '可能' : '約 ') : ''}${i.days <= 2 ? dayName(i) : `${i.days} 天後`}`,
     url: i.url || env.link(i.tab),
   }));
   const spare = [];
