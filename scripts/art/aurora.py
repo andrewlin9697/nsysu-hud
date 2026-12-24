@@ -187,7 +187,7 @@ def heightmap(n, seed, freq=5.0, sharp=1.0, octaves=8, warp=0.25):
         w = np.clip(r * 1.5, 0, 1)
         tot += amp
         amp *= 0.47
-    return L.blur(h / tot, 1.5)
+    return L.blur(h / tot, 1.5 * n / 1500)
 
 
 def terrain(v, hm, o):
@@ -225,8 +225,8 @@ def terrain(v, hm, o):
     lx, ly, lz = np.array(o['light'], np.float64) / np.linalg.norm(o['light'])
     lam = np.clip((-dx * lx + ly - dy * lz) * nl, 0, None)
     steep = 1 - nl
-    detail = L.fbm2(mx * 60, my * 60, o.get('seed', 0) + 5, 4)
-    snow = L.step(o.get('snowline', 0.25) + 0.10, o.get('snowline', 0.25) + 0.36, hm + 0.16 * detail) * L.step(o.get('steep', 0.5) + 0.06, o.get('steep', 0.5) - 0.10, steep + 0.10 * detail)
+    detail = L.fbm2(mx * 70, my * 70, o.get('seed', 0) + 5, 5, gain=0.62)
+    snow = L.step(o.get('snowline', 0.25) + 0.12, o.get('snowline', 0.25) + 0.30, hm + 0.20 * detail) * L.step(o.get('steep', 0.5) + 0.03, o.get('steep', 0.5) - 0.05, steep + 0.24 * detail)
     alb = L.over(np.broadcast_to(L.rgb(o['rock']), hm.shape + (3,)) * (1 + 0.5 * detail[..., None]), L.rgb(o['snow']), snow)
     lit = alb * (lam[..., None] ** 1.25 * np.asarray(o['key'], np.float32) + (0.35 + 0.65 * nl)[..., None] * np.asarray(o['fill'], np.float32))
     u, w = gx[k, cc] % (n - 1), np.minimum(gz[k, cc], n - 1.01)
@@ -298,11 +298,12 @@ def finish_land(v, img, start=222, end=300, floor=0.30):
 
 def mountains(v, img, light, o, fog='#1A4A52', fogd=34, fogmax=0.85):
     """Snowy range under the sky; `light` is the colour that falls on it."""
-    hm = heightmap(1500, o['seed'], freq=o.get('freq', 5), sharp=o.get('sharp', 0.8), octaves=9, warp=0.35)
+    N = 2400 if v.S > 2 else 1500
+    hm = heightmap(N, o['seed'], freq=o.get('freq', 5), sharp=o.get('sharp', 0.8), octaves=9, warp=0.35)
     near, z0, z1 = o.get('near', 3), *o.get('rise', (5, 17))
     if 'horn' in o:  # one steep pyramid with knife-edge ridges: (x km, z km, radius km, height 0–1, turn)
         hx, hz, hr, hh, turn = o['horn']
-        gz, gx = np.mgrid[0:1500, 0:1500].astype(np.float32) / 1499
+        gz, gx = np.mgrid[0:N, 0:N].astype(np.float32) / (N - 1)
         dx, dz = (gx - 0.5) * 60 - hx, near + gz * (44 - near) - hz
         r, th = np.hypot(dx, dz) / hr, np.arctan2(dz, dx) + turn
         r = r * (1 + 0.24 * np.abs(np.sin(1.5 * th)) + 0.10 * L.fbm2(gx * 60, gz * 60, o['seed'] + 31, 4))
@@ -427,31 +428,53 @@ def cabin(v, img, x, y, k, light, window='#FFB24D', power=2.4):
     return img + np.clip(smoke, 0, None)[..., None] * light * 0.20
 
 
-def village(v, img, xs, line, seed, glow=0.5):
-    """Small fishermen's houses along a shore, windows lit."""
+def village(v, img, houses, y0, seed):
+    """Small fishing village on the shore. houses: x positions; returns the picture and its lights."""
     r = np.random.default_rng(seed)
-    body, roof, win = (L.Shapes(v.W, v.H, v.S) for _ in range(3))
-    lights = 0
-    for x in xs:
-        w, h = 3.4 + 2.4 * r.random(), 2.4 + 1.3 * r.random()
-        y = line(x) + 0.4
-        body.rect(x, y - h, w, h)
-        roof.poly([(x - 0.4, y - h), (x + w * 0.5, y - h - 1.7 - r.random() * 0.8), (x + w + 0.4, y - h)])
-        n = 1 + int(w > 4.6)
-        for i in range(n):
-            wx = x + w * (i + 0.5) / n - 0.45
-            win.rect(wx, y - h * 0.72, 0.95, 1.05)
-            lights = lights + lamp(v, wx + 0.45, y - h * 0.5, '#FFB45A', 0.9, glow * (0.6 + 0.7 * r.random()))
-    img = img + lights
-    img = L.over(img, L.rgb('#3A1512') * 0.55, body.mask())
-    img = L.over(img, L.rgb('#8FA3A8') * 0.16, roof.mask())
-    return L.over(img, L.rgb('#FFC070') * 2.2, win.mask())
+    sh = lambda: L.Shapes(v.W, v.H, v.S)
+    lights = []
+    paint = [('#7A231C', 0.30), ('#8A6A2A', 0.24), ('#7A231C', 0.26), ('#6E7680', 0.20)]
+    for i, x in enumerate(houses):
+        far = r.random() < 0.35
+        k = (0.72 if far else 1.0) * (0.85 + 0.3 * r.random())
+        y = y0 - (2.4 + 1.6 * r.random() if far else 0.2 + 0.5 * r.random())
+        w, h = 4.6 * k, 2.7 * k
+        col, bright = paint[int(r.integers(len(paint)))]
+        img = L.over(img, L.rgb(col) * bright, sh().poly([(x, y), (x, y - h), (x + w / 2, y - h - 2.3 * k), (x + w, y - h), (x + w, y)]).mask())
+        roof = sh().poly([(x - 0.5 * k, y - h + 0.25), (x + w / 2, y - h - 2.9 * k), (x + w + 0.5 * k, y - h + 0.25), (x + w + 0.2 * k, y - h + 0.75 * k), (x + w / 2, y - h - 1.9 * k), (x - 0.2 * k, y - h + 0.75 * k)])
+        img = L.over(img, L.rgb('#A9BEC2') * 0.20, roof.mask())
+        for q in ((0.5,) if r.random() < 0.55 else (0.28, 0.70)):
+            if r.random() < 0.86:
+                lights.append((x + w * q, y - h * 0.52, 0.42 * k, 0.8 + 0.5 * r.random()))
+    x = 262.5  # the church
+    img = L.over(img, L.rgb('#C9CED2') * 0.22, sh().poly([(x, y0), (x, y0 - 3.4), (x + 3.1, y0 - 5.8), (x + 6.2, y0 - 3.4), (x + 6.2, y0)]).mask())
+    img = L.over(img, L.rgb('#D6DADD') * 0.26, sh().poly([(x - 2.0, y0), (x - 2.0, y0 - 6.6), (x + 0.4, y0 - 6.6), (x + 0.4, y0)]).mask())
+    img = L.over(img, L.rgb('#1A2024'), sh().poly([(x - 2.3, y0 - 6.5), (x - 0.8, y0 - 11.8), (x + 0.7, y0 - 6.5)]).mask())
+    lights += [(x + 1.9, y0 - 2.0, 0.34, 0.9), (x + 4.2, y0 - 2.0, 0.34, 0.9), (x - 0.8, y0 - 4.6, 0.30, 0.6)]
+    for x in (226.5, 252.5, 281, 306.5):  # street lamps
+        lights.append((x, y0 - 3.4, 0.30, 1.3))
+    win = 0
+    for x, y, s, p in lights:
+        win = win + lamp(v, x, y, '#FFB866', s, 2.6 * p) + lamp(v, x, y, '#FF9A3C', 3.2, 0.045 * p)
+    return img + win, lights
 
 
-def scrim(v, amount=0.34, x=138, y=96, sx=150, sy=56):
+def streaks(v, img, lights, shore):
+    """Reflections of small lights: broken vertical streaks."""
+    y = v.y / v.S - shore
+    x = v.x / v.S
+    rip = L.fbm2(x / 5, y / 1.1, 71, 3)
+    for lx, ly, s, p in lights:
+        w = 0.42 + 0.05 * np.maximum(y, 0)
+        a = np.exp(-((x - lx + rip * 0.9) / w) ** 2) * np.exp(-np.maximum(y - 1, 0) / 5.5) * L.step(0, 0.8, y) * (0.55 + 0.9 * np.clip(rip + 0.35, 0, 1))
+        img = img + a[..., None] * L.rgb('#FFA850') * 0.34 * p
+    return img
+
+
+def scrim(v, amount, head=0.5, x=155, y=98, sx=172, sy=58):
     """Takes some light out from behind the big number so its thin strokes stay readable."""
     q = np.exp(-(((v.x / v.S - x) / sx) ** 2) ** 1.5 - (((v.y / v.S - y) / sy) ** 2) ** 1.5)
-    head = L.step(44, 14, v.y / v.S) * 0.42  # the date line sits at the very top
+    head = L.step(50, 24, v.y / v.S) * head  # the date line sits at the very top
     return ((1 - amount * q) * (1 - head))[..., None]
 
 
@@ -465,24 +488,24 @@ STARS = 0.5
 
 # Chosen by eye from a few hundred random shapes: the camera, then each sheet of light.
 PICKS = {
-    '1': (dict(hz=214, pitch=17, focal=0.638), [
+    '1': (dict(hz=207, pitch=17, focal=0.638), [
         dict(seed=1130, z=450, tilt=-0.26, folds=[(114.64, 468.64, 0.28, 1.05), (41.58, 242.1, 1.8, 0.76), (7.51, 86.26, 5.16, 0.94)], tail=44.4, rays=1.19, patch=(206, 0.55), peak=1.05),
         dict(seed=1131, z=601, tilt=0.43, folds=[(113.96, 715.68, 3.15, 1.19), (50.07, 174.03, 5.09, 0.95), (8.35, 99.98, 5.15, 1)], tail=34, rays=0.86, patch=(223, 0.33), peak=0.5),
         dict(seed=1132, z=286, tilt=0.06, folds=[(124.51, 484.99, 1.93, 0.94), (25.33, 281.7, 0.61, 0.98), (8.44, 90.2, 2.66, 0.88)], tail=32.8, rays=1.1, patch=(255, 0.33), peak=0.4),
     ]),
-    '2': (dict(hz=214, pitch=29, focal=0.834), [
+    '4': (dict(hz=207, pitch=29, focal=0.834), [
         dict(seed=1180, z=379, tilt=0.29, folds=[(133.99, 862.63, 2.75, 1.14), (26.63, 270.39, 4.27, 0.87), (9.29, 80.47, 3.16, 0.88)], tail=39.8, rays=1.25, patch=(301, 0.44), peak=1.05),
         dict(seed=1181, z=683, tilt=0.24, folds=[(119.01, 729.48, 0.97, 1.02), (35.22, 257.58, 2.56, 1.04), (12.64, 73.82, 5.86, 0.77)], tail=38.9, rays=1.01, patch=(190, 0.52), peak=0.5),
     ]),
-    '3': (dict(hz=214, pitch=25.2, focal=0.718), [
+    '2': (dict(hz=207, pitch=25.2, focal=0.718), [
         dict(seed=1280, z=413, tilt=-0.17, folds=[(161.26, 818.29, 3.21, 0.91), (55.31, 201.94, 5.15, 0.98), (5.97, 62.56, 6.14, 0.71)], tail=28.4, rays=1.25, patch=(315, 0.43), peak=1.05),
         dict(seed=1281, z=619, tilt=-0.28, folds=[(123.86, 507.13, 2.36, 0.89), (57.32, 264.71, 0.09, 1.05), (13.06, 59.5, 2.45, 0.86)], tail=30.1, rays=1.09, patch=(198, 0.54), peak=0.5),
         dict(seed=1282, z=304, tilt=0.17, folds=[(132.25, 890.81, 0.53, 1.03), (49.67, 244.22, 1.86, 0.98), (10.81, 64.06, 0.99, 0.96)], tail=42, rays=1.1, patch=(255, 0.46), peak=0.4),
     ]),
-    '4': (dict(hz=214, pitch=24.9, focal=0.674), [
+    '3': (dict(hz=207, pitch=24.9, focal=0.674), [
         dict(seed=1210, z=445, tilt=0.1, folds=[(108.9, 581.15, 1.35, 0.71), (52.05, 250.78, 5.92, 0.87), (12.41, 79.9, 4.51, 0.78)], tail=28.5, rays=1.11, patch=(225, 0.5), peak=1.05),
     ]),
-    '5': (dict(hz=214, pitch=16.1, focal=0.835), [
+    '5': (dict(hz=207, pitch=16.1, focal=0.835), [
         dict(seed=1260, z=516, tilt=-0.02, folds=[(149.88, 868.97, 3.33, 0.76), (52.07, 165.38, 0.65, 0.89), (6.61, 64.53, 0.72, 0.92)], tail=40.8, rays=0.95, patch=(315, 0.53), peak=1.05),
         dict(seed=1261, z=618, tilt=0.08, folds=[(108.52, 848.54, 4.95, 0.81), (52.59, 204.78, 0.13, 0.97), (13.93, 90.14, 4.04, 0.78)], tail=31.3, rays=1.16, patch=(229, 0.34), peak=0.5),
         dict(seed=1262, z=306, tilt=0.05, folds=[(128.37, 682.23, 2.35, 1), (26.73, 261.66, 0.36, 1), (8.69, 72.24, 4.38, 0.75)], tail=43.5, rays=1.01, patch=(207, 0.37), peak=0.4),
@@ -496,63 +519,65 @@ def green_teal_violet(S):
     """Curls of green light over a snowy range, dark forest in front."""
     vp, sp = PICKS['1']
     v = View(S, **vp)
-    lay = [('#1DF08A', 'main', 1.0, 1.0), ('#0FC2CF', 'mid', 1.2, 0.17), ('#7038FF', 'top', 2.1, 0.17), ('#B4FFD2', 'foot', 1.0, 0.16)]
+    lay = [('#1DF08A', 'main', 1.0, 1.0), ('#0FC2CF', 'mid', 1.2, 0.17), ('#7038FF', 'top', 2.1, 0.19), ('#B4FFD2', 'foot', 1.0, 0.16)]
     a = curtains(v, [dict(q, layers=lay) for q in sp])
-    img = base_sky(v, '#060719', '#0A1A33', '#0F4448', 0.40) + bloom(a, S, (0.18, 0.13, 0.12)) * scrim(v) + stars(v, 3, 700) * STARS
-    img, _ = mountains(v, img, np.array([0.05, 0.30, 0.25], np.float32) * 0.55, dict(seed=200, peak=4.4, mist=0.55, dir=(0.75, 0.55, 0.30)), fog='#0D3A42')
-    img = finish_land(v, img, 206, 262, 0.35)
-    img = forest(v, img, ridge(v, 226, 9, 110, 5), (4, 10), 210, '#061716', 41, fogc='#0C3438')
-    img = forest(v, img, ridge(v, 247, 13, 130, 9), (9, 22), 90, '#030B0E', 42, fogc='#082024')
+    img = base_sky(v, '#070719', '#0A1A33', '#0F4448', 0.40) + bloom(a, S, (0.18, 0.13, 0.12)) * scrim(v, 0.50, 0.55) + stars(v, 3, 700) * STARS
+    img, _ = mountains(v, img, np.array([0.05, 0.30, 0.25], np.float32) * 0.52, dict(seed=200, peak=4.4, mist=0.55, dir=(0.75, 0.55, 0.30)), fog='#0D3A42')
+    img = finish_land(v, img, 198, 256, 0.35)
+    img = forest(v, img, ridge(v, 219, 9, 110, 5), (4, 10), 210, '#061716', 41, fogc='#0C3438')
+    img = forest(v, img, ridge(v, 243, 13, 130, 9), (9, 22), 90, '#030B0E', 42, fogc='#082024')
     img = forest(v, img, ridge(v, 300, 10, 150, 12), (16, 40), 26, '#01050A', 43)
     return v, tonemap(img)
 
 
 @scene('2')
-def emerald_gold(S):
-    """Emerald light with golden tips above a still lake and one sharp peak."""
+def pink_violet(S):
+    """Rose and violet light through a spruce forest."""
     vp, sp = PICKS['2']
     v = View(S, **vp)
-    lay = [('#1FE57E', 'main', 1.0, 1.0), ('#E6B93C', 'mid', 1.15, 0.24), ('#D9702A', 'top', 2.1, 0.13), ('#D9FFC0', 'foot', 1.0, 0.16)]
+    lay = [('#FF4A9E', 'main', 1.0, 1.0), ('#A548FF', 'mid', 1.15, 0.34), ('#5230F0', 'top', 2.2, 0.27), ('#FFC6DE', 'foot', 1.0, 0.16)]
     a = curtains(v, [dict(q, layers=lay) for q in sp])
-    img = base_sky(v, '#05070F', '#08191F', '#123F2C', 0.42) + bloom(a, S, (0.18, 0.13, 0.12)) * scrim(v) + stars(v, 8, 640) * STARS
-    img, _ = mountains(v, img, np.array([0.13, 0.30, 0.13], np.float32) * 0.5, dict(seed=203, peak=3.6, mist=0.5, dir=(-0.75, 0.55, 0.25), horn=(5.2, 19, 6.5, 1.25, 0.6)), fog='#0F3326')
-    img = forest(v, img, np.minimum(ridge(v, 214.5, 5, 60, 77), 213.6), (2, 5.5), 330, '#020B09', 51, clump=26)
-    img = water(v, img, 214, dict(seed=5, top=0.60, low=0.14, deep='#020A0B', tint=(1.0, 1.0, 0.94)))
-    img = finish_land(v, img, 222, 290, 0.38)
+    img = base_sky(v, '#0A0620', '#1A1240', '#4A2458', 0.40) + bloom(a, S, (0.18, 0.13, 0.12)) * scrim(v, 0.58, 0.70) + stars(v, 12, 680) * STARS
+    img, _ = mountains(v, img, np.array([0.34, 0.10, 0.34], np.float32) * 0.34, dict(seed=206, peak=2.9, mist=0.6, dir=(0.6, 0.6, 0.35)), fog='#331D48')
+    img = finish_land(v, img, 198, 256, 0.4)
+    img = forest(v, img, ridge(v, 213, 8, 90, 15), (4, 10), 230, '#170C24', 61, fogc='#33204A')
+    img = forest(v, img, ridge(v, 238, 12, 120, 19), (10, 25), 92, '#0B0615', 62, fogc='#1E1230')
+    side = lambda q: 0.5 + 1.9 * (np.clip((q - 262) / 90, 0, 1) ** 1.3 + 0.7 * np.clip((40 - q) / 48, 0, 1) ** 1.3)
+    img = forest(v, img, ridge(v, 292, 10, 150, 23), (28, 46), 34, '#04020A', 63, grow=side)
     return v, tonemap(img)
 
 
 @scene('3')
-def pink_violet(S):
-    """Rose and violet light through a spruce forest."""
-    vp, sp = PICKS['3']
-    v = View(S, **vp)
-    lay = [('#FF4A9E', 'main', 1.0, 1.0), ('#A548FF', 'mid', 1.15, 0.34), ('#5230F0', 'top', 2.2, 0.27), ('#FFC6DE', 'foot', 1.0, 0.16)]
-    a = curtains(v, [dict(q, layers=lay) for q in sp])
-    img = base_sky(v, '#0A0620', '#1A1240', '#4A2458', 0.40) + bloom(a, S, (0.18, 0.13, 0.12)) * scrim(v) + stars(v, 12, 680) * STARS
-    img, _ = mountains(v, img, np.array([0.34, 0.10, 0.34], np.float32) * 0.36, dict(seed=206, peak=2.7, mist=0.6, dir=(0.6, 0.6, 0.35)), fog='#331D48')
-    img = finish_land(v, img, 206, 262, 0.4)
-    img = forest(v, img, ridge(v, 220, 8, 90, 15), (4, 10), 230, '#170C24', 61, fogc='#33204A')
-    img = forest(v, img, ridge(v, 243, 12, 120, 19), (10, 25), 92, '#0B0615', 62, fogc='#1E1230')
-    side = lambda q: 0.5 + 1.9 * (np.clip((q - 262) / 90, 0, 1) ** 1.3 + 0.7 * np.clip((40 - q) / 48, 0, 1) ** 1.3)
-    img = forest(v, img, ridge(v, 296, 10, 150, 23), (28, 44), 34, '#04020A', 63, grow=side)
-    return v, tonemap(img)
-
-
-@scene('4')
 def icy_blue(S):
     """Cold blue light on open snow, one cabin with its lamp on."""
-    vp, sp = PICKS['4']
+    vp, sp = PICKS['3']
     v = View(S, **vp)
     lay = [('#58D4FF', 'main', 1.0, 1.0), ('#3580FF', 'mid', 1.2, 0.30), ('#3340E0', 'top', 2.2, 0.24), ('#E4FBFF', 'foot', 1.0, 0.16)]
     a = curtains(v, [dict(q, layers=lay) for q in sp])
-    img = base_sky(v, '#030818', '#0A1E3C', '#12405E', 0.42) + bloom(a, S, (0.18, 0.13, 0.12)) * scrim(v) + stars(v, 17, 720) * STARS
+    img = base_sky(v, '#030818', '#0A1E3C', '#12405E', 0.42) + bloom(a, S, (0.18, 0.13, 0.12)) * scrim(v, 0.46, 0.42) + stars(v, 17, 720) * STARS
     light = np.array([0.10, 0.30, 0.50], np.float32)
-    img, _ = mountains(v, img, light * 0.55, dict(seed=209, peak=2.6, mist=0.5, dir=(-0.6, 0.6, 0.35), snowline=-0.2, steep=0.9), fog='#0F3350')
-    img = snowfield(v, img, [(210, 5, 120, 0.42), (217, 8, 160, 0.40)], light, '#04101E', 9)
-    img = cabin(v, img, 252, 214.5, 1.05, light)
-    img = snowfield(v, img, [(228, 9, 190, 0.30), (250, 12, 240, 0.20), (282, 10, 260, 0.10)], light, '#030B16', 31)
-    return v, tonemap(finish_land(v, img, 230, 320, 0.5))
+    img, _ = mountains(v, img, light * 0.52, dict(seed=209, peak=2.9, mist=0.5, dir=(-0.6, 0.6, 0.35), snowline=-0.1, steep=0.55), fog='#0F3350')
+    img = snowfield(v, img, [(202, 5, 120, 0.42), (209, 8, 160, 0.40)], light, '#04101E', 9)
+    img = cabin(v, img, 214, 206.5, 1.1, light)
+    img = snowfield(v, img, [(222, 9, 190, 0.30), (246, 12, 240, 0.20), (280, 10, 260, 0.10)], light, '#030B16', 31)
+    return v, tonemap(finish_land(v, img, 226, 318, 0.45))
+
+
+@scene('4')
+def emerald_gold(S):
+    """Emerald light with golden tips above a still lake and one sharp peak."""
+    vp, sp = PICKS['4']
+    v = View(S, **vp)
+    lay = [('#1FE57E', 'main', 1.0, 1.0), ('#E6B93C', 'mid', 1.15, 0.24), ('#D9702A', 'top', 2.1, 0.13), ('#D9FFC0', 'foot', 1.0, 0.16)]
+    a = curtains(v, [dict(q, layers=lay) for q in sp])
+    img = base_sky(v, '#05070F', '#08191F', '#123F2C', 0.42) + bloom(a, S, (0.18, 0.13, 0.12)) * scrim(v, 0.58, 0.70) + stars(v, 8, 640) * STARS
+    img, _ = mountains(v, img, np.array([0.12, 0.21, 0.10], np.float32) * 0.42, dict(seed=203, peak=3.7, mist=0.5, dir=(0.75, 0.55, 0.25), horn=(5.2, 19, 6.5, 1.25, 0.6)), fog='#0D2C22')
+    # A dense wood on the far shore: only its uneven top edge can be seen from here.
+    x = np.arange(v.W) / v.S
+    wood = np.clip(1.0 + 7.0 * L.fbm1(x / 42, 77, 2), 0.5, 5.2) * (0.62 + 0.5 * np.abs(L.noise1(x / 0.9, 78)) + 0.25 * L.noise1(x / 3.1, 79))
+    img = L.over(img, L.rgb('#020B09'), under(v, 206.9 - wood, 0.35))
+    img = water(v, img, 207, dict(seed=5, top=0.60, low=0.14, deep='#020A0B', tint=(1.0, 1.0, 0.94)))
+    return v, tonemap(finish_land(v, img, 206, 262, 0.27))
 
 
 @scene('5')
@@ -562,15 +587,15 @@ def red_green(S):
     v = View(S, **vp)
     lay = [('#2CEB74', 'main', 0.72, 1.0), ('#E8202E', 'top', 2.7, 0.42), ('#B02058', 'mid', 1.7, 0.10), ('#C8FFC8', 'foot', 1.0, 0.16)]
     a = curtains(v, [dict(q, layers=lay) for q in sp])
-    img = base_sky(v, '#0B0512', '#160F22', '#143A32', 0.40) + bloom(a, S, (0.18, 0.13, 0.12)) * scrim(v) + stars(v, 21, 640) * STARS
+    img = base_sky(v, '#0B0512', '#160F22', '#143A32', 0.40) + bloom(a, S, (0.18, 0.13, 0.12)) * scrim(v, 0.56, 0.68) + stars(v, 21, 640) * STARS
     wall = lambda X, z: 0.30 + 1.25 * L.smooth(np.abs(X / z - 0.02) / 0.62) ** 1.2
-    img, _ = mountains(v, img, np.array([0.16, 0.22, 0.15], np.float32) * 0.5, dict(seed=212, peak=5.4, mist=0.4, shape=wall, dir=(0.5, 0.6, 0.35)), fog='#142E2C')
-    shore = lambda x: 214.2 - 2.2 * max(0.0, (x - 200) / 152) ** 0.8
-    xs = np.arange(v.W) / v.S
-    img = L.over(img, L.rgb('#050A0B'), under(v, np.array([shore(q) for q in xs], np.float32)))
-    img = village(v, img, [212, 221, 228, 239, 246, 256, 262, 273, 283, 290, 303, 312], shore, 4)
-    img = water(v, img, 215.5, dict(seed=8, top=0.62, low=0.16, deep='#04080B', tint=(1.0, 0.96, 0.94), calm=1.1))
-    return v, tonemap(finish_land(v, img, 224, 292, 0.38))
+    img, _ = mountains(v, img, np.array([0.17, 0.17, 0.13], np.float32) * 0.36, dict(seed=212, peak=5.4, mist=0.4, shape=wall, dir=(0.5, 0.6, 0.35)), fog='#152826')
+    shore = 207.5
+    img = L.over(img, L.rgb('#060A0B'), under(v, np.full(v.W, shore - 0.9) - 1.4 * L.step(196, 230, np.arange(v.W) / v.S)))
+    img, lights = village(v, img, [205, 213.5, 219.5, 232, 238, 246, 271.5, 276.5, 285, 291, 299, 311, 318], shore - 1.6, 4)
+    img = water(v, img, shore, dict(seed=8, top=0.60, low=0.14, deep='#04080B', tint=(1.0, 0.96, 0.94), calm=1.1))
+    img = streaks(v, img, lights, shore)
+    return v, tonemap(finish_land(v, img, 214, 284, 0.28))
 
 
 def main():
