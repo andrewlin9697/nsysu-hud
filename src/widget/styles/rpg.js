@@ -561,7 +561,8 @@ function render(ui, f, env) {
   if (bg) w.backgroundImage = bg;
   else w.backgroundGradient = ui.gradient([[0, c('#1C1140')], [0.55, c('#3B2468')], [0.56, c('#241647')], [1, c('#140B2C')]]);
   const corner = corners(ui);
-  const slots = slotsOf(f.hero, s, env);
+  // Until its picture is here, a bigger monster stands in and needs the room of the treasures.
+  const slots = s.who && !env.art[`rpg-${s.who}.png`] ? [] : slotsOf(f.hero, s, env);
   header(ui, f, env, w, corner, slots.length ? plateOf(f.hero, s, env) : null);
   picture(ui, f, env, w, s, !!bg, slots);
   frame(ui, w, corner, [{ h: 15, bg: BAND, draw: (q) => status(ui, env, q) }, { h: 71, bg: FILL, draw: (q) => orders(ui, f, env, q) }]);

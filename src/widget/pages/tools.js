@@ -142,7 +142,7 @@ function drawScore(ui, env, L, w, m) {
   const p = L.card;
   const c = L.box(w, p, { pad: [PAD, SIDE, PAD, SIDE] });
   ui.tap(c, { url: env.link('tools') }, '打王記分');
-  const soft = ui.c(L.hexOf(L.mix(p.wellRgb, p.light ? [0, 0, 0] : [255, 255, 255], 0.13)));
+  const veil = (alpha) => ui.c(p.light ? '#000000' : '#FFFFFF', alpha); // see-through, for cards on a gradient
   const color = p.tone(accentOf(L), 3);
   const a = ui.row(c, { h: 20 });
   ui.text(a, m.level, 17, p.tone(accentOf(L)), { weight: 'bold', design: 'Rounded' });
@@ -157,13 +157,13 @@ function drawScore(ui, env, L, w, m) {
   ui.space(a, 8);
   ui.text(a, m.xp, 11.5, p.sec, { weight: 'medium', design: 'Rounded' });
   ui.space(a, 11);
-  const f = picture(ui, a, 'flame', FLAME, m.alive ? null : ui.c(L.hexOf(L.mix(p.rgb, p.light ? [0, 0, 0] : [255, 255, 255], 0.3))));
+  const f = picture(ui, a, 'flame', FLAME, m.alive ? null : veil(0.32));
   if (L.dimmed) f.imageOpacity = 0.45;
   ui.space(a, 4);
   ui.text(a, m.days, 12, m.alive ? p.text : p.sec, { weight: 'semibold' });
   ui.space(c, 9);
   const r = ui.row(c, { gap: 6 });
-  for (const x of m.shelf) drawSlot(ui, L, r, x, p, soft);
+  for (const x of m.shelf) drawSlot(ui, L, r, x, p, veil(0.14));
 }
 
 function render(ui, env, L, w) {

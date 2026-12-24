@@ -114,10 +114,22 @@ function wide(n) {
   return Math.max(inner, (n._kind === 'stack' && n.size && n.size.width) || 0);
 }
 
+// The least height: a box with a height of its own counts as that.
+function tall(n) {
+  if (n._kind === 'spacer') return 0;
+  if (n._kind === 'image') return n.imageSize.height;
+  if (n._kind === 'text' || n._kind === 'date') return n.font.size * 1.2;
+  if (n._kind === 'stack' && n.size && n.size.height) return n.size.height;
+  const pad = n._props.padding || [0, 0, 0, 0];
+  const kids = n._children.map((c) => (c._kind === 'spacer' ? (vertical(n) ? c.length || 0 : 0) : tall(c)));
+  return pad[0] + pad[2] + (vertical(n) ? kids.reduce((a, b) => a + b, 0) + (n.spacing || 0) * Math.max(0, kids.length - 1) : Math.max(0, ...kids));
+}
+
 test('the score fits the smallest iPhone, from the first point to level 99', async () => {
   for (const [at] of MOMENTS) for (const o of [{}, { loot: [], xp: 0, streak: 0, last: null }, { xp: 9e6, streak: 1234 }, { last: T.addDays(at.slice(0, 10), -1) }]) for (const noArt of [false, true]) {
     const { widget } = await draw({ at, style: 'rpg', state: scored(at, o), noArt });
     assert.ok(wide(widget) <= 329, `${at} ${JSON.stringify(o).slice(0, 60)}: ${wide(widget)} pt wide`);
+    assert.ok(tall(widget) <= 351, `${at}${noArt ? ' no art' : ''}: ${tall(widget)} pt high`); // the user's phone
     assert.equal(widgetTexts(widget).includes('打勾點火'), o.streak === 0);
     assert.ok(tapTargets(widget).some((t) => t.url && t.url.endsWith('tab=tools') && !t.id), `${at}: the score opens the tools`);
   }
