@@ -334,3 +334,12 @@ test('abroad: an all-day event and a reminder without a time stay on their day',
     process.env.TZ = before;
   }
 });
+
+test('a server error is asked once more before the old numbers are used', async () => {
+  const p = phone();
+  let n = 0;
+  const flaky = { fetch: async (u) => { if (/mis\.twse/.test(u)) { n += 1; if (n === 1) return { status: 502, body: '<html>因為安全性考量，您所執行的頁面無法呈現。</html>' }; } return scenarioAdapter(tp('2026-10-22 10:35')).fetch(u); } };
+  await p.run('2026-10-22 10:35', flaky);
+  assert.equal(n, 2);
+  assert.ok(JSON.parse(p.files['/Library/nsysu-hud-cache/twse.json'].content).json.msgArray.length > 0);
+});

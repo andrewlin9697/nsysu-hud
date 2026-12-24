@@ -1,9 +1,9 @@
-// NSYSU-HUD 主程式 v1.0.0（build 9eed37ca08）
+// NSYSU-HUD 主程式 v1.0.0（build a40a9b0484）
 // 這個檔案是 `npm run build` 自動產生的，請不要直接修改；原始碼在 src/。
 // 安裝：只要把 install/HUD-Loader.js 貼到 Scriptable，它會自動下載並每天更新這個檔案。
 // https://github.com/andrewlin9697/nsysu-hud
 'use strict';
-const __HUD_BUILD__ = {"version":"1.0.0","hash":"9eed37ca08"};
+const __HUD_BUILD__ = {"version":"1.0.0","hash":"a40a9b0484"};
 const __HUD_MODULES__ = {
 "config/courses.json": [function (module, exports, require) {
 module.exports = {"_source":"NSYSU-OpenDev NSYSUCourseAPI 1151/20261021_160131/all.json（2026-10-22 取得），課號與教室已核對","semester":"1151","timezone":"Asia/Taipei","periods":{"1":["08:10","09:00"],"2":["09:10","10:00"],"3":["10:10","11:00"],"4":["11:10","12:00"],"5":["13:10","14:00"],"6":["14:10","15:00"],"7":["15:10","16:00"],"8":["16:10","17:00"],"9":["17:10","18:00"],"C":["12:10","13:00"]},"courses":[{"id":"EE1700B","name":"數位系統設計","short":"數位設計","nameEn":"Design of Digital Systems","teacher":"王朝欽","weekday":1,"periods":"234","room":"工EC 3009","building":"EC"},{"id":"CHEM115","name":"學術英語：化學實驗寫作與表達","short":"英語化學","nameEn":"Academic Writing for Experimental Reports in Chemistry","teacher":"傅安德","weekday":1,"periods":"567","room":"西SW 1007","building":"SW"},{"id":"GENL0001J","name":"中文思辨與表達（一）","short":"中文思辨","nameEn":"Critical Thinking and Expression in Chinese (I)","teacher":"陳明聖","weekday":2,"periods":"234","room":"醫IL 3017","building":"IL"},{"id":"GESP408","name":"國際商務領導英語（高級）","short":"商務英文","nameEn":"English for International Business Leadership (Advanced)","teacher":"傅安德","weekday":2,"periods":"567","room":"管CM 1019","building":"CM"},{"id":"EE1300B","name":"計算機概論","short":"計概","nameEn":"Introduction to Computers","teacher":"翁愷貽","weekday":3,"periods":"234","room":"工EC 2002","building":"EC"},{"id":"EE1301B","name":"計算機程式","short":"C++","nameEn":"Computer Programming","teacher":"魏家博","weekday":4,"periods":"234","room":"工EC 3014","building":"EC"},{"id":"EE1003B","name":"微積分（一）","short":"微積分","nameEn":"Calculus (I)","teacher":"陳美如","weekday":5,"periods":"234","room":"工EC 2011","building":"EC"},{"id":"PHY102E","name":"普通物理（一）","short":"普物","nameEn":"General Physics (I)","teacher":"岩本祥","weekday":5,"periods":"567","room":"工EC 3013","building":"EC"}],"buildingToYouBike":{"EC":"501209051","CM":"501209039","SW":"501209070","IL":"501209052","_note":"EC=工學院、CM=管理學院（社科院與管院之間的站）。SW、IL 沒有確認過最近的站，先用西灣藝廊、圖資大樓，之後可改。"}};
@@ -1584,7 +1584,10 @@ async function cachedJson(adapter, key, url, opts = {}) {
   }
   let error = null;
   try {
-    const res = await adapter.fetch(url, { timeout: opts.timeout || (entry && opts.quick ? 5 : 12) });
+    const timeout = opts.timeout || (entry && opts.quick ? 5 : 12);
+    let res = await adapter.fetch(url, { timeout });
+    // The stock exchange answers 502 now and then; asking again usually works.
+    if (res.status >= 500) res = await adapter.fetch(url, { timeout });
     if (res.status === 404 && opts.allow404) {
       const saved = { savedAt: now.toISOString(), json: null, missing: true };
       adapter.writeCache(key, saved);
@@ -1710,7 +1713,7 @@ async function loadWidgetData(adapter, cfg, opts = {}) {
     cachedJson(adapter, 'activities', pages('activities.json'), { ttl: 30, allow404: true, ...how }),
     loadReminders(adapter, now, state),
     cfg.location.air ? cachedJson(adapter, `air${at}`, moveUrl(cfg.location.air.url, place), { ttl: 60, ...how, validate: (j) => !!(j && (j.hourly || j.current)) || '空品資料格式不對' }) : none,
-    ...[['twse-ex', cal.twseExUrl], ['tpex-ex', cal.tpexExUrl], ['twse-holidays', cal.holidayUrl], [`twse-holidays-${year}`, cal.holidayYearUrl && cal.holidayYearUrl.replace('{year}', year)]].map(([key, url]) => (url ? cachedJson(adapter, key, url, { ttl: 24 * 60, ...how, forceRefresh: false, validate: (j) => Array.isArray(j) || Array.isArray(j && j.data) || '台股日程格式不對' }) : none)),
+    ...[['twse-ex', cal.twseExUrl], ['tpex-ex', cal.tpexExUrl], ['twse-holidays', cal.holidayUrl], [`twse-holidays-${year}`, cal.holidayYearUrl && cal.holidayYearUrl.replace('{year}', year)]].map(([key, url]) => (url ? cachedJson(adapter, key, url, { ttl: 24 * 60, ...how, forceRefresh: false, quick: false, validate: (j) => Array.isArray(j) || Array.isArray(j && j.data) || '台股日程格式不對' }) : none)),
   ]);
   let stockHistory = null;
   try {
@@ -3940,16 +3943,28 @@ module.exports = { MODES, selectMode, nextBoundary };
 const T = require('../lib/time');
 const F = require('./feeds');
 
-// "【公告】機車駕訓補助宣導(-115/12/31)" → "機車駕訓補助宣導"
+// "【公告】機車駕訓補助宣導(-115/12/31)" → "機車駕訓補助宣導". Small tiles show the first few words only,
+// so what every title starts with goes: tags, the school year, "本校學生".
+const TAG_RE = /^\s*(?:[【\[［（(〔][^】\]］）)〕]{1,8}[】\]］）)〕]|(?:公告|轉知|重要|通知)\s*[_＿:：\-－]+)\s*/;
+const TERM_RE = /(?:國立中山大學|中山大學|本校)?\s*1\d\d\s*(?:學年度?)?\s*(?:第\s*[12一二]\s*學期|上學期|下學期|[-－][12]\s*(?:學期)?(?![\d.\/-]))|\b1\d\d學年度(?:第\s*[12一二]\s*學期)?/;
 function shortTitle(title) {
-  const s = String(title || '')
-    .replace(/^(?:\s*[【\[［（(][^】\]］）)]{1,8}[】\]］）)])+/, '')
+  const whole = String(title || '').trim();
+  let s = whole.replace(/[\u{1F300}-\u{1FAFF}\u2600-\u27BF\uFE0F]/gu, ' ');
+  while (TAG_RE.test(s)) s = s.replace(TAG_RE, '');
+  s = s
+    .replace(/^\s*[【\[［〔]([^】\]］〕]+)[】\]］〕]\s*[-－—:：]?\s*/, '$1 ') // the title itself in brackets
     .replace(/[（(][^（()）]*(?:截止|\d{2,4}\s*[\/.]\s*\d{1,2}|\d{1,2}\s*\/\s*\d{1,2})[^（()）]*[）)]/g, '')
     .replace(/\d{0,4}[\/.]?\d{1,2}\/\d{1,2}\s*截止/g, '')
-    .replace(/[!！~～\s]+$/g, '')
+    .replace(/[，,、\s]*(?:報名|申請|收件|受理)?(?:日期|時間|期限)?(?:自|從|至|到)\s*(?:民國)?\s*\d{2,4}\s*[\/.年]\s*\d{1,2}\s*[\/.月]\s*\d{1,2}.*$/, '')
+    .replace(TERM_RE, '')
+    .replace(/[（(]\s*[）)]/g, '')
+    .replace(/^\s*(?:國立中山大學|中山大學|本校)?(?:學生|同學)?\s*(?=\S)/, '')
+    .replace(/(?:相關)?事宜[。.]?$/, '')
+    .replace(/[!！~～。\s]+$/g, '')
+    .replace(/^[\s:：,，、\-－—]+/, '')
     .replace(/\s+/g, ' ')
     .trim();
-  return s || String(title || '').trim();
+  return s.length >= 2 ? s : whole;
 }
 
 function recentVisible(feed, now) {
