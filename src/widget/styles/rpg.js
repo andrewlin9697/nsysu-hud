@@ -309,7 +309,7 @@ function still(h) {
 }
 
 // What finishing it is worth: an exam pays when it is over, the rest when it is ticked off.
-const gainOf = (i) => (i.kind === 'exam' ? (i.tentative || i.id === 'done' ? 0 : EXAM_XP) : i.canDone ? xpFor(i.id) : 0);
+const gainOf = (i) => (i.kind === 'exam' ? (i.tentative || /暫定/.test(i.type || '') ? 0 : EXAM_XP) : i.canDone ? xpFor(i.id) : 0);
 
 // List item → { tag, title, when, color, done: id to tick off, gain }
 function quest(i) {

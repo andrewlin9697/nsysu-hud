@@ -14,7 +14,7 @@ const PAD = 10;
 const SIDE = 11;
 const FOOD_W = 114;
 const RING = 92; // beside it, 51 pt are left on the narrowest iPhone
-const WEEK = { w: 80, h: 81, bar: 7, letter: 8.5 };
+const WEEK = { w: 76, h: 81, bar: 7, letter: 8.5 };
 const TREASURE = 7 / 3; // points per art pixel: 7 screen pixels
 const FLAME = 2;
 const STEPS = 10;
@@ -27,10 +27,13 @@ const accentOf = (L) => (contrast(rgba(L.accent), L.card.rgb) >= 1.7 ? L.accent 
 // A button in the accent colour, or in a tint of it. At night nothing is filled.
 function button(ui, env, L, parent, label, id, o) {
   const q = L.tile(accentOf(L), o.strong && !L.dimmed ? 1 : TINT(L));
-  const b = ui.row(parent, { h: o.h, w: o.w, r: Math.min(L.r, o.h / 2), bg: q.bg });
+  const other = q.light ? '#FFFFFF' : '#111111';
+  const on = (c) => contrast(rgba(c), q.rgb);
+  const fg = on(q.text) >= 4.4 || on(other) <= on(q.text) ? q.text : ui.c(other);
+  const b = ui.row(parent, { h: o.h, r: Math.min(L.r, o.h / 2), bg: q.bg, pad: [0, 5, 0, 5] });
   ui.fill(b);
-  if (o.icon) { ui.icon(b, o.icon, 11, q.text); ui.space(b, 5); }
-  ui.text(b, label, o.size, q.text, { weight: 'semibold', scale: 0.7 });
+  if (o.icon) { ui.icon(b, o.icon, 10, fg); ui.space(b, 4); }
+  ui.text(b, label, o.size, fg, { weight: 'semibold', scale: 0.7 });
   ui.fill(b);
   return ui.tap(b, id.id ? id : { url: id.url }, o.say || label, env.link('tools'));
 }

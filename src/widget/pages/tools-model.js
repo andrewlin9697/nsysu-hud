@@ -62,11 +62,11 @@ function studyPart(s) {
 
 // room: points for the name of the place. One line if it can stay big, else two.
 function foodPart(f, room) {
-  const size = f.pick ? fitSize(f.pick, room, 19, 10, 'bold') : 19;
+  const size = f.pick ? fitSize(f.pick, room, 19, 10) : 19;
   const two = size < 15;
   return {
     pick: f.pick, title: `${f.meal}吃${f.pick ? '' : '什麼'}`, button: f.pick ? '再抽一次' : '抽一間', hint: f.count >= 2 ? `第 ${f.count} 次抽` : '', none: !f.list.length,
-    size: two ? Math.min(17, fitSize(f.pick, room * 1.8, 17, 11, 'bold')) : size, lines: two ? 2 : 1,
+    size: two ? fitSize(f.pick, room * 1.8, 17, 11) : size, lines: two ? 2 : 1,
   };
 }
 
