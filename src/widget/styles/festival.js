@@ -12,7 +12,7 @@ const INNER = 329 - 32 - 24; // room inside the panel on the narrowest iPhone
 const ANIMALS = '鼠牛虎兔龍蛇馬羊猴雞狗豬';
 
 // back: colours while the picture isn't on the phone yet. line: the panel; strong: the same for an exam, a
-// class or anything within three hours. skin: the pages. A picture shows one certain year if it has `year`.
+// class or anything within three hours. skin: the pages. words: part of the picture, except on 12/31.
 const SCENES = {
   xmas: {
     file: 'fest-xmas-1.jpg', words: '聖誕快樂', back: [[0, '#0B1430'], [0.5, '#17301F'], [0.52, '#33190D'], [1, '#0C0604']], ink: '#FFFFFF', shade: '#05070F', warn: '#FFD27A', title: '#FFE3A6',
@@ -25,12 +25,12 @@ const SCENES = {
     bar: { bg: ['#1C1236', 0.86], fg: '#FFE9C6', onBg: '#FFC95C', onFg: '#1B1033' }, skin: { top: '#1A1440', bottom: '#07060F', text: '#FFF6E6', accent: '#FFC24D' },
   },
   spring: {
-    file: 'fest-spring-0.jpg', words: '大年初一', back: [[0, '#B1151A'], [0.6, '#8E0D12'], [1, '#5A0608']], ink: '#FFF1CF', shade: '#5A0305', warn: '#FFE08A', title: '#FFE9B8',
+    file: 'fest-spring-1.jpg', words: '大年初一', back: [[0, '#B1151A'], [0.6, '#8E0D12'], [1, '#5A0608']], ink: '#FFF1CF', shade: '#5A0305', warn: '#FFE08A', title: '#FFE9B8',
     line: { bg: ['#5C0507', 0.88], fg: '#FFF1D6', sec: ['#FFF1D6', 0.82], accent: '#FFD884' }, strong: { bg: '#FFE9B4', fg: '#5E080A', sec: ['#5E080A', 0.88], accent: '#A8121A' },
     bar: { bg: ['#6E0608', 0.92], fg: '#FFE6AE', onBg: '#FFD884', onFg: '#5E080A' }, skin: { top: '#7A0F12', bottom: '#360406', text: '#FFF4DE', accent: '#FFD884' },
   },
   school: {
-    file: 'fest-school-0.jpg', words: '開學', back: [[0, '#6DBBFF'], [0.6, '#3E97F2'], [1, '#2C7BE5']], ink: '#08285F', shade: null, warn: '#8A2A00', title: '#FFFFFF',
+    file: 'fest-school-1.jpg', words: '開學', back: [[0, '#8ACBFF'], [0.6, '#5DB0F8'], [1, '#459CF0']], ink: '#08285F', shade: null, warn: '#8A2A00', title: '#FFFFFF',
     line: { bg: ['#FFFFFF', 0.95], fg: '#123A7A', sec: ['#123A7A', 0.86], accent: '#B93A06' }, strong: { bg: '#10397F', fg: '#FFFFFF', sec: ['#FFFFFF', 0.88], accent: '#FFD83A' },
     bar: { bg: '#FFFFFF', fg: '#14479A', onBg: '#FFD83A', onFg: '#10397F' }, skin: { top: '#17499C', bottom: '#0A2456', text: '#FFFFFF', accent: '#FFD83A' },
   },
@@ -46,10 +46,8 @@ const animalOf = (year) => ANIMALS[(((year - 4) % 12) + 12) % 12];
 
 const isStrong = (h, now) => ['exam', 'now', 'class'].includes(h.kind) || (!!h.target && h.target > now && h.target - now < SOON);
 
-function fileOf(name, ctx) {
-  const s = SCENES[name];
-  return s.year && newYear(ctx.now).year !== s.year ? null : s.file;
-}
+// The goat only looks over the words in its own year; in the others a golden 春 hangs there.
+const fileOf = (name, ctx) => (name === 'spring' && animalOf(T.parts(ctx.now).y) !== '羊' ? 'fest-spring-any-1.jpg' : SCENES[name].file);
 
 function firstClass(ctx) {
   const b = ((ctx.status && ctx.status.blocks) || [])[0];
@@ -134,6 +132,12 @@ function header(ui, w, f, env, s) {
 const line = (ui, w, str, size, color, o) => ui.centered(w, (r) => ui.text(r, str, size, color, { scale: 0.6, ...o }));
 const halo = (ui, hex, radius, a, y = 2) => ({ color: ui.c(hex, a), radius, y });
 
+// While the picture that shows them isn't on the phone yet.
+function bigWords(ui, w, s, size, shadow) {
+  line(ui, w, s.words, size, ui.c(s.title), { weight: 'heavy', design: 'Rounded', shadow });
+  ui.fill(w);
+}
+
 // The coming year, written with sparklers: one small picture per digit, so it is right every year.
 const digitFile = (d) => `fest-digit-${d}-1.png`;
 const digitsOf = (year) => [...new Set(String(year))].map(digitFile);
@@ -151,9 +155,7 @@ function yearRow(ui, w, year, env, s) {
 
 const MIDDLE = {
   xmas(ui, w, f, env, s, picture) {
-    if (picture) return; // the words stand on the table in the picture
-    line(ui, w, s.words, 50, ui.c(s.title), { weight: 'heavy', design: 'Rounded', shadow: halo(ui, '#FFB040', 16, 0.55, 0) });
-    ui.fill(w);
+    if (!picture) bigWords(ui, w, s, 50, halo(ui, '#FFB040', 16, 0.55, 0));
   },
   fire(ui, w, f, env, s) {
     yearRow(ui, w, newYear(env.now).year, env, s);
@@ -162,17 +164,15 @@ const MIDDLE = {
     ui.centered(w, (r) => ui.timer(r, newYear(env.now).at, env.now, 40, ui.c(s.title), { weight: 'heavy', h: 46, shadow: halo(ui, '#FFB040', 12, 0.9, 0) }));
     ui.space(w, 6);
   },
-  spring(ui, w, f, env, s) {
-    line(ui, w, s.words, 32, ui.c(s.title), { weight: 'heavy', shadow: halo(ui, s.shade, 6, 0.95) });
+  spring(ui, w, f, env, s, picture) {
+    if (!picture) bigWords(ui, w, s, 50, halo(ui, s.shade, 6, 0.95));
     line(ui, w, `${animalOf(T.parts(env.now).y)}年快樂`, 15, ui.c(s.title), { weight: 'bold', shadow: halo(ui, s.shade, 5, 1, 1) });
-    ui.space(w, 9);
+    ui.space(w, 7);
   },
-  school(ui, w, f, env, s) {
-    line(ui, w, s.words, 60, ui.c(s.title), { weight: 'black', shadow: halo(ui, '#0E3A86', 4, 0.9, 3) });
-    line(ui, w, f.md, 24, ui.c('#FFE14A'), { weight: 'heavy', design: 'Rounded', shadow: halo(ui, '#0B3479', 3, 1, 2) });
-    const first = firstClass(env.ctx);
-    if (first) line(ui, w, first, 14, ui.c(s.title), { weight: 'bold', shadow: halo(ui, '#0B3479', 4, 1, 1) });
-    ui.fill(w);
+  school(ui, w, f, env, s, picture) {
+    if (!picture) bigWords(ui, w, s, 72, halo(ui, '#0E3A86', 4, 0.9, 3));
+    line(ui, w, firstClass(env.ctx) || '新學期第一天', 15, ui.c(s.ink), { weight: 'bold' });
+    ui.space(w, 7);
   },
 };
 
@@ -206,4 +206,4 @@ const scene = (name) => ({
   render: (ui, f, env) => render(ui, f, env, name),
 });
 
-module.exports = { scene, SCENES, newYear, animalOf, isStrong, fileOf, whenText };
+module.exports = { scene, SCENES, newYear, animalOf, isStrong, fileOf, digitsOf, whenText };

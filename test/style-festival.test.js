@@ -8,7 +8,7 @@ const T = require('../src/lib/time');
 const { ROOT } = require('../src/dev/scenario');
 const { widgetTexts, tapTargets, drawStats } = require('../src/dev/fake-scriptable');
 const { draw, MOMENTS } = require('../scripts/preview-html');
-const { SCENES, newYear, animalOf, isStrong, fileOf } = require('../src/widget/styles/festival');
+const { SCENES, newYear, animalOf, isStrong, fileOf, digitsOf } = require('../src/widget/styles/festival');
 
 const NAMES = Object.keys(SCENES);
 const nodes = (n, kind, out = []) => { if (n._kind === kind) out.push(n); for (const q of n._children || []) nodes(q, kind, out); return out; };
@@ -24,10 +24,13 @@ test('the zodiac animal follows the year', () => {
 });
 
 test('every picture is there and small enough', () => {
-  for (const name of NAMES) assert.ok(fs.statSync(path.join(ROOT, 'art', SCENES[name].file)).size <= 150 * 1024, name);
-  // A picture with the year in it is only for that year.
-  assert.equal(fileOf('fire', { now: T.parseTime('2026-12-31T12:00') }), SCENES.fire.file);
-  assert.equal(fileOf('fire', { now: T.parseTime('2027-12-31T12:00') }), null);
+  const used = new Set();
+  for (const now of ['2026-12-31T12:00', '2027-02-06T09:00', '2028-01-26T09:00'].map(T.parseTime)) for (const name of NAMES) used.add(fileOf(name, { now }));
+  assert.equal(used.size, 5);
+  for (const f of [...used, ...digitsOf(1234567890)]) assert.ok(fs.statSync(path.join(ROOT, 'art', f)).size <= 150 * 1024, f);
+  assert.deepEqual(digitsOf(2027), ['fest-digit-2-1.png', 'fest-digit-0-1.png', 'fest-digit-7-1.png']);
+  // The goat belongs to 2027 only.
+  assert.deepEqual(['2027-02-06', '2028-01-26', '2026-02-17'].map((d) => fileOf('spring', { now: T.at(d) })), ['fest-spring-1.jpg', 'fest-spring-any-1.jpg', 'fest-spring-any-1.jpg']);
 });
 
 test('an exam, a class and whatever is near get the strong panel', () => {
@@ -53,10 +56,12 @@ test('every moment on every scene: date, hero, live timers, taps', async () => {
         assert.ok(!bad.test(all), where);
         assert.equal(nodes(widget, 'date').length, (h.target ? 1 : 0) + (style === 'fire' ? 1 : 0), where);
         if (isStrong(h, ctx.now) && h.place) assert.ok(all.includes(h.place), where);
-        const picture = !o.noArt && !!fileOf(style, ctx);
+        const picture = !o.noArt;
         assert.equal(!!widget.backgroundImage, picture, where);
         assert.equal(!!widget.backgroundGradient, !picture, where);
-        if (style !== 'xmas' || !picture) assert.ok(all.includes(SCENES[style].words), where);
+        assert.equal(all.includes(SCENES[style].words) && h.title !== SCENES[style].words, (style === 'fire' || !picture) && h.title !== SCENES[style].words, where);
+        if (style === 'fire') assert.equal(all.includes(String(newYear(ctx.now).year)), !picture, where);
+        if (style === 'school') assert.match(all, ctx.status.blocks.length ? /第一堂 \d\d:\d\d/ : /新學期第一天/, where);
         if (style === 'spring') assert.ok(all.includes(`${animalOf(T.parts(ctx.now).y)}年快樂`), where);
         assert.ok(tapTargets(widget).every((t) => t.visible), where);
         assert.ok(drawStats.ops - before < 50, where); // stacks only

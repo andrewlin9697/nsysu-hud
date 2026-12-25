@@ -28,6 +28,11 @@ def blur(a, r):
     return x
 
 
+def smooth(t):
+    t = np.clip(t, 0, 1)
+    return t * t * (3 - 2 * t)
+
+
 def small_blur(a, r):
     """Wide blurs at a fraction of the size."""
     f = max(1, int(r / 6))

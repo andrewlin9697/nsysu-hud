@@ -3,7 +3,7 @@
 import numpy as np
 
 from festival_kit import *
-from festival_type import shape, solid
+from festival_type import flat, shape, solid
 
 DIST = 16.0
 RENDER = {'bounces': 6}
@@ -30,7 +30,7 @@ def build(tmp, variant=''):
     camera((0, -DIST, 0), (0, 0, 0), 36 * DIST / 7.04)
     gold = mat('gold', '#FFC45C', 0.24, 1.0)
     satin = mat('satin', '#F3B04A', 0.36, 1.0)
-    red = [paper(f'red{i}', c) for i, c in enumerate(('#C5181A', '#A81216', '#8A0D13', '#6E0910', '#54060C'))]
+    red = [paper(f'red{i}', c) for i, c in enumerate(('#C5181A', '#AC1317', '#950F15', '#820C13', '#6E0910'))]
     wall(red, satin)
     waves(red, satin)
     ring(red, gold)
@@ -42,7 +42,7 @@ def build(tmp, variant=''):
         goat(gold, R)
     lantern(84, 96, 0.55, -0.55, '春', gold, 9.0)
     lantern(300, 106, 0.44, -0.35, '福', gold, at(300, 58)[2])
-    lantern(18, 150, 0.27, 1.1, None, gold, 9.0)
+    lantern(9, 146, 0.27, 1.1, None, gold, 9.0)
     blossoms(R)
     words(gold)
     treasure(gold, R)
@@ -53,6 +53,7 @@ def build(tmp, variant=''):
     light('AREA', (0, -10, -5), 130, '#FF9A66', (0, 0, 0), 6.0)
     light('SPOT', (0, -7.5, 6.5), 1500, '#FFF0D6', (0, 0.3, 1.0), 0.6, angle=26, blend=0.9)
     light('AREA', (0, 2.2, 5.5), 160, '#FFC070', (0, 0, 1.4), 2.5)
+    light('SPOT', (0, -9, 1.5), 420, '#FFE6B8', (0, -1.9, -0.6), 0.5, angle=24, blend=0.8)
 
 
 def wall(red, satin):
@@ -86,15 +87,18 @@ def waves(red, satin):
     """青海波 from cut paper, row over row, darker towards the bottom."""
     R0 = 0.62
     parts = {}
+    bronze = mat('bronze', '#7E3A12', 0.45, 1.0)
     for k in range(4):
         with Made() as g:
             for q, r in enumerate((R0, R0 * 0.74, R0 * 0.48, R0 * 0.22)):
-                hide(cyl('d', (0, 0, -90), r, 0.05, red[min(4, k + (q % 2))], 64, rot=(PI / 2, 0, 0), b=0.008))
-                hide(torus('t', r - 0.006, 0.011, satin, (0, 0, 0), 64))
+                hide(cyl('d', (0, 0, -90), r, 0.05, red[min(3, min(k, 2) + (q % 2))], 64, rot=(PI / 2, 0, 0), b=0.008))
+                hide(torus('t', r - 0.006, 0.011, satin if k < 2 else bronze, (0, 0, 0), 64))
         parts[k] = g.objs
     for row in range(13):
         z = -0.42 - row * 0.285
         y = 0.62 - row * 0.085
+        if row > 1:  # nothing shows between the fans
+            box('back', (0, y + 0.045, z - 0.30), (10, 0.02, 0.62), red[min(4, 1 + row // 2)])
         for i in range(-7, 8):
             x = i * R0 * 1.72 + (R0 * 0.86 if row % 2 else 0)
             top = -0.50 + 0.42 * (abs(x) / 3.4) ** 1.5
@@ -121,14 +125,15 @@ def ring(red, gold):
 
 def words(gold):
     """大年初一 in golden brush strokes, standing in front of the waves."""
-    face = mat('face', '#FFD070', 0.27, 1.0, emit='#FFB23C', power=0.30)
-    k = 0.86
+    face = mat('face', '#FFE0A0', 0.34, emit='#FFBE4E', power=1.15, coat=0.5)
+    k = 0.96
     for i, ch in enumerate('大年初一'):
         g = shape(ch, 'brush')
-        g = g.buffer(0.022 if ch in '初年' else 0.028)
-        x, y, z = at(176 + (i - 1.5) * 50.5, 207, -1.9)
+        x, y, z = at(176 + (i - 1.5) * 57, 207, -1.9)
         mid = (g.bounds[1] + g.bounds[3]) / 2 if ch != '一' else 0.36
-        solid('word', g, face, 0.10, 0.032, loc=(x, y, z - mid * k), rot=(PI / 2, 0, -0.03 * (i - 1.5)), size=k)
+        turn = -0.03 * (i - 1.5)
+        solid('word', g.buffer(0.046), gold, 0.11, 0.030, loc=(x, y, z - mid * k), rot=(PI / 2, 0, turn), size=k)
+        flat('face', g.buffer(0.018), face, (x, y - 0.1125, z - mid * k), (PI / 2, 0, turn), k)
 
 
 def lantern(px, py, r, depth, ch, gold, top):
@@ -218,10 +223,10 @@ def ingot(gold, loc, k, turn):
 
 def treasure(gold, R):
     """Ingots, coins and red envelopes at both ends of the words."""
-    ingot(gold, at(40, 246, -1.7), 0.82, 0.35)
-    ingot(gold, at(316, 246, -1.7), 0.86, -0.30)
+    ingot(gold, at(28, 248, -1.7), 0.80, 0.35)
+    ingot(gold, at(326, 248, -1.7), 0.84, -0.30)
     env = mat('env', '#D31A1C', 0.42, coat=0.3)
-    for x, y, a, d in ((62, 214, 0.22, -1.2), (300, 214, -0.26, -1.2)):
+    for x, y, a, d in ((38, 212, 0.20, -1.2), (318, 212, -0.24, -1.2)):
         with Made() as g:
             box('e', (0, 0, 0), (0.62, 0.05, 0.92), env, 0.018)
             torus('c', 0.155, 0.013, gold, (0, -0.032, 0.02), 48)
@@ -236,7 +241,7 @@ def treasure(gold, R):
             torus('r', 0.140, 0.010, gold, (0, 0, 0), 40).rotation_euler = (PI / 2, 0, 0)
             box('h', (0, 0, 0.0), (0.075, 0.075, 0.046), mat('hole', '#7A1A08', 0.6))
         group(g.objs, p, rot, k)
-    for x, y, d in ((74, 252, -2.0), (92, 250, -1.9), (20, 236, -1.5), (280, 252, -2.0), (262, 250, -1.9), (340, 236, -1.5), (330, 228, -1.3), (28, 228, -1.2)):
+    for x, y, d in ((66, 252, -2.0), (84, 251, -1.9), (12, 234, -1.5), (290, 252, -2.0), (272, 251, -1.9), (344, 236, -1.5)):
         coin_at(at(x, y, d), (R.uniform(0.7, 1.3), R.uniform(-0.5, 0.5), R.uniform(0, 3)), R.uniform(0.85, 1.05))
 
 
@@ -331,7 +336,7 @@ def goat(gold, R):
     for x, z, r in ((0, -0.400, 0.062), (-0.038, -0.372, 0.052), (0.038, -0.372, 0.052), (0.004, -0.462, 0.043)):
         inst(w0[1], hd + Vector((x, -0.355, z)), (x * 5, 0, 0), (r, r * 0.8, r * 1.25))
     # scarf and bell
-    red = mat('scarf', '#D8141C', 0.80, sheen=0.5)
+    red = mat('scarf', '#A80610', 0.85, spec=0.2, sheen=0.15)
     n = Nodes(red)
     c = n('TexCoord').outputs['Object']
     h = n('TexWave', {'bands_direction': 'Z'}, Vector=c, Scale=16.0).outputs[0]

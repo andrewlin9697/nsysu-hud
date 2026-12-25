@@ -2,6 +2,7 @@
 own text object turns into spikes and stray edges, so the strokes are merged first (fontTools + shapely)."""
 import bpy
 import numpy as np
+import shapely
 from fontTools.pens.recordingPen import DecomposingRecordingPen
 from fontTools.ttLib import TTFont
 from shapely import affinity
@@ -9,7 +10,7 @@ from shapely.geometry import MultiPolygon, Polygon
 from shapely.ops import unary_union
 
 import os
-from festival_kit import FONT, FONT_DIR, link
+from festival_kit import FONT, FONT_DIR, link, mesh
 
 _fonts = {}
 
@@ -83,4 +84,16 @@ def solid(name, g, m, depth, b=0.0, seg=4, loc=(0, 0, 0), rot=(0, 0, 0), size=1.
         c.materials.append(m)
     o = link(bpy.data.objects.new(name, c))
     o.location, o.rotation_euler = loc, rot
+    return o
+
+
+def flat(name, g, m, loc=(0, 0, 0), rot=(0, 0, 0), size=1.0):
+    """The shape as a thin sheet, for lit or painted fronts."""
+    v, f = [], []
+    for t in shapely.constrained_delaunay_triangles(affinity.scale(g, size, size, origin=(0, 0))).geoms:
+        q = list(shapely.geometry.polygon.orient(t).exterior.coords)[:3]
+        f.append((len(v), len(v) + 1, len(v) + 2))
+        v += [(x, y, 0) for x, y in q]
+    o = mesh(name, v, f, m, loc=loc)
+    o.rotation_euler = rot
     return o
