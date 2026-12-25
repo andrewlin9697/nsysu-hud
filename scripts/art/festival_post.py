@@ -75,6 +75,11 @@ def to_lin(c):
     return np.where(c <= 0.04045, c / 12.92, ((np.maximum(c, 0) + 0.055) / 1.055) ** 2.4).astype(np.float32)
 
 
+def to_srgb(c):
+    c = np.clip(c, 0, 1)
+    return np.where(c <= 0.0031308, c * 12.92, 1.055 * np.power(c, 1 / 2.4) - 0.055).astype(np.float32)
+
+
 def grid(h, w):
     """Widget points of every pixel's middle."""
     return ((np.arange(w) + 0.5) * 352 / w)[None, :].astype(np.float32), ((np.arange(h) + 0.5) * 351 / h)[:, None].astype(np.float32)

@@ -20,7 +20,7 @@ const SCENES = {
     bar: { bg: ['#0F2A1C', 0.88], fg: '#FFE7B8', onBg: '#FFD27A', onFg: '#0C2417' }, skin: { top: '#103222', bottom: '#06130D', text: '#FFF8E7', accent: '#FFD27A' },
   },
   fire: {
-    file: 'fest-fire-0.jpg', year: 2027, words: '跨年倒數', back: [[0, '#0B0B22'], [0.55, '#2A1640'], [0.68, '#141030'], [1, '#07060F']], ink: '#FFFFFF', shade: '#000000', warn: '#FFD27A', title: '#FFFFFF',
+    file: 'fest-fire-1.jpg', words: '跨年倒數', back: [[0, '#0B0B22'], [0.55, '#2A1640'], [0.68, '#141030'], [1, '#07060F']], ink: '#FFFFFF', shade: '#000000', warn: '#FFD27A', title: '#FFFFFF',
     line: { bg: ['#120B26', 0.78], fg: '#FFF4DF', sec: ['#FFF4DF', 0.78], accent: '#FFC95C' }, strong: { bg: '#FFDFA0', fg: '#1B1033', sec: ['#1B1033', 0.86], accent: '#9A1246' },
     bar: { bg: ['#1C1236', 0.86], fg: '#FFE9C6', onBg: '#FFC95C', onFg: '#1B1033' }, skin: { top: '#1A1440', bottom: '#07060F', text: '#FFF6E6', accent: '#FFC24D' },
   },
@@ -134,6 +134,21 @@ function header(ui, w, f, env, s) {
 const line = (ui, w, str, size, color, o) => ui.centered(w, (r) => ui.text(r, str, size, color, { scale: 0.6, ...o }));
 const halo = (ui, hex, radius, a, y = 2) => ({ color: ui.c(hex, a), radius, y });
 
+// The coming year, written with sparklers: one small picture per digit, so it is right every year.
+const digitFile = (d) => `fest-digit-${d}-1.png`;
+const digitsOf = (year) => [...new Set(String(year))].map(digitFile);
+function yearRow(ui, w, year, env, s) {
+  const files = digitsOf(year);
+  if (!files.every((f) => env.art[f])) return line(ui, w, String(year), 72, ui.c('#FFD27A'), { weight: 'heavy', design: 'Rounded', shadow: halo(ui, '#FFB040', 14, 0.8, 0) });
+  return ui.centered(w, (r) => {
+    for (const d of String(year)) {
+      const im = r.addImage(env.art[digitFile(d)]);
+      im.imageSize = new ui.sc.Size(56, 84);
+      im.resizable = true;
+    }
+  });
+}
+
 const MIDDLE = {
   xmas(ui, w, f, env, s, picture) {
     if (picture) return; // the words stand on the table in the picture
@@ -141,6 +156,8 @@ const MIDDLE = {
     ui.fill(w);
   },
   fire(ui, w, f, env, s) {
+    yearRow(ui, w, newYear(env.now).year, env, s);
+    ui.fill(w);
     line(ui, w, s.words, 14, ui.c(s.title), { weight: 'bold', shadow: halo(ui, s.shade, 6, 1, 1) });
     ui.centered(w, (r) => ui.timer(r, newYear(env.now).at, env.now, 40, ui.c(s.title), { weight: 'heavy', h: 46, shadow: halo(ui, '#FFB040', 12, 0.9, 0) }));
     ui.space(w, 6);
@@ -184,7 +201,7 @@ function skin(ui, env, name) {
 }
 
 const scene = (name) => ({
-  art: (f, env) => [fileOf(name, env.ctx)].filter(Boolean),
+  art: (f, env) => [fileOf(name, env.ctx), ...(name === 'fire' ? digitsOf(newYear(env.ctx.now).year) : [])].filter(Boolean),
   skin: (ui, env) => skin(ui, env, name),
   render: (ui, f, env) => render(ui, f, env, name),
 });
