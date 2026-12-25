@@ -89,11 +89,9 @@ def waves(red, satin):
     parts = {}
     bronze = mat('bronze', '#7E3A12', 0.45, 1.0)
     for k in range(4):
-        with Made() as g:
-            for q, r in enumerate((R0, R0 * 0.74, R0 * 0.48, R0 * 0.22)):
-                hide(cyl('d', (0, 0, -90), r, 0.05, red[min(3, min(k, 2) + (q % 2))], 64, rot=(PI / 2, 0, 0), b=0.008))
-                hide(torus('t', r - 0.006, 0.011, satin if k < 2 else bronze, (0, 0, 0), 64))
-        parts[k] = g.objs
+        parts[k] = []
+        for q, r in enumerate((R0, R0 * 0.74, R0 * 0.48, R0 * 0.22)):  # each a little in front of the last
+            parts[k].append((hide(cyl('d', (0, 0, -90), r, 0.05, red[min(3, min(k, 2) + (q % 2))], 64, rot=(PI / 2, 0, 0), b=0.008)), hide(torus('t', r - 0.006, 0.011, satin if k < 2 else bronze, (0, 0, 0), 64))))
     for row in range(13):
         z = -0.42 - row * 0.285
         y = 0.62 - row * 0.085
@@ -104,12 +102,9 @@ def waves(red, satin):
             top = -0.50 + 0.42 * (abs(x) / 3.4) ** 1.5
             if z > top or abs(x) > 4.6:
                 continue
-            for n, o in enumerate(parts[min(3, row // 2)]):
-                k = n // 2
-                if o.type == 'MESH':
-                    inst(o, (x, y - k * 0.016, z), (PI / 2, 0, 0))
-                else:
-                    inst(o, (x, y - k * 0.016 - 0.028, z))
+            for k, (sheet, edge) in enumerate(parts[min(3, row // 2)]):
+                inst(sheet, (x, y - k * 0.016, z), (PI / 2, 0, 0))
+                inst(edge, (x, y - k * 0.016 - 0.028, z))
 
 
 def ring(red, gold):
