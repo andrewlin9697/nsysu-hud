@@ -1,15 +1,44 @@
 {
   "alley": {
     "file": "neon-alley-1.jpg",
+    "rows": [3, 6],
     "signs": {
-      "time": { "x": 140, "y": 27, "w": 150, "h": 66, "hue": "red" },
-      "led": { "x": 154, "y": 97, "w": 122, "h": 20, "hue": "amber" },
-      "name": { "x": 40, "y": 27, "w": 40, "h": 150, "hue": "cyan", "v": true },
-      "type": { "x": 88, "y": 30, "w": 36, "h": 94, "hue": "pink", "v": true },
-      "room": { "x": 44, "y": 185, "w": 98, "h": 28, "hue": "yellow" },
-      "weather": { "x": 95, "y": 132, "w": 60, "h": 38, "hue": "blue" },
-      "item1": { "x": 239, "y": 124, "w": 29, "h": 94, "hue": "green", "v": true },
-      "item2": { "x": 204, "y": 128, "w": 28, "h": 84, "hue": "orange", "v": true }
+      "time": {"x": 140, "y": 27, "w": 150, "h": 66, "hue": "red"},
+      "led": {"x": 154, "y": 97, "w": 122, "h": 20, "hue": "amber"},
+      "name": {"x": 40, "y": 27, "w": 40, "h": 150, "hue": "cyan", "v": true},
+      "type": {"x": 88, "y": 30, "w": 36, "h": 94, "hue": "pink", "v": true},
+      "room": {"x": 44, "y": 185, "w": 98, "h": 28, "hue": "yellow"},
+      "weather": {"x": 95, "y": 132, "w": 60, "h": 38, "hue": "blue"},
+      "item1": {"x": 239, "y": 124, "w": 29, "h": 94, "hue": "green", "v": true},
+      "item2": {"x": 204, "y": 128, "w": 28, "h": 84, "hue": "orange", "v": true}
+    }
+  },
+  "harbour": {
+    "file": "neon-harbour-1.jpg",
+    "rows": [4, 10],
+    "signs": {
+      "time": {"x": 85, "y": 16, "w": 182, "h": 62, "hue": "teal"},
+      "led": {"x": 115, "y": 83, "w": 122, "h": 20, "hue": "amber"},
+      "name": {"x": 34, "y": 109, "w": 138, "h": 36, "hue": "orange"},
+      "type": {"x": 178, "y": 109, "w": 78, "h": 36, "hue": "yellow"},
+      "room": {"x": 22, "y": 153, "w": 104, "h": 28, "hue": "cyan"},
+      "weather": {"x": 262, "y": 109, "w": 62, "h": 36, "hue": "white"},
+      "item1": {"x": 22, "y": 187, "w": 104, "h": 23, "hue": "orange"},
+      "item2": {"x": 22, "y": 216, "w": 104, "h": 23, "hue": "teal"}
+    }
+  },
+  "roof": {
+    "file": "neon-roof-1.jpg",
+    "rows": [5, 9],
+    "signs": {
+      "time": {"x": 20, "y": 24, "w": 216, "h": 76, "hue": "cyan", "cap": 50},
+      "led": {"x": 67, "y": 105, "w": 122, "h": 20, "hue": "amber"},
+      "name": {"x": 290, "y": 24, "w": 44, "h": 158, "hue": "yellow", "v": true},
+      "type": {"x": 246, "y": 24, "w": 36, "h": 104, "hue": "pink", "v": true},
+      "room": {"x": 20, "y": 133, "w": 112, "h": 28, "hue": "orange"},
+      "weather": {"x": 140, "y": 133, "w": 60, "h": 38, "hue": "blue"},
+      "item1": {"x": 20, "y": 168, "w": 106, "h": 23, "hue": "teal"},
+      "item2": {"x": 20, "y": 197, "w": 106, "h": 23, "hue": "violet"}
     }
   }
 }

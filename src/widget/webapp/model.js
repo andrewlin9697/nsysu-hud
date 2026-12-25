@@ -37,7 +37,7 @@ const toneOf = (color) => (['red', 'orange', 'blue', 'gray'].includes(color) ? c
 // top right), pixel = keep hard edges, y / zoom = which part is shown, fit = smaller, so that the lettering in
 // the festival pictures stays above the big number.
 const FEST = { fit: true };
-const SET = { orbit: { turn: true }, rpg: { pixel: true, y: 60 }, neon: { zoom: 1.35, y: 100 }, xmas: FEST, fire: FEST, spring: FEST, school: FEST };
+const SET = { orbit: { turn: true }, rpg: { pixel: true, y: 60 }, neon: { zoom: 2.7, y: 100 }, xmas: FEST, fire: FEST, spring: FEST, school: FEST };
 
 // The variant counter isn't passed on by main.js, but rotation.js tells which tap gives this style.
 function dayOf(name, ctx) {
@@ -451,7 +451,7 @@ function settingsModel(ctx, x, settings) {
   const src = ctx.cfg._sources || {};
   const builtin = Object.keys(src).filter((k) => src[k] === 'builtin');
   return {
-    dorm: dorm ? { id: dorm.id, list: Object.entries(campus.dorms || {}).map(([id, name]) => ({ id, name })) } : null,
+    dorm: dorm ? { id: dorm.id, chosen: dorm.chosen, list: Object.entries(campus.dorms || {}).map(([id, name]) => ({ id, name })) } : null,
     walk: Object.entries(campus.buildings || {}).map(([id, b]) => ({ id, name: b.name, code: (b.codes || [])[0] || id, min: walkMinutes(id, dorm, campus, settings), mine: mine.has(id) })).filter((b) => b.min != null).sort((a, b) => Number(b.mine) - Number(a.mine)),
     own: settings.walk || {}, off, switches: SWITCHES.map(([key, name, sub]) => ({ key, name, sub, on: off[key] !== true })),
     auto: off.autoStyle !== true, ticket: off.ticket !== true,

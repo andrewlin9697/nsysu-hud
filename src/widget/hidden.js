@@ -1,4 +1,4 @@
 'use strict';
-// Parts of the second round that aren't finished yet. They are in the code and tested, but the widget
-// doesn't show them; whoever finishes one takes it off this list.
-module.exports = new Set(['neon']);
+// Parts that are in the code and tested, but not shown yet: their name goes in here, and whoever
+// finishes one takes it off again.
+module.exports = new Set([]);

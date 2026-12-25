@@ -87,11 +87,12 @@ def tube_glass(hue, power):
     """A lit neon tube: near white where one looks straight through it, coloured at its edges."""
     k = (hue, round(power, 3))
     if k not in _tube:
-        m = bpy.data.materials.new(f'tube{len(_tube)}'); m.use_nodes = True; t = m.node_tree; t.nodes.clear(); N = t.nodes.new
-        o, e, lw, r = N('ShaderNodeOutputMaterial'), N('ShaderNodeEmission'), N('ShaderNodeLayerWeight'), N('ShaderNodeValToRGB')
-        c = col(HUES.get(hue, hue)); hot = tuple(0.62 + 0.38 * v for v in c); lw.inputs[0].default_value = 0.35
-        e0, e1 = r.color_ramp.elements; e0.position, e0.color = 0.10, (*hot, 1); e1.position, e1.color = 0.62, (*[v * 0.55 for v in c], 1)
-        t.links.new(lw.outputs['Facing'], r.inputs[0]); t.links.new(r.outputs[0], e.inputs[0]); e.inputs[1].default_value = power; t.links.new(e.outputs[0], o.inputs[0]); _tube[k] = m
+        m = bpy.data.materials.new(f'tube{len(_tube)}'); m.use_nodes = True; t = m.node_tree; t.nodes.clear(); N, L = t.nodes.new, t.links.new
+        o, e, e2, mx, lp, lw, r = [N(n) for n in ('ShaderNodeOutputMaterial', 'ShaderNodeEmission', 'ShaderNodeEmission', 'ShaderNodeMixShader', 'ShaderNodeLightPath', 'ShaderNodeLayerWeight', 'ShaderNodeValToRGB')]
+        c = col(HUES.get(hue, hue)); hot = tuple(0.55 + 0.45 * v for v in c); lw.inputs[0].default_value = 0.35
+        e0, e1 = r.color_ramp.elements; e0.position, e0.color = 0.03, (*[v * 0.75 for v in hot], 1); e1.position, e1.color = 0.55, (*[v * 0.06 for v in c], 1); q = r.color_ramp.elements.new(0.17); q.color = (*[v * 0.17 for v in c], 1)
+        L(lw.outputs['Facing'], r.inputs[0]); L(r.outputs[0], e.inputs[0]); e.inputs[1].default_value = power; e2.inputs[0].default_value = (*c, 1); e2.inputs[1].default_value = power * 0.7  # what it lights up is fully coloured
+        L(lp.outputs['Is Camera Ray'], mx.inputs[0]); L(e2.outputs[0], mx.inputs[1]); L(e.outputs[0], mx.inputs[2]); L(mx.outputs[0], o.inputs[0]); _tube[k] = m
     return _tube[k]
 
 
@@ -211,7 +212,7 @@ class View:
 
     def camera(self, focus=None, fstop=2.0):
         c = bpy.data.cameras.new('cam'); o = link(bpy.data.objects.new('cam', c)); o.location = (0, 0, self.z); look(o, (0, 10, self.z))
-        c.lens = self.lens; c.sensor_width = 36; c.clip_end = 3000; c.shift_x = (176 - self.hx) / 352; c.shift_y = (self.hy - 175.5) / 352
+        c.lens = self.lens; c.sensor_width = 36; c.clip_end = 6000; c.shift_x = (176 - self.hx) / 352; c.shift_y = (self.hy - 175.5) / 352
         if focus: c.dof.use_dof = True; c.dof.focus_distance = focus; c.dof.aperture_fstop = fstop
         bpy.context.scene.camera = o; return o
 

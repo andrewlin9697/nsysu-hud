@@ -1,9 +1,9 @@
-// NSYSU-HUD 主程式 v1.0.0（build 8cb98ef2bb）
+// NSYSU-HUD 主程式 v1.0.0（build 99be73d6f6）
 // 這個檔案是 `npm run build` 自動產生的，請不要直接修改；原始碼在 src/。
 // 安裝：只要把 install/HUD-Loader.js 貼到 Scriptable，它會自動下載並每天更新這個檔案。
 // https://github.com/andrewlin9697/nsysu-hud
 'use strict';
-const __HUD_BUILD__ = {"version":"1.0.0","hash":"8cb98ef2bb"};
+const __HUD_BUILD__ = {"version":"1.0.0","hash":"99be73d6f6"};
 const __HUD_MODULES__ = {
 "config/campus.json": [function (module, exports, require) {
 module.exports = {"_source":"大樓代號：教務處「各學院教室平面圖」https://oaa.nsysu.edu.tw/p/412-1003-27076.php（2026-12-25 查證：西SW 在圖資 10 樓、醫IL 在圖資 3 樓和 9 樓）。走路距離：Overture Maps 2026-12-16 的校園人行道與階梯（內含 OpenStreetMap，ODbL），以每分鐘 75 公尺、階梯加倍計算，再加進出大樓的時間。例如武嶺到電資大樓約 620 公尺，其中階梯 106 公尺。","_note":"walk 是走路分鐘數的預設值，在 App 的「設定」可以選宿舍、逐棟調整。spareMinutes 是提早多久叫你出門。翠亨各棟離電資大樓從 200 到 780 公尺都有，先取中間值。","dorms":{"wuling":"武嶺山莊","cuiheng":"翠亨山莊"},"defaultDorm":"wuling","spareMinutes":3,"buildings":{"EC":{"name":"電資大樓","codes":["工EC"],"walk":{"wuling":9,"cuiheng":6}},"CM":{"name":"管理學院","codes":["管CM"],"walk":{"wuling":8,"cuiheng":9}},"SS":{"name":"社科院","codes":["社SS"],"walk":{"wuling":8,"cuiheng":9}},"IL":{"name":"圖資大樓","codes":["醫IL","圖IL","圖資"],"walk":{"wuling":7,"cuiheng":8}},"SW":{"name":"圖資 10 樓","codes":["西SW"],"walk":{"wuling":10,"cuiheng":11}},"SC":{"name":"理學院","codes":["理SC","理PH","理CH","理BI","工MS"],"walk":{"wuling":9,"cuiheng":7}},"EN":{"name":"機電大樓","codes":["工EN","工EV"],"walk":{"wuling":8,"cuiheng":8}},"GE":{"name":"通識中心","codes":["通GE"],"walk":{"wuling":5,"cuiheng":11}},"MA":{"name":"海科院","codes":["海MA","海MB","海ME"],"walk":{"wuling":7,"cuiheng":14}},"IR":{"name":"國研大樓","codes":["國IR"],"walk":{"wuling":12,"cuiheng":10}},"LA":{"name":"文學院","codes":["文LA"],"walk":{"wuling":13,"cuiheng":19}},"FA":{"name":"藝術大樓","codes":["文FA"],"walk":{"wuling":10,"cuiheng":18}},"GM":{"name":"體育館","codes":["體GM","體育館"],"walk":{"wuling":11,"cuiheng":10}}}};
@@ -2665,9 +2665,9 @@ module.exports = { ITEMS, EXAM_XP, emptyGame, cleanGame, gain, xpFor, levelOf, s
 
 "src/widget/hidden.js": [function (module, exports, require) {
 'use strict';
-// Parts of the second round that aren't finished yet. They are in the code and tested, but the widget
-// doesn't show them; whoever finishes one takes it off this list.
-module.exports = new Set(['neon']);
+// Parts that are in the code and tested, but not shown yet: their name goes in here, and whoever
+// finishes one takes it off again.
+module.exports = new Set([]);
 }, {}],
 
 "src/widget/large.js": [function (module, exports, require) {
@@ -10436,13 +10436,594 @@ function render(ui, f, env) {
 module.exports = { art, skin, render, signWords, LOOKS };
 }, {"../../lib/time":"src/lib/time.js","../draw":"src/widget/draw.js","./shorten":"src/widget/styles/shorten.js","./metro-lines":"src/widget/styles/metro-lines.js"}],
 
+"src/widget/styles/neon-boards.json": [function (module, exports, require) {
+module.exports = {"alley":{"file":"neon-alley-1.jpg","rows":[3,6],"signs":{"time":{"x":140,"y":27,"w":150,"h":66,"hue":"red"},"led":{"x":154,"y":97,"w":122,"h":20,"hue":"amber"},"name":{"x":40,"y":27,"w":40,"h":150,"hue":"cyan","v":true},"type":{"x":88,"y":30,"w":36,"h":94,"hue":"pink","v":true},"room":{"x":44,"y":185,"w":98,"h":28,"hue":"yellow"},"weather":{"x":95,"y":132,"w":60,"h":38,"hue":"blue"},"item1":{"x":239,"y":124,"w":29,"h":94,"hue":"green","v":true},"item2":{"x":204,"y":128,"w":28,"h":84,"hue":"orange","v":true}}},"harbour":{"file":"neon-harbour-1.jpg","rows":[4,10],"signs":{"time":{"x":85,"y":16,"w":182,"h":62,"hue":"teal"},"led":{"x":115,"y":83,"w":122,"h":20,"hue":"amber"},"name":{"x":34,"y":109,"w":138,"h":36,"hue":"orange"},"type":{"x":178,"y":109,"w":78,"h":36,"hue":"yellow"},"room":{"x":22,"y":153,"w":104,"h":28,"hue":"cyan"},"weather":{"x":262,"y":109,"w":62,"h":36,"hue":"white"},"item1":{"x":22,"y":187,"w":104,"h":23,"hue":"orange"},"item2":{"x":22,"y":216,"w":104,"h":23,"hue":"teal"}}},"roof":{"file":"neon-roof-1.jpg","rows":[5,9],"signs":{"time":{"x":20,"y":24,"w":216,"h":76,"hue":"cyan","cap":50},"led":{"x":67,"y":105,"w":122,"h":20,"hue":"amber"},"name":{"x":290,"y":24,"w":44,"h":158,"hue":"yellow","v":true},"type":{"x":246,"y":24,"w":36,"h":104,"hue":"pink","v":true},"room":{"x":20,"y":133,"w":112,"h":28,"hue":"orange"},"weather":{"x":140,"y":133,"w":60,"h":38,"hue":"blue"},"item1":{"x":20,"y":168,"w":106,"h":23,"hue":"teal"},"item2":{"x":20,"y":197,"w":106,"h":23,"hue":"violet"}}}};
+}, {}],
+
+"src/widget/styles/neon-signs.js": [function (module, exports, require) {
+'use strict';
+// 雨夜霓虹: which words go on which sign, and how they are set there: across, or down the way signs in
+// Taiwan do it (characters upright, two columns read from the right, short numbers side by side, longer
+// Latin words lying on their side). Pure: everything is worked out in points, nothing is drawn here.
+
+const T = require('../../lib/time');
+const { brief, itemName } = require('./shorten');
+const tubes = require('./neon-tubes');
+
+const CAP = 0.74; // height of a tube letter next to a Chinese character of size 1
+
+// ---------------------------------------------------------------- what the signs say
+
+const digitsOnly = (s) => s.replace(/[^\d/:]/g, '');
+
+// "5天", "明天", "14點", "剩9天": short enough for a small sign, and still exact.
+function whenOf(i, today) {
+  if (i.overdue) return '過期';
+  if (i.until) {
+    if (!/^到/.test(i.until)) return i.until;
+    const left = i.at ? T.diffDays(today, T.dateKey(i.at)) : 0;
+    return left > 0 ? `剩${left}天` : '今天';
+  }
+  const about = i.tentative ? '約' : '';
+  if (i.days >= 2) return `${about}${i.days}天`;
+  if (i.days === 1) return `${about}明天`;
+  const m = /^(\d\d):(00|30)$/.exec(i.time || '');
+  return m && i.kind !== 'todo' && i.kind !== 'deadline' ? `${Number(m[1])}點${m[2] === '30' ? '半' : ''}` : '今天';
+}
+
+/** True things for a sign that would stay dark otherwise, best first. down: for upright signs, across: for wide ones. */
+function spare(f, ctx) {
+  const out = [];
+  const add = (id, down, across, tab, url) => { if (down) out.push({ id, down, across: across || down, tab, url: url || null }); };
+  if (f.noticeCount) add('notices', `公告${f.noticeCount}則`, `新公告 ${f.noticeCount} 則`, 'agenda', f.notice && f.notice.url);
+  if (f.tag && f.tag.length <= 5) add('tag', f.tag, f.tag, 'agenda');
+  add('weekday', `星期${f.weekday}`, f.date, 'agenda');
+  if (f.temp) add('temp', `現在${parseInt(f.temp, 10)}度`, `現在 ${f.temp}`, 'weather');
+  const day = ((ctx.weather && ctx.weather.wx && ctx.weather.wx.days) || []).find((d) => d.key === ctx.today);
+  const set = (day && day.sunset) || (ctx.sun && ctx.sun.sunset);
+  if (set) add('sunset', `日落${T.hm(set)}`, `日落 ${T.hm(set)}`, 'weather');
+  add('date', f.md, f.date, 'agenda');
+  const [y] = ctx.today.split('-').map(Number);
+  add('year', `今年剩${T.diffDays(ctx.today, `${y + 1}-01-01`)}天`, null, 'agenda'); // these two are always there
+  add('nth', `今年第${T.diffDays(`${y}-01-01`, ctx.today) + 1}天`, null, 'agenda');
+  return out;
+}
+
+function weatherWords(f) {
+  const w = f.weather;
+  if (w) {
+    const note = w.need ? '帶傘' : String(w.text || '').length <= 3 && w.text ? w.text : w.umbrella === '不用帶傘' ? '不下雨' : '';
+    return { lines: [w.range, `${w.day}${note}`], need: w.need, tab: 'weather', label: '天氣' };
+  }
+  if (f.temp) return { lines: [f.temp, '現在'], need: false, tab: 'weather', label: '天氣' };
+  return { lines: [f.md, `星期${f.weekday}`], need: false, tab: 'agenda', label: '行程', day: true };
+}
+
+/** Everything on the signs at this moment. `led` holds a countdown when there is something to count to. */
+function wordsOf(f, ctx) {
+  const h = f.hero;
+  const courses = (ctx.courses && ctx.courses.courses) || [];
+  const open = { url: h.url, tab: h.tab, label: h.title };
+  const weather = weatherWords(f);
+  const left = spare(f, ctx).filter((x) => !(weather.day && (x.id === 'weekday' || x.id === 'date')));
+  const said = [h.big, h.name, h.type || h.label].join(' ');
+  const take = () => {
+    const k = left.findIndex((x) => !said.includes(x.down) && !said.includes(x.across));
+    return k < 0 ? null : left.splice(k, 1)[0];
+  };
+
+  // Where. Without a place: the day it is about, as the time is on the big sign already.
+  const day = h.target ? T.mdw(T.dateKey(h.target)) : '';
+  const place = h.place ? h.place.replace(/^(\d+\/\d+)（.）/, '$1 ') : '';
+  const when = h.when && digitsOnly(h.when) !== digitsOnly(h.big) ? h.when : '';
+  const under = h.target ? '' : [h.kind === 'exam' ? '' : h.progressLabel, when, f.date].find(Boolean); // on the countdown's panel
+  let room = [place, day, when].find((x) => x && x !== under);
+  let spareRoom = null;
+  if (!room) { spareRoom = take(); room = spareRoom ? spareRoom.across : f.date; }
+
+  const items = f.items.slice(0, 2).map((i) => {
+    const w = whenOf(i, ctx.today);
+    const short = (max) => itemName(i, max, courses).replace(/^(寒假|暑假)開始$/, '$1').trim() || '行程';
+    const name = [5.8, 4.3].map((max) => {
+      const n = short(max);
+      return down(n, true).length > 5 || /[^\d]\/|\/[^\d]/.test(n) ? n.split(/[/、]/)[0].trim() || n : n; // "計概/C++" → "計概"
+    }).find((n, k) => k === 1 || down(n, true).length + down(w).length <= 7);
+    return { name, wide: short(6.6), when: w, url: i.url, tab: i.tab, label: i.title || '行程' };
+  });
+  while (items.length < 2) {
+    const s = take();
+    items.push({ name: s ? s.down : f.md, wide: s ? s.across : f.date, when: '', url: s ? s.url : null, tab: s ? s.tab : 'agenda', label: s ? s.across : f.date });
+  }
+  return {
+    time: { big: h.big, unit: h.unit, ...open },
+    led: { target: h.target, verb: h.verb, text: under, ...open },
+    name: { text: String(h.name || '').trim() || h.label, ...open },
+    type: { text: h.placeNote === '教室有改' ? '教室有改' : (h.type || h.label).replace(/[（(]([^（）()]*)[）)]/g, '$1'), ...open },
+    room: { text: room, ...open, ...(spareRoom ? { url: spareRoom.url, tab: spareRoom.tab, label: spareRoom.across } : {}) },
+    weather, item1: items[0], item2: items[1],
+  };
+}
+
+// ---------------------------------------------------------------- setting type
+
+const UPRIGHT = { '（': '︵', '）': '︶', '(': '︵', ')': '︶', '「': '﹁', '」': '﹂', '《': '︽', '》': '︾', '：': '︰', '—': '︱', '－': '︱', '～': '︴' };
+
+const lying = (t) => ({ k: 'lie', t, len: (tubes.units(t) / 100) * CAP + 0.24 });
+const DOTS = { k: 'dots', t: '…', len: 0.6 };
+
+/** The pieces of an upright line. len: how much of the line each takes, in characters. tight: "C++" side by side too. */
+function down(str, tight) {
+  const out = [];
+  const runs = String(str).match(/[!-~–°]+(?: [!-~–°]+)*|…|[^\s!-~–°]/g) || [];
+  runs.forEach((t) => {
+    if (t === '…') out.push(DOTS);
+    else if (!/^[!-~–°]/.test(t)) out.push({ k: 'han', t: UPRIGHT[t] || t, len: 1 });
+    else if (![...t].every((c) => c === ' ' || tubes.isTube(c))) out.push(...[...t].filter((c) => c !== ' ').map((c) => ({ k: tubes.isTube(c) ? 'up' : 'han', t: UPRIGHT[c] || c, len: 0.86 })));
+    else if (/^[\d.%°-]{1,3}$/.test(t)) out.push({ k: 'side', t, len: 0.84 }); // 13, 116
+    else if (t.length <= 3) out.push(...(tight ? [{ k: 'side', t, len: 0.84 }] : [...t].map((c) => ({ k: 'up', t: c, len: 0.88 })))); // C++, CPI
+    else out.push(lying(t)); // BESTEP, 12/28
+  });
+  return out;
+}
+
+const lengthOf = (list) => list.reduce((a, x) => a + x.len, 0);
+const AIR = 0.07; // least space between two characters
+
+const sizeIn = (list, w, h, max) => Math.min(max, w, h / (lengthOf(list) + AIR * (list.length - 1)));
+
+// Drops the end of a line until it can be set at `min`: whole Latin words first, then characters, with dots.
+function shorten(list, tail, w, h, min) {
+  let out = list;
+  for (let i = 0; i < 60 && out.length && sizeIn([...out, ...tail], w, h, 99) < min; i++) {
+    const body = out[out.length - 1].k === 'dots' ? out.slice(0, -1) : out;
+    const last = body[body.length - 1];
+    const words = last.k === 'lie' ? last.t.split(' ') : [];
+    if (words.length > 1) out = [...body.slice(0, -1), lying(words.slice(0, -1).join(' '))];
+    else if (last.k === 'lie' && last.t.length > 4) out = [...body.slice(0, -1), lying(last.t.slice(0, -1)), DOTS];
+    else if (body.length > 1) out = [...body.slice(0, -1), DOTS];
+    else break;
+  }
+  return out;
+}
+
+// One upright line in the box; `fixed` ({ gap, top }) when it stands beside another one. → { parts, size }
+function setLine(list, x, y, w, h, max, fixed) {
+  const n = list.length;
+  if (!n) return { parts: [], size: max };
+  const len = lengthOf(list);
+  const size = fixed ? max : sizeIn(list, w, h, max);
+  const gap = fixed ? fixed.gap : n > 1 ? Math.min(size * (n > 4 ? 0.26 : n > 3 ? 0.42 : n > 2 ? 0.6 : 0.85), (h - len * size) / (n - 1)) : 0; // few characters stand further apart
+  const cx = x + w / 2;
+  let top = fixed ? fixed.top : y + (h - len * size - gap * (n - 1)) / 2;
+  const parts = list.map((p) => {
+    const cy = top + (p.len * size) / 2;
+    top += p.len * size + gap;
+    if (p.k === 'han') return { str: p.t, x: cx - size / 2, y: cy, size };
+    if (p.k === 'dots') return { bent: { cmds: [], ends: [], dots: [-1, 0, 1].map((i) => [cx, cy + i * size * 0.24]) }, cap: size * 0.7 };
+    if (p.k === 'day') { // "13天" in one row
+      const u = tubes.units(p.t);
+      const s = Math.min(size * 0.92, w / ((u / 100) * CAP + 1.16));
+      const cap = s * CAP;
+      const all = (u / 100) * cap + s * 1.16;
+      return [{ bent: tubes.bend(p.t, (a, b) => [cx - all / 2 + (a / 100) * cap, cy + (b / 100 - 0.5) * cap]), cap }, { str: '天', x: cx + all / 2 - s, y: cy, size: s }];
+    }
+    const u = tubes.units(p.t);
+    if (p.k === 'lie') {
+      const cap = Math.min(size * CAP, w * 0.72);
+      return { bent: tubes.bend(p.t, (a, b) => [cx + (0.5 - b / 100) * cap, cy + ((a - u / 2) / 100) * cap]), cap };
+    }
+    const cap = Math.min(size * (p.k === 'up' ? 0.70 : CAP), u ? ((w - 1) * 100) / u : 99);
+    return { bent: tubes.bend(p.t, (a, b) => [cx + ((a - u / 2) / 100) * cap, cy + (b / 100 - 0.5) * cap]), cap };
+  });
+  return { parts: parts.reduce((a, p) => a.concat(p), []), size };
+}
+
+/**
+ * A text on an upright sign: one line, or two (right one first) when it is long. `day` ("13天", "明天")
+ * comes last; there it may stand side by side to save room.
+ */
+function setDown(text, box, max, o = {}) {
+  const { x, y, w, h } = box;
+  let list = down(text, o.one);
+  const tail = down(o.day || '');
+  if (list.length + tail.length > 6 && /^\d+天$/.test(o.day || '')) tail.splice(0, tail.length, { k: 'day', t: parseInt(o.day, 10).toString(), len: 0.86 });
+  const min = o.min || 9.4;
+  if (o.one || lengthOf(list) + lengthOf(tail) <= 8.6) return setLine([...shorten(list, tail, w, h, min), ...tail], x, y, w, h, max);
+  // Two lines: "計算機概論/計算機程式" breaks at the slash, others in the middle.
+  const part = String(text).split(/\s*[/、・＋]\s*|\s+/).filter(Boolean);
+  let two = null;
+  for (let k = 1; k < part.length; k++) {
+    const q = [down(part.slice(0, k).join(' ')), down(part.slice(k).join(' '))];
+    const long = Math.max(lengthOf(q[0]), lengthOf(q[1]));
+    if (long <= 8.2 && (!two || long < two.long)) two = { q, long };
+  }
+  if (!two) {
+    list = shorten(list, [], w, h * 2, 15.4);
+    if (list.length === 1) return setLine(shorten(list, [], w, h, 13), x, y, w, h, max);
+    let k = 1;
+    while (k < list.length - 1 && lengthOf(list.slice(0, k)) < lengthOf(list) / 2 - 0.01) k += 1;
+    two = { q: [list.slice(0, k), list.slice(k)] };
+  }
+  const long = Math.max(...two.q.map((q) => lengthOf(q) + AIR * (q.length - 1)));
+  const cw = (w - 1.5) / 2;
+  const size = Math.min(cw, h / long, max);
+  // Both columns start at the same height and keep the same distance between characters.
+  const gap = Math.min(size * 0.62, ...two.q.filter((q) => q.length > 1).map((q) => (h - lengthOf(q) * size) / (q.length - 1)));
+  const top = y + (h - Math.max(...two.q.map((q) => lengthOf(q) * size + (q.length - 1) * gap))) / 2;
+  const set = (q, left) => setLine(q, left, y, cw, h, size, { gap, top });
+  return { parts: [...set(two.q[0], x + w - cw).parts, ...set(two.q[1], x).parts], size };
+}
+
+// The pieces of a line across: runs of tube letters, runs of everything else.
+function runs(str) {
+  const out = [];
+  for (const ch of String(str)) {
+    const last = out[out.length - 1];
+    const tube = ch === ' ' ? (last ? last.tube : false) : tubes.isTube(ch);
+    if (last && last.tube === tube) last.t += ch;
+    else out.push({ tube, t: ch });
+  }
+  for (const r of out) { r.after = /\s$/.test(r.t); r.t = r.t.trim(); }
+  return out.filter((r) => r.t);
+}
+const hanWidth = (t) => [...t].reduce((a, ch) => a + (ch === ' ' ? 0.28 : ch.codePointAt(0) >= 0x2e80 || ch === '…' ? 1 : 0.56), 0);
+const JOIN = 0.17; // between a character and a number
+const across = (list) => list.reduce((a, r, i) => a + (r.tube ? (tubes.units(r.t) / 100) * CAP : hanWidth(r.t)) + (i < list.length - 1 ? (r.after ? 0.34 : JOIN) : 0), 0);
+
+/** A text on a wide sign, centred, shrunk to fit; below `min` it is cut instead, but never its `tail` ("13天"). → { parts, size } */
+function setAcross(text, box, max, min = 9, tail = '') {
+  const { x, y, w, h } = box;
+  const whole = (t) => runs(tail ? `${t} ${tail}` : t);
+  let s = String(text);
+  while (across(whole(s)) * min > w && [...s].length > 2) s = `${[...s.replace(/…$/, '')].slice(0, -1).join('').trim()}…`;
+  const list = whole(s);
+  const total = across(list) || 1;
+  const size = Math.min(max, w / total, h);
+  const cy = y + h / 2;
+  let left = x + (w - total * size) / 2;
+  const parts = list.map((r, i) => {
+    const from = left;
+    left += ((r.tube ? (tubes.units(r.t) / 100) * CAP : hanWidth(r.t)) + (i < list.length - 1 ? (r.after ? 0.34 : JOIN) : 0)) * size;
+    const cap = size * CAP;
+    return r.tube ? { bent: tubes.bend(r.t, (a, b) => [from + (a / 100) * cap, cy + (b / 100 - 0.5) * cap]), cap } : { str: r.t, x: from, y: cy, size };
+  });
+  return { parts, size };
+}
+
+/** The big one: "09:10" in tubes, "56" with a small "天" beside it, "明天" in characters. */
+function setTime(big, unit, box, cap) {
+  const { x, y, w, h } = box;
+  const cy = y + h / 2;
+  if (![...String(big)].every(tubes.isTube)) return setAcross(`${big}${unit || ''}`, box, cap * 1.18, 12);
+  const u = tubes.units(big);
+  const side = unit ? cap * 0.86 : 0; // room for the unit: a gap and the character
+  const c = Math.min(cap, (w - 7) / (u / 100 + side / cap));
+  const left = x + w / 2 - ((u / 100) * c + (side * c) / cap) / 2;
+  const parts = [{ bent: tubes.bend(big, (a, b) => [left + (a / 100) * c, cy + (b / 100 - 0.5) * c]), cap: c }];
+  if (unit) { const s = c * 0.62; parts.push({ str: unit, x: left + (u / 100) * c + c * 0.24, y: cy + c * 0.5 - s * 0.47, size: s }); }
+  return { parts, size: c };
+}
+
+module.exports = { wordsOf, whenOf, spare, down, setDown, setAcross, setTime, CAP, brief };
+}, {"../../lib/time":"src/lib/time.js","./shorten":"src/widget/styles/shorten.js","./neon-tubes":"src/widget/styles/neon-tubes.js"}],
+
+"src/widget/styles/neon-tubes.js": [function (module, exports, require) {
+'use strict';
+// Letters bent from one glass tube each, for 雨夜霓虹: centre lines on a grid whose capitals are 100 units
+// high (baseline at 100), drawn by hand for this widget. D is a dot. Chinese characters come from the
+// phone's own font; numbers, room codes and Latin words are drawn with these. Pure, except for draw().
+
+const GLYPHS = { // width, path
+  0: [58, 'M29 0C46 0 58 10 58 32L58 68C58 90 46 100 29 100C12 100 0 90 0 68L0 32C0 10 12 0 29 0Z'],
+  1: [23, 'M1 22L15 7C19 3 23 3 23 10L23 100'],
+  2: [58, 'M2 27C3 9 14 0 29 0C46 0 56 11 56 27C56 39 50 47 40 57L7 90C1 96 2 100 9 100L58 100'],
+  3: [57, 'M3 20C7 7 16 0 28 0C43 0 53 10 53 24C53 38 43 47 30 47L22 47M30 47C46 47 57 57 57 73C57 90 45 100 29 100C14 100 4 92 1 78'],
+  4: [60, 'M45 100L45 7C45 0 41 -1 37 5L4 60C0 67 1 72 8 72L60 72'],
+  5: [57, 'M53 0L16 0C11 0 9 2 8 7L5 42C5 48 8 48 11 46C16 42 22 40 29 40C46 40 57 52 57 69C57 88 45 100 28 100C14 100 5 93 1 80'],
+  6: [57, 'M50 9C45 3 39 0 31 0C11 0 1 17 1 52L1 68C1 88 12 100 29 100C46 100 57 88 57 70C57 52 46 41 30 41C14 41 2 52 1 68'],
+  7: [57, 'M1 0L49 0C56 0 58 4 55 10L19 100'],
+  8: [58, 'M29 46C14 46 5 36 5 23C5 9 15 0 29 0C43 0 53 9 53 23C53 36 44 46 29 46C12 46 1 57 1 73C1 89 12 100 29 100C46 100 57 89 57 73C57 57 46 46 29 46Z'],
+  9: [58, 'M8 91C13 97 19 100 27 100C47 100 57 83 57 48L57 32C57 12 46 0 29 0C12 0 1 12 1 30C1 48 12 59 28 59C44 59 56 48 57 32'],
+  ':': [8, 'D4 32D4 74'], '.': [6, 'D3 97'], '/': [36, 'M0 106L36 -6'], '-': [34, 'M0 54L34 54'], '–': [40, 'M0 54L40 54'], '+': [44, 'M0 54L44 54M22 32L22 76'], '=': [44, 'M0 42L44 42M0 66L44 66'],
+  '°': [22, 'M11 0C18 0 22 5 22 11C22 17 18 22 11 22C4 22 0 17 0 11C0 5 4 0 11 0Z'], '%': [66, 'M56 0L10 100M12 0C19 0 24 6 24 14C24 22 19 28 12 28C5 28 0 22 0 14C0 6 5 0 12 0ZM54 72C61 72 66 78 66 86C66 94 61 100 54 100C47 100 42 94 42 86C42 78 47 72 54 72Z'],
+  '!': [6, 'M3 0L3 68D3 97'], '?': [52, 'M1 24C4 8 13 0 26 0C42 0 51 10 51 24C51 42 27 44 27 68D27 97'], ',': [8, 'M6 92L1 114'], '\'': [4, 'M2 0L2 22'], '(': [18, 'M18 -8C2 22 2 78 18 108'], ')': [18, 'M0 -8C16 22 16 78 0 108'],
+  A: [58, 'M0 100L25 5C27 -1 31 -1 33 5L58 100M10 66L48 66'], B: [54, 'M6 0L26 0C41 0 49 9 49 23C49 37 40 46 26 46L0 46M26 46C44 46 54 56 54 73C54 90 43 100 26 100L6 100Q0 100 0 94L0 6Q0 0 6 0'],
+  C: [54, 'M54 22C50 8 41 0 29 0C11 0 0 18 0 50C0 82 11 100 29 100C41 100 50 92 54 78'], D: [56, 'M6 0L22 0C44 0 56 18 56 50C56 82 44 100 22 100L6 100Q0 100 0 94L0 6Q0 0 6 0Z'],
+  E: [47, 'M47 0L6 0Q0 0 0 6L0 94Q0 100 6 100L47 100M0 49L41 49'], F: [46, 'M46 0L6 0Q0 0 0 6L0 100M0 50L40 50'], G: [55, 'M54 22C50 8 41 0 29 0C11 0 0 18 0 50C0 82 11 100 29 100C45 100 55 88 55 70L55 59Q55 55 51 55L34 55'],
+  H: [54, 'M0 0L0 100M54 0L54 100M0 49L54 49'], I: [4, 'M2 0L2 100'], J: [38, 'M38 0L38 72C38 90 31 100 18 100C8 100 2 93 0 82'], K: [52, 'M0 0L0 100M50 0L0 58M17 40L52 100'], L: [44, 'M0 0L0 94Q0 100 6 100L44 100'],
+  M: [66, 'M0 100L0 5C0 -1 4 -1 6 4L31 58Q33 63 35 58L60 4C62 -1 66 -1 66 5L66 100'], N: [54, 'M0 100L0 5C0 -1 4 -1 7 4L47 96C50 101 54 101 54 95L54 0'], O: [58, 'M29 0C47 0 58 18 58 50C58 82 47 100 29 100C11 100 0 82 0 50C0 18 11 0 29 0Z'],
+  P: [52, 'M0 100L0 6Q0 0 6 0L27 0C43 0 52 11 52 28C52 45 43 56 27 56L0 56'], Q: [58, 'M29 0C47 0 58 18 58 50C58 82 47 100 29 100C11 100 0 82 0 50C0 18 11 0 29 0ZM36 76L58 104'], R: [54, 'M0 100L0 6Q0 0 6 0L27 0C43 0 52 10 52 27C52 44 43 54 27 54L0 54M29 54L54 100'],
+  S: [54, 'M50 20C46 7 38 0 27 0C12 0 3 10 3 24C3 39 13 44 28 49C44 54 54 60 54 76C54 91 43 100 28 100C13 100 4 92 0 78'], T: [52, 'M0 0L52 0M26 0L26 100'], U: [54, 'M0 0L0 66C0 88 10 100 27 100C44 100 54 88 54 66L54 0'],
+  V: [56, 'M0 0L25 96Q28 102 31 96L56 0'], W: [84, 'M0 0L19 95Q21 101 23 95L40 22Q42 16 44 22L61 95Q63 101 65 95L84 0'], X: [54, 'M0 0L54 100M54 0L0 100'], Y: [54, 'M0 0L27 52L54 0M27 52L27 100'], Z: [54, 'M2 0L48 0C54 0 55 4 51 9L4 91C0 96 1 100 7 100L54 100'],
+  a: [40, 'M40 34L40 100M40 66C40 46 32 32 20 32C8 32 0 46 0 66C0 86 8 100 20 100C32 100 40 86 40 66'], b: [42, 'M0 0L0 100M0 66C0 46 9 32 21 32C34 32 42 46 42 66C42 86 34 100 21 100C9 100 0 86 0 66'], c: [40, 'M40 46C37 37 31 32 22 32C8 32 0 46 0 66C0 86 8 100 22 100C31 100 37 95 40 86'],
+  d: [42, 'M42 0L42 100M42 66C42 46 33 32 21 32C8 32 0 46 0 66C0 86 8 100 21 100C33 100 42 86 42 66'], e: [42, 'M0 65L42 65C42 44 35 32 21 32C8 32 0 46 0 66C0 87 8 100 22 100C31 100 37 95 41 87'], f: [30, 'M30 1C17 -2 12 6 12 18L12 100M0 34L27 34'],
+  g: [42, 'M42 32L42 102C42 117 34 125 21 125C12 125 5 121 2 113M42 66C42 46 33 32 21 32C8 32 0 46 0 66C0 86 8 99 21 99C33 99 42 86 42 66'], h: [40, 'M0 0L0 100M0 62C1 42 10 32 21 32C33 32 40 40 40 55L40 100'], i: [4, 'M2 34L2 100D2 9'], j: [12, 'M10 34L10 108C10 120 5 125 -4 125D10 9'],
+  k: [38, 'M0 0L0 100M36 34L0 72M12 60L38 100'], l: [4, 'M2 0L2 100'], m: [64, 'M0 34L0 100M0 58C1 41 8 32 17 32C27 32 32 40 32 54L32 100M32 58C33 41 40 32 49 32C59 32 64 40 64 54L64 100'], n: [40, 'M0 34L0 100M0 62C1 42 10 32 21 32C33 32 40 40 40 55L40 100'],
+  o: [43, 'M21 32C34 32 43 46 43 66C43 86 34 100 21 100C8 100 0 86 0 66C0 46 8 32 21 32Z'], p: [42, 'M0 34L0 125M0 66C0 46 9 32 21 32C34 32 42 46 42 66C42 86 34 100 21 100C9 100 0 86 0 66'], q: [42, 'M42 34L42 125M42 66C42 46 33 32 21 32C8 32 0 46 0 66C0 86 8 100 21 100C33 100 42 86 42 66'], r: [25, 'M0 34L0 100M0 62C1 42 10 32 25 33'],
+  s: [38, 'M36 44C33 36 27 32 19 32C8 32 2 38 2 48C2 59 10 62 20 65C31 68 38 72 38 82C38 93 30 100 19 100C9 100 2 95 0 86'], t: [30, 'M13 12L13 82C13 95 18 101 30 99M0 34L28 34'], u: [40, 'M0 34L0 77C0 92 7 100 19 100C31 100 40 90 40 72M40 34L40 100'], v: [42, 'M0 34L19 96Q21 101 23 96L42 34'],
+  w: [62, 'M0 34L14 95Q16 101 18 95L29 48Q31 43 33 48L44 95Q46 101 48 95L62 34'], x: [40, 'M0 34L40 100M40 34L0 100'], y: [42, 'M0 34L20 96M42 34L18 112C15 121 9 126 0 124'], z: [40, 'M1 34L35 34C40 34 41 37 38 41L3 93C0 97 1 100 6 100L40 100'],
+};
+const GAP = 30; // between the lines of neighbouring letters
+const SPACE = 34;
+
+const parsed = new Map();
+function commands(ch) {
+  if (!parsed.has(ch)) parsed.set(ch, (GLYPHS[ch][1].match(/[MLCQZD][^MLCQZD]*/g) || []).map((s) => [s[0], ...(s.slice(1).match(/-?\d+/g) || []).map(Number)]));
+  return parsed.get(ch);
+}
+const isTube = (ch) => Object.prototype.hasOwnProperty.call(GLYPHS, ch);
+
+// Width in units, from the first line's middle to the last one's.
+function units(str) {
+  let w = 0;
+  let n = 0;
+  for (const ch of str) {
+    if (ch === ' ') w += SPACE;
+    else if (isTube(ch)) { w += GLYPHS[ch][0] + (n ? GAP : 0); n += 1; }
+  }
+  return w;
+}
+
+/** Bends `str`; at(x, y) turns units into points. → { cmds, ends: [[end, the point before it]], dots } */
+function bend(str, at) {
+  const out = { cmds: [], ends: [], dots: [] };
+  let x = 0;
+  let n = 0;
+  for (const ch of str) {
+    if (ch === ' ') { x += SPACE; continue; }
+    if (!isTube(ch)) continue;
+    if (n) x += GAP;
+    let s = null; // the open line: { first, second, before, last }
+    const close = (open) => { if (s && s.second && open) out.ends.push([s.first, s.second], [s.last, s.before]); s = null; };
+    for (const [k, ...a] of commands(ch)) {
+      if (k === 'D') { out.dots.push(at(x + a[0], a[1])); continue; }
+      if (k === 'Z') { out.cmds.push(['Z']); close(false); continue; }
+      const p = [];
+      for (let i = 0; i < a.length; i += 2) p.push(at(x + a[i], a[i + 1]));
+      if (k === 'M') { close(true); s = { first: p[0], second: null, before: p[0], last: p[0] }; } else {
+        if (!s.second) s.second = p[0];
+        s.before = p.length > 1 ? p[p.length - 2] : s.last;
+        s.last = p[p.length - 1];
+      }
+      out.cmds.push([k, ...p.reduce((q, [u, v]) => q.concat(u, v), [])]);
+    }
+    close(true);
+    x += GLYPHS[ch][0];
+    n += 1;
+  }
+  return out;
+}
+
+// DrawContext ends every line flat, so the round ends are half discs of their own. `back`: overlap with
+// the line, for opaque colours; without it two half-transparent parts would add up.
+function ends(list, dots, r, back) {
+  const cmds = [];
+  const half = (x, y, dx, dy, q) => {
+    const [nx, ny, k] = [-dy * q, dx * q, 0.5523];
+    const [ex, ey] = [dx * q, dy * q];
+    const [bx, by] = [dx * back, dy * back];
+    cmds.push(['M', x + nx - bx, y + ny - by], ['L', x + nx, y + ny], ['C', x + nx + ex * k, y + ny + ey * k, x + ex + nx * k, y + ey + ny * k, x + ex, y + ey], ['C', x + ex - nx * k, y + ey - ny * k, x - nx + ex * k, y - ny + ey * k, x - nx, y - ny], ['L', x - nx - bx, y - ny - by], ['Z']);
+  };
+  for (const [[x, y], [px, py]] of list) {
+    const d = Math.hypot(x - px, y - py) || 1;
+    half(x, y, (x - px) / d, (y - py) / d, r);
+  }
+  for (const [x, y] of dots) { half(x, y, 1, 0, r * 1.18); half(x, y, -1, 0, r * 1.18); }
+  return cmds;
+}
+
+/** One coat of light: the whole word as one line of this width, round at its ends. */
+function draw(cv, bent, width, color, opaque) {
+  if (bent.cmds.length) cv.line(bent.cmds, color, width);
+  const caps = ends(bent.ends, bent.dots, width / 2, opaque ? 0.3 : 0);
+  if (caps.length) cv.fill(caps, color);
+}
+
+module.exports = { GLYPHS, GAP, SPACE, isTube, units, bend, draw };
+}, {}],
+
 "src/widget/styles/neon.js": [function (module, exports, require) {
 'use strict';
-// Placeholder until this style is finished.
-const bento = require('./bento');
+// 雨夜霓虹: a wet street at night (scripts/art/neon.py) whose neon signs are empty; what stands on them is
+// today's. The words are drawn on the picture, so they sit on their signs on every phone; only the
+// countdown is native, in a box placed over its panel.
 
-module.exports = { art: bento.art, skin: bento.skin, render: bento.render };
-}, {"./bento":"src/widget/styles/bento.js"}],
+const { createCanvas } = require('../draw');
+const { addBar } = require('../bar');
+const { variantOf } = require('./shorten');
+const tubes = require('./neon-tubes');
+const { wordsOf, setDown, setAcross, setTime } = require('./neon-signs');
+const BOARDS = require('./neon-boards.json');
+
+const W = 352;
+const H = 351;
+const BAR = { h: 28, side: 16, bottom: 12 };
+
+// What burns in a tube: the light around it, the coloured glass, the white-hot middle.
+const HUES = {
+  red: ['#FF1744', '#FF4F6E', '#FFF1F3'], pink: ['#FF2FB0', '#FF6CC8', '#FFF0FA'], cyan: ['#00D8F0', '#45E6F8', '#EEFEFF'], yellow: ['#FFAE00', '#FFC637', '#FFFAE6'], green: ['#14F08A', '#52F5AA', '#EEFFF7'],
+  orange: ['#FF5A1F', '#FF8A54', '#FFF4EC'], blue: ['#5C8DFF', '#8CAEFF', '#F3F7FF'], teal: ['#00E5B8', '#4CF2D0', '#EDFFFA'], violet: ['#A24DFF', '#BE86FF', '#F9F2FF'], white: ['#CFE0FF', '#E2ECFF', '#FFFFFF'], amber: ['#FF9A1F', '#FFB347', '#FFE9C2'],
+};
+
+// Per picture: colours of the opened pages, and of the street while the picture isn't on the phone yet.
+const LOOKS = {
+  alley: { sky: ['#0A0820', '#2B1448', '#0B0716'], page: ['#0B0820', '#1D0F3A', '#0A0616'], tint: '#FF6EC8', accent: '#4FE3F2', horizon: 226, vanish: 176 },
+  roof: { sky: ['#10082A', '#7E2C86', '#0D0616'], page: ['#130929', '#3B1452', '#0D0620'], tint: '#FF62BC', accent: '#62D6FF', horizon: 236, vanish: 176 },
+  harbour: { sky: ['#03121A', '#0E4049', '#031015'], page: ['#03131A', '#0B343B', '#041015'], tint: '#35E3C6', accent: '#FFA24C', horizon: 238, vanish: 176 },
+};
+const ORDER = ['alley', 'harbour', 'roof'];
+const boardOf = (env) => ORDER[variantOf(env, ORDER.length)];
+
+// ---------------------------------------------------------------- light
+
+const ring = (n, r) => Array.from({ length: n }, (_, i) => [r * Math.cos((i / n) * 2 * Math.PI), r * Math.sin((i / n) * 2 * Math.PI)]);
+const glassOf = (cap) => 0.9 + 0.135 * cap; // how thick the tube is
+const coreOf = (cap) => 0.5 + 0.066 * cap;
+const spreadOf = (cap) => 2.1 + 0.2 * cap; // how far its light reaches
+
+const COATS = [[2.5, 0.055], [1.65, 0.085], [1, 0.13], [0.48, 0.2]];
+const MANY = [[2.9, 0.026], [2.45, 0.032], [2.05, 0.038], [1.7, 0.045], [1.38, 0.053], [1.08, 0.062], [0.8, 0.075], [0.54, 0.09], [0.3, 0.12]]; // large letters show every step
+/**
+ * Lights up what neon-signs.js has set. DrawContext can't blur: the glow of a tube is a few wide, faint
+ * coats under it, that of a character a few faint copies around it. `fine` 2, 1, 0: how many copies.
+ */
+function light(cv, ui, parts, hue, fine = 1) {
+  const { c } = ui;
+  const [glow, glass, core] = HUES[hue];
+  const write = (p, dx, dy, color) => cv.text(p.str, p.x + dx, p.y + dy - p.size * 0.68, { size: p.size, color, weight: 'semibold', w: p.size * (p.str.length + 1) });
+  const copies = [[8, 0, 0], [8, 8, 0], [10, 12, 12]][fine];
+  for (const p of parts) {
+    const far = spreadOf(p.cap || p.size * 0.74);
+    if (p.bent) for (const [k, a] of p.cap > 24 ? MANY : COATS) tubes.draw(cv, p.bent, glassOf(p.cap) + far * k, c(glow, a));
+    else [[0.62, copies[2], 0.05], [0.36, copies[1], 0.1], [0.19, copies[0], 0.2]].forEach(([k, n, a]) => { for (const [dx, dy] of ring(n, far * k)) write(p, dx, dy, c(glow, a)); });
+  }
+  for (const p of parts) {
+    if (p.bent) tubes.draw(cv, p.bent, glassOf(p.cap), c(glass), true);
+    else for (const [dx, dy] of ring(p.size > 17 ? 8 : 6, 0.24 + p.size * 0.017)) write(p, dx, dy, c(glass, 0.62));
+  }
+  for (const p of parts) {
+    if (p.bent) { tubes.draw(cv, p.bent, coreOf(p.cap) * 1.5, c(core, 0.5), true); tubes.draw(cv, p.bent, coreOf(p.cap), c(core), true); } else write(p, 0, 0, c(core));
+  }
+}
+
+const frame = (x, y, w, h, r) => [['M', x + r, y], ['L', x + w - r, y], ['Q', x + w, y, x + w, y + r], ['L', x + w, y + h - r], ['Q', x + w, y + h, x + w - r, y + h], ['L', x + r, y + h], ['Q', x, y + h, x, y + h - r], ['L', x, y + r], ['Q', x, y, x + r, y], ['Z']];
+const mix = (a, b, t) => `#${[1, 3, 5].map((i) => Math.round(parseInt(a.slice(i, i + 2), 16) * (1 - t) + parseInt(b.slice(i, i + 2), 16) * t).toString(16).padStart(2, '0')).join('')}`;
+
+// The street without its picture: night, two rows of houses, the signs and their light on the wet road.
+function street(cv, ui, look, signs) {
+  const { c } = ui;
+  const hz = look.horizon;
+  const N = 36;
+  for (let i = 0; i < N; i++) { const y = (H / N) * (i + 0.5); cv.rect(0, (H / N) * i, W, H / N + 1, c(y < hz ? mix(look.sky[0], look.sky[1], (y / hz) ** 1.6) : mix(look.sky[1], look.sky[2], Math.min(1, ((y - hz) / (H - hz)) * 1.7)))); }
+  const v = look.vanish;
+  for (const s of [-1, 1]) cv.fill([['M', v + s * 200, -40], ['L', v + s * 34, hz - 66], ['L', v + s * 34, hz + 8], ['L', v + s * 200, hz + 100], ['Z']], c('#05030C', 0.5));
+  // On the road each sign leaves a streak of light, broken by the rain.
+  Object.values(signs).filter((s) => s.hue !== 'amber').sort((a, b) => b.w - a.w).slice(0, 5).forEach((s, i) => {
+    for (let k = 0; k < 12; k++) {
+      const wide = (26 + s.w * 0.24) * (1 - Math.abs(k - 5) / 11) * (0.72 + 0.28 * Math.sin(k * 2.3 + i * 1.7));
+      const y = hz + 30 + i * 1.3 + k * 6.1;
+      cv.round(s.x + s.w / 2 - wide / 2 + 3 * Math.sin(k * 1.9 + i), y, wide, 3.1, 1.5, c(HUES[s.hue][0], 0.2 * (1 - Math.abs(k - 4) / 11)));
+    }
+  });
+  for (const s of Object.values(signs)) {
+    cv.round(s.x, s.y, s.w, s.h, 7, c('#0B0814', 0.94));
+    cv.round(s.x + 4, s.y + 4, s.w - 8, s.h - 8, 5, c(HUES[s.hue][0], s.hue === 'amber' ? 0.05 : 0.1));
+    const path = { cmds: frame(s.x + 2.5, s.y + 2.5, s.w - 5, s.h - 5, Math.min(5, s.h * 0.24)), ends: [], dots: [] };
+    if (s.hue === 'amber') tubes.draw(cv, path, 0.8, c(HUES.amber[0], 0.5));
+    else { for (const [k, a] of [[9, 0.06], [5.5, 0.1], [3, 0.18]]) tubes.draw(cv, path, k, c(HUES[s.hue][0], a)); tubes.draw(cv, path, 1.7, c(HUES[s.hue][1])); tubes.draw(cv, path, 0.7, c(HUES[s.hue][2])); }
+  }
+}
+
+const inset = (s, dx, dy = dx) => ({ x: s.x + dx, y: s.y + dy, w: s.w - dx * 2, h: s.h - dy * 2 });
+
+function writeSigns(cv, ui, signs, say) {
+  const put = (role, set, fine, hue) => light(cv, ui, set.parts, hue || signs[role].hue, fine);
+  const time = setTime(say.time.big, say.time.unit, inset(signs.time, 11, 7), signs.time.cap || 41);
+  put('time', time, 2);
+  const long = [...say.name.text].length;
+  if (signs.name.v) put('name', setDown(say.name.text, inset(signs.name, 6, 8), signs.name.size || (long > 4 ? 24 : 27)), long > 8 ? 0 : long > 5 ? 1 : 2);
+  else put('name', setAcross(say.name.text, inset(signs.name, 9, 5), signs.name.size || 22, 11), long > 8 ? 0 : long > 5 ? 1 : 2);
+  if (signs.type.v) put('type', setDown(say.type.text, inset(signs.type, 6, 8), signs.type.size || 22, { one: true, min: 11.5 }), say.type.text.length > 4 ? 1 : 2);
+  else put('type', setAcross(say.type.text, inset(signs.type, 7, 4), signs.type.size || 15), 1);
+  put('room', setAcross(say.room.text, inset(signs.room, 8, 5), signs.room.size || 16), 1);
+  const [a, b] = say.weather.lines;
+  const box = inset(signs.weather, 7, 5);
+  put('weather', setAcross(a, { ...box, h: box.h * 0.54 }, 14.5, 7), 1);
+  put('weather', setAcross(b, { ...box, y: box.y + box.h * 0.56, h: box.h * 0.44 }, 11, 7), 0, say.weather.need ? 'yellow' : null);
+  for (const r of ['item1', 'item2']) {
+    if (signs[r].v) put(r, setDown(say[r].name, inset(signs[r], 4.5, 5.5), signs[r].size || 16, { day: say[r].when, one: true, min: 9.4 }), 0);
+    else put(r, setAcross(say[r].wide, inset(signs[r], 7, 4), signs[r].size || 14, 9.4, say[r].when), 0);
+  }
+}
+
+// ---------------------------------------------------------------- widget
+
+const barLook = (look) => ({ bg: ['#0B0818', 0.76], fg: '#FFE9F7', onBg: look.tint, onFg: '#160A1E', r: 9, border: [look.tint, 0.5] });
+// The buttons get the thin outline of a sign; bar.js has no option for that.
+const rimmed = (ui, color) => ({ ...ui, row: (parent, o) => ui.row(parent, o && o.bg && o.r ? { ...o, border: color, bw: 1 } : o) });
+
+function skin(ui, env) {
+  const { c } = ui;
+  const look = LOOKS[boardOf(env)];
+  return {
+    gradient: ui.gradient([[0, c(look.page[0])], [0.5, c(look.page[1])], [1, c(look.page[2])]]), card: c(look.tint, 0.09), text: c('#FFF4FB'), sec: c('#F6DDF2', 0.8), ter: c('#F6DDF2', 0.56),
+    accent: c(look.accent), r: 12, border: c(look.tint, 0.3), bw: 1, bar: barLook(look),
+  };
+}
+
+// Invisible fields over the signs. Rows share the height left over by the countdown and the buttons, so
+// they grow with the picture on a larger phone; across, everything keeps its distance from the middle.
+const EDGE = 26;
+function fields(ui, w, signs, say, env, y0, y1, n) {
+  const roles = Object.keys(signs).filter((r) => r !== 'led');
+  for (let i = 0; i < n; i++) {
+    const [top, bottom] = [y0 + ((y1 - y0) / n) * i, y0 + ((y1 - y0) / n) * (i + 1)];
+    const at = (x) => roles.find((r) => { const s = signs[r]; return x > s.x - 5 && x < s.x + s.w + 5 && Math.min(bottom, s.y + s.h + 5) - Math.max(top, s.y - 5) > (bottom - top) * 0.36; }) || null;
+    const parts = [];
+    for (let x = EDGE; x < W - EDGE; x += 4) {
+      const r = at(x + 2);
+      const last = parts[parts.length - 1];
+      if (last && last.r === r) last.w += 4;
+      else parts.push({ r, w: 4 });
+    }
+    const line = ui.row(w);
+    ui.fill(line);
+    for (const p of parts) {
+      const s = ui.col(line, { w: p.w });
+      const q = p.r && say[p.r];
+      if (q) ui.tap(s, { url: q.url || env.link(q.tab) }, q.label);
+      ui.fill(s);
+    }
+    ui.fill(line);
+  }
+}
+
+function render(ui, f, env) {
+  const { c } = ui;
+  const id = boardOf(env);
+  const { file, signs, rows } = BOARDS[id];
+  const look = LOOKS[id];
+  const say = wordsOf(f, env.ctx);
+  const cv = createCanvas(ui, W, H, { opaque: true });
+  const picture = env.art[file];
+  if (picture) cv.image(picture, 0, 0, Math.round(W * cv.S) / cv.S, Math.round(H * cv.S) / cv.S);
+  else street(cv, ui, look, signs);
+  writeSigns(cv, ui, signs, say);
+
+  const w = new ui.sc.ListWidget();
+  w.backgroundColor = c(look.sky[2]);
+  w.backgroundImage = cv.done();
+  w.setPadding(0, 0, 0, 0);
+  const led = signs.led;
+  const floor = H - BAR.bottom - BAR.h;
+  fields(ui, w, signs, say, env, 0, led.y, rows[0]);
+
+  // The countdown on its panel.
+  const strip = ui.row(w, { h: led.h });
+  const off = Math.round((led.x + led.w / 2 - W / 2) * 2);
+  ui.fill(strip);
+  if (off > 0) ui.space(strip, off);
+  const box = ui.row(strip, { w: led.w, h: led.h, gap: 4 });
+  ui.tap(box, { url: say.led.url || env.link(say.led.tab) }, say.led.label);
+  const amber = c('#FFC065');
+  const o = { weight: 'semibold', shadow: { color: c('#FF8A00', 0.9), radius: 4 } };
+  ui.fill(box);
+  if (say.led.target) {
+    ui.timer(box, say.led.target, env.now, 13, amber, { ...o, design: 'Monospaced' });
+    ui.text(box, say.led.verb, 11.5, amber, o);
+  } else ui.text(box, say.led.text, 12.5, amber, { ...o, scale: 0.6 });
+  ui.fill(box);
+  if (off < 0) ui.space(strip, -off);
+  ui.fill(strip);
+
+  fields(ui, w, signs, say, env, led.y + led.h, floor, rows[1]);
+  const foot = ui.col(w, { pad: [0, BAR.side, BAR.bottom, BAR.side] });
+  addBar(rimmed(ui, c(look.tint, 0.5)), foot, env, barLook(look));
+  return w;
+}
+
+module.exports = { art: (f, env) => [BOARDS[boardOf(env)].file], skin, render, boardOf, ORDER, HUES, LOOKS };
+}, {"../draw":"src/widget/draw.js","../bar":"src/widget/bar.js","./shorten":"src/widget/styles/shorten.js","./neon-tubes":"src/widget/styles/neon-tubes.js","./neon-signs":"src/widget/styles/neon-signs.js","./neon-boards.json":"src/widget/styles/neon-boards.json"}],
 
 "src/widget/styles/night.js": [function (module, exports, require) {
 'use strict';
@@ -16544,7 +17125,7 @@ const toneOf = (color) => (['red', 'orange', 'blue', 'gray'].includes(color) ? c
 // top right), pixel = keep hard edges, y / zoom = which part is shown, fit = smaller, so that the lettering in
 // the festival pictures stays above the big number.
 const FEST = { fit: true };
-const SET = { orbit: { turn: true }, rpg: { pixel: true, y: 60 }, neon: { zoom: 1.35, y: 100 }, xmas: FEST, fire: FEST, spring: FEST, school: FEST };
+const SET = { orbit: { turn: true }, rpg: { pixel: true, y: 60 }, neon: { zoom: 2.7, y: 100 }, xmas: FEST, fire: FEST, spring: FEST, school: FEST };
 
 // The variant counter isn't passed on by main.js, but rotation.js tells which tap gives this style.
 function dayOf(name, ctx) {
@@ -16958,7 +17539,7 @@ function settingsModel(ctx, x, settings) {
   const src = ctx.cfg._sources || {};
   const builtin = Object.keys(src).filter((k) => src[k] === 'builtin');
   return {
-    dorm: dorm ? { id: dorm.id, list: Object.entries(campus.dorms || {}).map(([id, name]) => ({ id, name })) } : null,
+    dorm: dorm ? { id: dorm.id, chosen: dorm.chosen, list: Object.entries(campus.dorms || {}).map(([id, name]) => ({ id, name })) } : null,
     walk: Object.entries(campus.buildings || {}).map(([id, b]) => ({ id, name: b.name, code: (b.codes || [])[0] || id, min: walkMinutes(id, dorm, campus, settings), mine: mine.has(id) })).filter((b) => b.min != null).sort((a, b) => Number(b.mine) - Number(a.mine)),
     own: settings.walk || {}, off, switches: SWITCHES.map(([key, name, sub]) => ({ key, name, sub, on: off[key] !== true })),
     auto: off.autoStyle !== true, ticket: off.ticket !== true,
@@ -17102,6 +17683,9 @@ module.exports = function views(K, D) {
     if (!d) return [title('重點'), ['sorry', sorry('warn', '這一頁暫時畫不出來', '下拉重新抓一次資料', again)]];
     const gone = (id) => s.gone[id] > e.now;
     const out = [['hero', hero(m, gone(d.hero.id))], ['quick', quick(m)]];
+    // Asked right here until it is answered, instead of waiting to be found in the settings.
+    const ask = m.settings && m.settings.dorm && !m.settings.dorm.chosen && !s.dorm ? m.settings.dorm : null;
+    if (ask) out.push(['dorm', h`${head('你住哪？', '選了，出門時間和地圖才會準')}<div class="card"><div class="btns" style="margin-top:0">${ask.list.map((x) => h`<button class="btn" data-a="dorm" data-id="${x.id}">${x.name}</button>`)}</div></div>`]);
     if (d.error) out.push(['error', h`<div style="height:12px"></div>${sorry('warn', '讀不到行事曆', `${d.error}。到 iPhone 設定 → Scriptable，打開「行事曆」。`)}`]);
     for (const g of d.groups) {
       const list = g.items.filter((i) => !gone(i.id));

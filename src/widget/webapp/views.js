@@ -66,6 +66,9 @@ module.exports = function views(K, D) {
     if (!d) return [title('重點'), ['sorry', sorry('warn', '這一頁暫時畫不出來', '下拉重新抓一次資料', again)]];
     const gone = (id) => s.gone[id] > e.now;
     const out = [['hero', hero(m, gone(d.hero.id))], ['quick', quick(m)]];
+    // Asked right here until it is answered, instead of waiting to be found in the settings.
+    const ask = m.settings && m.settings.dorm && !m.settings.dorm.chosen && !s.dorm ? m.settings.dorm : null;
+    if (ask) out.push(['dorm', h`${head('你住哪？', '選了，出門時間和地圖才會準')}<div class="card"><div class="btns" style="margin-top:0">${ask.list.map((x) => h`<button class="btn" data-a="dorm" data-id="${x.id}">${x.name}</button>`)}</div></div>`]);
     if (d.error) out.push(['error', h`<div style="height:12px"></div>${sorry('warn', '讀不到行事曆', `${d.error}。到 iPhone 設定 → Scriptable，打開「行事曆」。`)}`]);
     for (const g of d.groups) {
       const list = g.items.filter((i) => !gone(i.id));
