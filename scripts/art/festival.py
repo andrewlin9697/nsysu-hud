@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """節日限定: the pictures of the four special days (art/fest-*.jpg), made with Blender and numpy.
 
-  pip install bpy numpy pillow          (Python 3.13: bpy 5.x)
+  pip install bpy numpy pillow shapely fonttools          (Python 3.13: bpy 5.x)
   FEST_FONTS=<folder with the .ttf files named in festival_kit.py>
   python scripts/art/festival.py xmas --pct 30                     a quick look: <work>/xmas.png
   python scripts/art/festival.py xmas --spp 96 --seed 1 --render   one pass at full size (several seeds are averaged)
