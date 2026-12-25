@@ -88,7 +88,7 @@ def harbour():
 def roof():
     """Day 2: a roof above the city under a magenta sky: steel tanks, a tin hut, the tall tower far away."""
     R = random.Random(5); V = View(lens=26, hx=176, hy=236, height=1.45); reset(); world((0.040, 0.010, 0.050)); M = materials(); P = Pile(); far = 9.6
-    sky(V, [(0.0, '#FF7AA8'), (0.30, '#F0559E'), (0.44, '#A8348E'), (0.66, '#4A1C6A'), (1.0, '#150A34')], 0.6)
+    sky(V, [(0.0, '#FF7AA8'), (0.30, '#F0559E'), (0.44, '#A8348E'), (0.66, '#4A1C6A'), (1.0, '#150A34')], 0.6, d=2800)
     # the city: further away means paler
     for d, n, lo, hi, wall, lit, pw in ((1500, 30, 206, 228, (128, 48, 112), 0.25, 0.75), (900, 26, 196, 226, (92, 34, 92), 0.30, 0.8), (460, 20, 186, 228, (54, 22, 66), 0.36, 0.85), (260, 13, 196, 236, (30, 13, 42), 0.40, 0.9)):
         x = -20.0

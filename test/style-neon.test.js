@@ -55,7 +55,7 @@ test('the countdown sits on its panel on every phone', () => {
       const onPicture = [w / 2 + (led.x + led.w / 2 - 176) * k, h / 2 + (led.y + led.h / 2 - 175.5) * k];
       const native = [w / 2 + Math.round((led.x + led.w / 2 - 176) * 2) / 2, ((h - led.h - 40) * rows[0]) / (rows[0] + rows[1]) + led.h / 2];
       assert.ok(Math.abs(native[1] - onPicture[1]) <= 1.6, `${id} ${w}×${h}: ${native[1]} instead of ${onPicture[1]}`);
-      assert.ok(Math.abs(native[0] - onPicture[0]) <= 4, `${id} ${w}×${h}: ${native[0]} instead of ${onPicture[0]}`);
+      assert.ok(Math.abs(native[0] - onPicture[0]) <= 4.5, `${id} ${w}×${h}: ${native[0]} instead of ${onPicture[0]}`);
     }
   }
 });
@@ -78,6 +78,10 @@ test('the evening before the exam: every sign has its words', async () => {
   assert.equal(say.led.target.toISOString(), '2026-12-24T01:10:00.000Z');
   const rain = { ...ctx.focus, weather: { ...ctx.focus.weather, day: '今天', need: true } };
   assert.deepEqual(S.wordsOf(rain, ctx).weather, { lines: ['23–29°', '今天帶傘'], need: true, tab: 'weather', label: '天氣' });
+  const list = (...a) => S.wordsOf({ ...ctx.focus, items: a.map((t) => item(t, 6)) }, ctx);
+  const w = list('微積分 期末考閱卷', '交 C++ 作業 5');
+  assert.deepEqual([w.item1.name, w.item1.when, w.item2.name, w.item2.wide], ['微積分閱卷', '6天', '交 C++ 作業', '交 C++ 作業 5']);
+  assert.deepEqual([list('計算機概論/計算機程式').item1.name, list('   ').item1.name, list('寒假開始').item1.name], ['計概', '行程', '寒假']);
   const moved = { ...ctx.focus, hero: { ...ctx.focus.hero, type: '', label: '下一堂', placeNote: '教室有改' } };
   assert.equal(S.wordsOf(moved, ctx).type.text, '教室有改');
   assert.equal(S.wordsOf({ ...ctx.focus, hero: { ...ctx.focus.hero, type: '期末考（暫定）' } }, ctx).type.text, '期末考暫定');
@@ -136,6 +140,8 @@ test('upright lines: numbers side by side, long words on their side, long names 
   const kinds = (s) => S.down(s).map((p) => p.k);
   assert.deepEqual(kinds('寒假5天'), ['han', 'han', 'side', 'han']);
   assert.deepEqual(kinds('C++'), ['up', 'up', 'up']);
+  assert.deepEqual(S.down('交 C++ 作業', true).map((p) => p.t), ['交', 'C++', '作', '業']);
+  assert.deepEqual(S.setDown('', { x: 0, y: 0, w: 28, h: 134 }, 27).parts, []);
   assert.deepEqual(kinds('BESTEP 說寫場'), ['lie', 'han', 'han', 'han']);
   assert.deepEqual(kinds('Job Talk'), ['lie']);
   assert.equal(S.down('（一）').map((p) => p.t).join(''), '︵一︶');

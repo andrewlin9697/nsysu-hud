@@ -29,7 +29,7 @@
   },
   "roof": {
     "file": "neon-roof-1.jpg",
-    "rows": [4, 7],
+    "rows": [5, 9],
     "signs": {
       "time": {"x": 20, "y": 24, "w": 216, "h": 76, "hue": "cyan", "cap": 50},
       "led": {"x": 67, "y": 105, "w": 122, "h": 20, "hue": "amber"},

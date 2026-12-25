@@ -80,20 +80,21 @@ function wordsOf(f, ctx) {
 
   const items = f.items.slice(0, 2).map((i) => {
     const w = whenOf(i, ctx.today);
-    const name = [5.2, 4.2].map((max) => {
-      const n = itemName(i, max, courses).replace(/^(寒假|暑假)開始$/, '$1');
-      return down(n).length > 5 ? n.split(/[/、]/)[0].trim() || n : n; // "計概/C++" → "計概"
-    }).find((n, k) => k === 1 || down(n).length + down(w).length <= 7);
-    return { name, when: w, url: i.url, tab: i.tab, label: i.title };
+    const short = (max) => itemName(i, max, courses).replace(/^(寒假|暑假)開始$/, '$1').trim() || '行程';
+    const name = [5.8, 4.3].map((max) => {
+      const n = short(max);
+      return down(n, true).length > 5 ? n.split(/[/、]/)[0].trim() || n : n; // "計概/C++" → "計概"
+    }).find((n, k) => k === 1 || down(n, true).length + down(w).length <= 7);
+    return { name, wide: short(6.6), when: w, url: i.url, tab: i.tab, label: i.title || '行程' };
   });
   while (items.length < 2) {
     const s = take();
-    items.push({ name: s ? s.down : f.md, when: '', url: s ? s.url : null, tab: s ? s.tab : 'agenda', label: s ? s.across : f.date });
+    items.push({ name: s ? s.down : f.md, wide: s ? s.across : f.date, when: '', url: s ? s.url : null, tab: s ? s.tab : 'agenda', label: s ? s.across : f.date });
   }
   return {
     time: { big: h.big, unit: h.unit, ...open },
     led: { target: h.target, verb: h.verb, text: under, ...open },
-    name: { text: h.name, ...open },
+    name: { text: String(h.name || '').trim() || h.label, ...open },
     type: { text: h.placeNote === '教室有改' ? '教室有改' : (h.type || h.label).replace(/[（(]([^（）()]*)[）)]/g, '$1'), ...open },
     room: { text: room, ...open, ...(spareRoom ? { url: spareRoom.url, tab: spareRoom.tab, label: spareRoom.across } : {}) },
     weather, item1: items[0], item2: items[1],
@@ -107,8 +108,8 @@ const UPRIGHT = { '（': '︵', '）': '︶', '(': '︵', ')': '︶', '「': '�
 const lying = (t) => ({ k: 'lie', t, len: (tubes.units(t) / 100) * CAP + 0.24 });
 const DOTS = { k: 'dots', t: '…', len: 0.6 };
 
-/** The pieces of an upright line. len: how much of the line each takes, in characters. */
-function down(str) {
+/** The pieces of an upright line. len: how much of the line each takes, in characters. tight: "C++" side by side too. */
+function down(str, tight) {
   const out = [];
   const runs = String(str).match(/[!-~–°]+(?: [!-~–°]+)*|…|[^\s!-~–°]/g) || [];
   runs.forEach((t) => {
@@ -116,7 +117,7 @@ function down(str) {
     else if (!/^[!-~–°]/.test(t)) out.push({ k: 'han', t: UPRIGHT[t] || t, len: 1 });
     else if (![...t].every((c) => c === ' ' || tubes.isTube(c))) out.push(...[...t].filter((c) => c !== ' ').map((c) => ({ k: tubes.isTube(c) ? 'up' : 'han', t: UPRIGHT[c] || c, len: 0.86 })));
     else if (/^[\d.%°-]{1,3}$/.test(t)) out.push({ k: 'side', t, len: 0.84 }); // 13, 116
-    else if (t.length <= 3) out.push(...[...t].map((c) => ({ k: 'up', t: c, len: 0.88 }))); // C++, CPI
+    else if (t.length <= 3) out.push(...(tight ? [{ k: 'side', t, len: 0.84 }] : [...t].map((c) => ({ k: 'up', t: c, len: 0.88 })))); // C++, CPI
     else out.push(lying(t)); // BESTEP, 12/28
   });
   return out;
@@ -130,7 +131,7 @@ const sizeIn = (list, w, h, max) => Math.min(max, w, h / (lengthOf(list) + AIR *
 // Drops the end of a line until it can be set at `min`: whole Latin words first, then characters, with dots.
 function shorten(list, tail, w, h, min) {
   let out = list;
-  for (let i = 0; i < 60 && sizeIn([...out, ...tail], w, h, 99) < min; i++) {
+  for (let i = 0; i < 60 && out.length && sizeIn([...out, ...tail], w, h, 99) < min; i++) {
     const body = out[out.length - 1].k === 'dots' ? out.slice(0, -1) : out;
     const last = body[body.length - 1];
     const words = last.k === 'lie' ? last.t.split(' ') : [];
@@ -145,6 +146,7 @@ function shorten(list, tail, w, h, min) {
 // One upright line in the box. → { parts, size }
 function setLine(list, x, y, w, h, max) {
   const n = list.length;
+  if (!n) return { parts: [], size: max };
   const len = lengthOf(list);
   const size = sizeIn(list, w, h, max);
   const gap = n > 1 ? Math.min(size * (n > 4 ? 0.26 : n > 3 ? 0.42 : n > 2 ? 0.6 : 0.85), (h - len * size) / (n - 1)) : 0; // few characters stand further apart
@@ -179,7 +181,7 @@ function setLine(list, x, y, w, h, max) {
  */
 function setDown(text, box, max, o = {}) {
   const { x, y, w, h } = box;
-  let list = down(text);
+  let list = down(text, o.one);
   const tail = down(o.day || '');
   if (list.length + tail.length > 6 && /^\d+天$/.test(o.day || '')) tail.splice(0, tail.length, { k: 'day', t: parseInt(o.day, 10).toString(), len: 0.86 });
   const min = o.min || 9.4;

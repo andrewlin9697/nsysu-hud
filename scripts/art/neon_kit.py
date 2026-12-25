@@ -212,7 +212,7 @@ class View:
 
     def camera(self, focus=None, fstop=2.0):
         c = bpy.data.cameras.new('cam'); o = link(bpy.data.objects.new('cam', c)); o.location = (0, 0, self.z); look(o, (0, 10, self.z))
-        c.lens = self.lens; c.sensor_width = 36; c.clip_end = 3000; c.shift_x = (176 - self.hx) / 352; c.shift_y = (self.hy - 175.5) / 352
+        c.lens = self.lens; c.sensor_width = 36; c.clip_end = 6000; c.shift_x = (176 - self.hx) / 352; c.shift_y = (self.hy - 175.5) / 352
         if focus: c.dof.use_dof = True; c.dof.focus_distance = focus; c.dof.aperture_fstop = fstop
         bpy.context.scene.camera = o; return o
 

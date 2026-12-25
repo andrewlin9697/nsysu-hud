@@ -36,6 +36,8 @@ const glassOf = (cap) => 0.9 + 0.135 * cap; // how thick the tube is
 const coreOf = (cap) => 0.5 + 0.066 * cap;
 const spreadOf = (cap) => 2.1 + 0.2 * cap; // how far its light reaches
 
+const COATS = [[2.5, 0.055], [1.65, 0.085], [1, 0.13], [0.48, 0.2]];
+const MANY = [[2.9, 0.026], [2.45, 0.032], [2.05, 0.038], [1.7, 0.045], [1.38, 0.053], [1.08, 0.062], [0.8, 0.075], [0.54, 0.09], [0.3, 0.12]]; // large letters show every step
 /**
  * Lights up what neon-signs.js has set. DrawContext can't blur: the glow of a tube is a few wide, faint
  * coats under it, that of a character a few faint copies around it. `fine` 2, 1, 0: how many copies.
@@ -47,7 +49,7 @@ function light(cv, ui, parts, hue, fine = 1) {
   const copies = [[8, 0, 0], [8, 8, 0], [10, 12, 12]][fine];
   for (const p of parts) {
     const far = spreadOf(p.cap || p.size * 0.74);
-    if (p.bent) for (const [k, a] of [[2.5, 0.055], [1.65, 0.085], [1, 0.13], [0.48, 0.2]]) tubes.draw(cv, p.bent, glassOf(p.cap) + far * k, c(glow, a));
+    if (p.bent) for (const [k, a] of p.cap > 24 ? MANY : COATS) tubes.draw(cv, p.bent, glassOf(p.cap) + far * k, c(glow, a));
     else [[0.62, copies[2], 0.05], [0.36, copies[1], 0.1], [0.19, copies[0], 0.2]].forEach(([k, n, a]) => { for (const [dx, dy] of ring(n, far * k)) write(p, dx, dy, c(glow, a)); });
   }
   for (const p of parts) {
@@ -66,13 +68,13 @@ const mix = (a, b, t) => `#${[1, 3, 5].map((i) => Math.round(parseInt(a.slice(i,
 function street(cv, ui, look, signs) {
   const { c } = ui;
   const hz = look.horizon;
-  const N = 30;
+  const N = 44;
   for (let i = 0; i < N; i++) { const y = (H / N) * (i + 0.5); cv.rect(0, (H / N) * i, W, H / N + 1, c(y < hz ? mix(look.sky[0], look.sky[1], (y / hz) ** 1.6) : mix(look.sky[1], look.sky[2], Math.min(1, ((y - hz) / (H - hz)) * 1.7)))); }
   const v = look.vanish;
   for (const s of [-1, 1]) cv.fill([['M', v + s * 200, -40], ['L', v + s * 34, hz - 66], ['L', v + s * 34, hz + 8], ['L', v + s * 200, hz + 100], ['Z']], c('#05030C', 0.5));
   // On the road each sign leaves a streak of light, broken by the rain.
-  Object.values(signs).filter((s) => s.hue !== 'amber').sort((a, b) => b.w - a.w).slice(0, 6).forEach((s, i) => {
-    for (let k = 0; k < 13; k++) {
+  Object.values(signs).filter((s) => s.hue !== 'amber').sort((a, b) => b.w - a.w).slice(0, 5).forEach((s, i) => {
+    for (let k = 0; k < 12; k++) {
       const wide = (26 + s.w * 0.24) * (1 - Math.abs(k - 5) / 11) * (0.72 + 0.28 * Math.sin(k * 2.3 + i * 1.7));
       const y = hz + 30 + i * 1.3 + k * 6.1;
       cv.round(s.x + s.w / 2 - wide / 2 + 3 * Math.sin(k * 1.9 + i), y, wide, 3.1, 1.5, c(HUES[s.hue][0], 0.2 * (1 - Math.abs(k - 4) / 11)));
@@ -105,7 +107,7 @@ function writeSigns(cv, ui, signs, say) {
   put('weather', setAcross(b, { ...box, y: box.y + box.h * 0.56, h: box.h * 0.44 }, 11, 7), 0, say.weather.need ? 'yellow' : null);
   for (const r of ['item1', 'item2']) {
     if (signs[r].v) put(r, setDown(say[r].name, inset(signs[r], 4.5, 5.5), signs[r].size || 16, { day: say[r].when, one: true, min: 9.4 }), 0);
-    else put(r, setAcross(say[r].name, inset(signs[r], 7, 4), signs[r].size || 14, 9.4, say[r].when), 0);
+    else put(r, setAcross(say[r].wide, inset(signs[r], 7, 4), signs[r].size || 14, 9.4, say[r].when), 0);
   }
 }
 
