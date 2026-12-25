@@ -285,7 +285,7 @@ def windows_picture(seed, cols, rows, lit, wall):
 def tower(V, x0, x1, top, d, seed, lit=0.35, wall=(30, 16, 44), power=0.9, base=300):
     """A building of the skyline, given by where it stands in the picture."""
     R = random.Random(seed); w, h = (x1 - x0) * d / V.f, (base - top) * d / V.f; m = bpy.data.materials.new('city'); m.use_nodes = True; t = m.node_tree; t.nodes.clear(); o, e, i = [t.nodes.new(n) for n in ('ShaderNodeOutputMaterial', 'ShaderNodeEmission', 'ShaderNodeTexImage')]
-    i.image = image_map(windows_picture(seed, max(3, round(w / 3.4)), max(3, round(h / 3.3)), lit, wall), True); t.links.new(i.outputs[0], e.inputs[0]); e.inputs[1].default_value = power; t.links.new(e.outputs[0], o.inputs[0])
+    i.image = image_map(windows_picture(seed, max(4, round(w / 2.5)), max(4, round(h / 3.1)), lit, wall), True); t.links.new(i.outputs[0], e.inputs[0]); e.inputs[1].default_value = power; t.links.new(e.outputs[0], o.inputs[0])
     uv_quad('tower', [V.at(x0, base, d), V.at(x1, base, d), V.at(x1, top, d), V.at(x0, top, d)], m)
 
 
@@ -297,12 +297,11 @@ def antenna(M, x, y, z0, h):
 
 
 def monkey(M, x, y, z, s=1.0):
-    """One of the macaques of 西子灣, sitting in the rain."""
+    """One of the macaques of 西子灣, sitting in the rain and looking at the city (to the left)."""
     fur = mat('fur', '#3A2C22', 0.8); at = lambda a, b, c: (x + a * s, y + b * s, z + c * s)
-    sphere('body', at(0, 0, 0.19), 0.17 * s, fur, scale=(0.88, 0.82, 1.18)); sphere('head', at(0.02, -0.02, 0.47), 0.108 * s, fur, scale=(1.0, 1.0, 0.94)); sphere('muzzle', at(0.10, -0.05, 0.44), 0.055 * s, mat('face', '#8A5E50', 0.6))
-    for q in (-1, 1):
-        sphere('ear', at(0.02 + q * 0.105, 0, 0.49), 0.036 * s, fur, 12, 8); pipe('leg', [at(q * 0.07, -0.04, 0.10), at(q * 0.17, -0.15, 0.25), at(q * 0.14, -0.18, 0.02)], 0.046 * s, fur, smooth=True); pipe('arm', [at(q * 0.13, 0, 0.31), at(q * 0.20, -0.10, 0.20), at(q * 0.16, -0.17, 0.25)], 0.033 * s, fur, smooth=True)
-    pipe('tail', [at(-0.05, 0.12, 0.05), at(-0.20, 0.10, -0.02), at(-0.28, 0.02, -0.24), at(-0.22, -0.02, -0.44)], 0.022 * s, fur, smooth=True)
+    sphere('body', at(0.03, 0, 0.20), 0.165 * s, fur, scale=(0.84, 0.80, 1.22), rot=(0, math.radians(-14), 0)); sphere('neck', at(-0.03, 0, 0.36), 0.085 * s, fur); sphere('head', at(-0.07, 0, 0.475), 0.105 * s, fur, scale=(1.02, 0.95, 0.98)); sphere('muzzle', at(-0.165, 0, 0.440), 0.052 * s, mat('face', '#8A5E50', 0.6), scale=(1.1, 0.9, 0.8)); sphere('ear', at(-0.02, -0.095, 0.49), 0.034 * s, fur, 12, 8)
+    for q in (-1, 1): pipe('leg', [at(0.03, q * 0.09, 0.09), at(-0.17, q * 0.11, 0.25), at(-0.15, q * 0.11, 0.02)], 0.046 * s, fur, smooth=True); sphere('foot', at(-0.18, q * 0.11, 0.02), 0.04 * s, fur, 12, 8, (1.6, 1, 0.6)); pipe('arm', [at(0.0, q * 0.12, 0.33), at(-0.11, q * 0.15, 0.24), at(-0.20, q * 0.12, 0.27)], 0.031 * s, fur, smooth=True)
+    pipe('tail', [at(0.14, 0, 0.05), at(0.27, -0.02, 0.03), at(0.33, -0.04, -0.16), at(0.27, -0.06, -0.40)], 0.022 * s, fur, smooth=True)
 
 
 def railing(M, x, y0, y1, z0, step=1.6):
