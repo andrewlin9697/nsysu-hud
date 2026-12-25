@@ -83,7 +83,7 @@ function wordsOf(f, ctx) {
     const short = (max) => itemName(i, max, courses).replace(/^(寒假|暑假)開始$/, '$1').trim() || '行程';
     const name = [5.8, 4.3].map((max) => {
       const n = short(max);
-      return down(n, true).length > 5 ? n.split(/[/、]/)[0].trim() || n : n; // "計概/C++" → "計概"
+      return down(n, true).length > 5 || /[^\d]\/|\/[^\d]/.test(n) ? n.split(/[/、]/)[0].trim() || n : n; // "計概/C++" → "計概"
     }).find((n, k) => k === 1 || down(n, true).length + down(w).length <= 7);
     return { name, wide: short(6.6), when: w, url: i.url, tab: i.tab, label: i.title || '行程' };
   });
@@ -143,15 +143,15 @@ function shorten(list, tail, w, h, min) {
   return out;
 }
 
-// One upright line in the box. → { parts, size }
-function setLine(list, x, y, w, h, max) {
+// One upright line in the box; `fixed` ({ gap, top }) when it stands beside another one. → { parts, size }
+function setLine(list, x, y, w, h, max, fixed) {
   const n = list.length;
   if (!n) return { parts: [], size: max };
   const len = lengthOf(list);
-  const size = sizeIn(list, w, h, max);
-  const gap = n > 1 ? Math.min(size * (n > 4 ? 0.26 : n > 3 ? 0.42 : n > 2 ? 0.6 : 0.85), (h - len * size) / (n - 1)) : 0; // few characters stand further apart
+  const size = fixed ? max : sizeIn(list, w, h, max);
+  const gap = fixed ? fixed.gap : n > 1 ? Math.min(size * (n > 4 ? 0.26 : n > 3 ? 0.42 : n > 2 ? 0.6 : 0.85), (h - len * size) / (n - 1)) : 0; // few characters stand further apart
   const cx = x + w / 2;
-  let top = y + (h - len * size - gap * (n - 1)) / 2;
+  let top = fixed ? fixed.top : y + (h - len * size - gap * (n - 1)) / 2;
   const parts = list.map((p) => {
     const cy = top + (p.len * size) / 2;
     top += p.len * size + gap;
@@ -204,7 +204,10 @@ function setDown(text, box, max, o = {}) {
   const long = Math.max(...two.q.map((q) => lengthOf(q) + AIR * (q.length - 1)));
   const cw = (w - 1.5) / 2;
   const size = Math.min(cw, h / long, max);
-  const set = (q, left) => { const need = lengthOf(q) * size + (q.length - 1) * Math.min(size * 0.2, (h - long * size) / Math.max(1, Math.max(...two.q.map((r) => r.length)) - 1) + AIR * size); return setLine(q, left, y + (h - long * size) / 2 * 0.2, cw, Math.min(h, need + 0.01), size); };
+  // Both columns start at the same height and keep the same distance between characters.
+  const gap = Math.min(size * 0.62, ...two.q.filter((q) => q.length > 1).map((q) => (h - lengthOf(q) * size) / (q.length - 1)));
+  const top = y + (h - Math.max(...two.q.map((q) => lengthOf(q) * size + (q.length - 1) * gap))) / 2;
+  const set = (q, left) => setLine(q, left, y, cw, h, size, { gap, top });
   return { parts: [...set(two.q[0], x + w - cw).parts, ...set(two.q[1], x).parts], size };
 }
 

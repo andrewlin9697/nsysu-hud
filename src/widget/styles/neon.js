@@ -68,7 +68,7 @@ const mix = (a, b, t) => `#${[1, 3, 5].map((i) => Math.round(parseInt(a.slice(i,
 function street(cv, ui, look, signs) {
   const { c } = ui;
   const hz = look.horizon;
-  const N = 44;
+  const N = 36;
   for (let i = 0; i < N; i++) { const y = (H / N) * (i + 0.5); cv.rect(0, (H / N) * i, W, H / N + 1, c(y < hz ? mix(look.sky[0], look.sky[1], (y / hz) ** 1.6) : mix(look.sky[1], look.sky[2], Math.min(1, ((y - hz) / (H - hz)) * 1.7)))); }
   const v = look.vanish;
   for (const s of [-1, 1]) cv.fill([['M', v + s * 200, -40], ['L', v + s * 34, hz - 66], ['L', v + s * 34, hz + 8], ['L', v + s * 200, hz + 100], ['Z']], c('#05030C', 0.5));
@@ -102,7 +102,7 @@ function writeSigns(cv, ui, signs, say) {
   else put('type', setAcross(say.type.text, inset(signs.type, 7, 4), signs.type.size || 15), 1);
   put('room', setAcross(say.room.text, inset(signs.room, 8, 5), signs.room.size || 16), 1);
   const [a, b] = say.weather.lines;
-  const box = inset(signs.weather, 6, 5);
+  const box = inset(signs.weather, 7, 5);
   put('weather', setAcross(a, { ...box, h: box.h * 0.54 }, 14.5, 7), 1);
   put('weather', setAcross(b, { ...box, y: box.y + box.h * 0.56, h: box.h * 0.44 }, 11, 7), 0, say.weather.need ? 'yellow' : null);
   for (const r of ['item1', 'item2']) {

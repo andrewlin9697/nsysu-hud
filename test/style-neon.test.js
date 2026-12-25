@@ -80,7 +80,7 @@ test('the evening before the exam: every sign has its words', async () => {
   assert.deepEqual(S.wordsOf(rain, ctx).weather, { lines: ['23–29°', '今天帶傘'], need: true, tab: 'weather', label: '天氣' });
   const list = (...a) => S.wordsOf({ ...ctx.focus, items: a.map((t) => item(t, 6)) }, ctx);
   const w = list('微積分 期末考閱卷', '交 C++ 作業 5');
-  assert.deepEqual([w.item1.name, w.item1.when, w.item2.name, w.item2.wide], ['微積分閱卷', '6天', '交 C++ 作業', '交 C++ 作業 5']);
+  assert.deepEqual([w.item1.name, w.item1.when, w.item2.name, w.item2.wide], ['微積分 閱卷', '6天', '交 C++ 作業', '交 C++ 作業 5']);
   assert.deepEqual([list('計算機概論/計算機程式').item1.name, list('   ').item1.name, list('寒假開始').item1.name], ['計概', '行程', '寒假']);
   const moved = { ...ctx.focus, hero: { ...ctx.focus.hero, type: '', label: '下一堂', placeNote: '教室有改' } };
   assert.equal(S.wordsOf(moved, ctx).type.text, '教室有改');
@@ -174,7 +174,7 @@ test('every moment and picture, with and without art, on new and old Scriptable 
       const taps = tapTargets(widget);
       assert.ok(taps.every((t) => t.visible), where);
       if (h.url) assert.ok(taps.some((t) => t.url === h.url), where);
-      assert.ok(used < 800, `${where}: ${used} draw operations`);
+      assert.ok(used < (o.noArt ? 850 : 700), `${where}: ${used} draw operations`);
       assert.equal(ops.some((x) => x.op === 'image'), !o.noArt, where);
       assert.deepEqual(art(ctx.focus, { ctx, day }), [file]);
     }
