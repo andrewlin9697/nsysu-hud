@@ -470,8 +470,8 @@ def render(path, pct=100, samples=64, seed=0, limit=0, bounces=6, threads=2, cla
 
 # ---------------------------------------------------------------- pictures inside the scene
 
-def float_picture(name, a, power=1.0, tmp='/tmp'):
-    """A material that shines with a painted picture. a: (H, W, 3) linear light, first row on top."""
+def float_image(name, a, tmp='/tmp'):
+    """A painted picture for a material. a: (H, W, 3) linear light, first row on top."""
     h, w = a.shape[:2]
     im = bpy.data.images.new(name, w, h, alpha=False, float_buffer=True)
     im.colorspace_settings.name = 'Linear Rec.709'
@@ -482,13 +482,18 @@ def float_picture(name, a, power=1.0, tmp='/tmp'):
     im.filepath_raw, im.file_format = f, 'OPEN_EXR'
     im.save()
     bpy.data.images.remove(im)
-    m = bpy.data.materials.new(name)
-    n = Nodes(m, True)
     im = bpy.data.images.load(f)
     im.colorspace_settings.name = 'Linear Rec.709'
     im.pack()
     os.remove(f)
-    t = n('TexImage', {'image': im, 'extension': 'EXTEND'})
+    return im
+
+
+def float_picture(name, a, power=1.0, tmp='/tmp'):
+    """A material that shines with a painted picture."""
+    m = bpy.data.materials.new(name)
+    n = Nodes(m, True)
+    t = n('TexImage', {'image': float_image(name, a, tmp), 'extension': 'EXTEND'})
     n.out(n('Emission', Color=t.outputs[0], Strength=power).outputs[0])
     return m
 
