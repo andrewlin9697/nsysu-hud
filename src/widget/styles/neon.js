@@ -23,9 +23,10 @@ const HUES = {
 // Per picture: colours of the opened pages, and of the street while the picture isn't on the phone yet.
 const LOOKS = {
   alley: { sky: ['#0A0820', '#2B1448', '#0B0716'], page: ['#0B0820', '#1D0F3A', '#0A0616'], tint: '#FF6EC8', accent: '#4FE3F2', horizon: 226, vanish: 176 },
+  roof: { sky: ['#10082A', '#7E2C86', '#0D0616'], page: ['#130929', '#3B1452', '#0D0620'], tint: '#FF62BC', accent: '#62D6FF', horizon: 236, vanish: 176 },
   harbour: { sky: ['#03121A', '#0E4049', '#031015'], page: ['#03131A', '#0B343B', '#041015'], tint: '#35E3C6', accent: '#FFA24C', horizon: 238, vanish: 176 },
 };
-const ORDER = ['alley', 'harbour'];
+const ORDER = ['alley', 'harbour', 'roof'];
 const boardOf = (env) => ORDER[variantOf(env, ORDER.length)];
 
 // ---------------------------------------------------------------- light
@@ -69,10 +70,14 @@ function street(cv, ui, look, signs) {
   for (let i = 0; i < N; i++) { const y = (H / N) * (i + 0.5); cv.rect(0, (H / N) * i, W, H / N + 1, c(y < hz ? mix(look.sky[0], look.sky[1], (y / hz) ** 1.6) : mix(look.sky[1], look.sky[2], Math.min(1, ((y - hz) / (H - hz)) * 1.7)))); }
   const v = look.vanish;
   for (const s of [-1, 1]) cv.fill([['M', v + s * 200, -40], ['L', v + s * 34, hz - 66], ['L', v + s * 34, hz + 8], ['L', v + s * 200, hz + 100], ['Z']], c('#05030C', 0.5));
-  for (const s of Object.values(signs)) {
-    if (s.hue === 'amber') continue;
-    for (let k = 0; k < 7; k++) cv.round(s.x + s.w * 0.08 + ((k * 37) % 7) - 3, hz + 34 + k * 9, s.w * 0.84, 5, 2.5, c(HUES[s.hue][0], 0.15 - k * 0.012));
-  }
+  // On the road each sign leaves a streak of light, broken by the rain.
+  Object.values(signs).filter((s) => s.hue !== 'amber').sort((a, b) => b.w - a.w).slice(0, 6).forEach((s, i) => {
+    for (let k = 0; k < 13; k++) {
+      const wide = (26 + s.w * 0.24) * (1 - Math.abs(k - 5) / 11) * (0.72 + 0.28 * Math.sin(k * 2.3 + i * 1.7));
+      const y = hz + 30 + i * 1.3 + k * 6.1;
+      cv.round(s.x + s.w / 2 - wide / 2 + 3 * Math.sin(k * 1.9 + i), y, wide, 3.1, 1.5, c(HUES[s.hue][0], 0.2 * (1 - Math.abs(k - 4) / 11)));
+    }
+  });
   for (const s of Object.values(signs)) {
     cv.round(s.x, s.y, s.w, s.h, 7, c('#0B0814', 0.94));
     cv.round(s.x + 4, s.y + 4, s.w - 8, s.h - 8, 5, c(HUES[s.hue][0], s.hue === 'amber' ? 0.05 : 0.1));
@@ -100,7 +105,7 @@ function writeSigns(cv, ui, signs, say) {
   put('weather', setAcross(b, { ...box, y: box.y + box.h * 0.56, h: box.h * 0.44 }, 11, 7), 0, say.weather.need ? 'yellow' : null);
   for (const r of ['item1', 'item2']) {
     if (signs[r].v) put(r, setDown(say[r].name, inset(signs[r], 4.5, 5.5), signs[r].size || 16, { day: say[r].when, one: true, min: 9.4 }), 0);
-    else put(r, setAcross(`${say[r].name} ${say[r].when}`.trim(), inset(signs[r], 7, 4), signs[r].size || 14), 0);
+    else put(r, setAcross(say[r].name, inset(signs[r], 7, 4), signs[r].size || 14, 9.4, say[r].when), 0);
   }
 }
 

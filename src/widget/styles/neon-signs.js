@@ -194,7 +194,7 @@ function setDown(text, box, max, o = {}) {
   }
   if (!two) {
     list = shorten(list, [], w, h * 2, 15.4);
-    if (list.length === 1) return setLine(list, x, y, w, h, max);
+    if (list.length === 1) return setLine(shorten(list, [], w, h, 13), x, y, w, h, max);
     let k = 1;
     while (k < list.length - 1 && lengthOf(list.slice(0, k)) < lengthOf(list) / 2 - 0.01) k += 1;
     two = { q: [list.slice(0, k), list.slice(k)] };
@@ -222,12 +222,13 @@ const hanWidth = (t) => [...t].reduce((a, ch) => a + (ch === ' ' ? 0.28 : ch.cod
 const JOIN = 0.17; // between a character and a number
 const across = (list) => list.reduce((a, r, i) => a + (r.tube ? (tubes.units(r.t) / 100) * CAP : hanWidth(r.t)) + (i < list.length - 1 ? (r.after ? 0.34 : JOIN) : 0), 0);
 
-/** A text on a wide sign, centred, shrunk to fit; below `min` it is cut instead. → { parts, size } */
-function setAcross(text, box, max, min = 9) {
+/** A text on a wide sign, centred, shrunk to fit; below `min` it is cut instead, but never its `tail` ("13天"). → { parts, size } */
+function setAcross(text, box, max, min = 9, tail = '') {
   const { x, y, w, h } = box;
+  const whole = (t) => runs(tail ? `${t} ${tail}` : t);
   let s = String(text);
-  while (across(runs(s)) * min > w && [...s].length > 2) s = `${[...s.replace(/…$/, '')].slice(0, -1).join('').trim()}…`;
-  const list = runs(s);
+  while (across(whole(s)) * min > w && [...s].length > 2) s = `${[...s.replace(/…$/, '')].slice(0, -1).join('').trim()}…`;
+  const list = whole(s);
   const total = across(list) || 1;
   const size = Math.min(max, w / total, h);
   const cy = y + h / 2;

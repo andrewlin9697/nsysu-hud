@@ -121,6 +121,10 @@ test('type stays inside its sign, whatever it says', () => {
     const small = { x: 208.5, y: 133.5, w: 19, h: 73 };
     for (const day of ['5天', '13天', '明天', '約13天', '過期']) { const b = S.setDown(name, small, 16, { day, one: true, min: 9.4 }); inside(b.parts, small, `${name} ${day}`); assert.ok(b.size >= 9.3, `${name} ${day}: ${b.size}`); }
     const wide = { x: 35, y: 111, w: 178, h: 26 };
+    const plate = { x: 29, y: 191, w: 90, h: 15 };
+    const d = S.setAcross(name, plate, 14, 9.4, '13天');
+    inside(d.parts, plate, `${name} 13天`);
+    assert.ok(d.parts.some((p) => p.str === '天') && d.size >= 9.3, name); // the day is never cut off
     const c = S.setAcross(name, wide, 22, 11);
     inside(c.parts, wide, name);
     assert.ok(c.size >= 10.9, `${name}: ${c.size}`);

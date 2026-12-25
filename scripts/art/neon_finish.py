@@ -55,7 +55,7 @@ def finish(which, out, files):
         x = x * (1 - 0.45 * inside * smooth(1.0, 0.7, np.maximum(np.abs(u), np.abs(v))))[..., None]
         x = x + (inside * (1 - 0.75 * np.abs(u) ** 2.4) * (1 - 0.75 * np.abs(v) ** 2.4) * (0.035 if s['hue'] == 'amber' else 0.085))[..., None] * np.array(col(HUES[s['hue']]), np.float32)
     if which == 'harbour':  # the beam of the lighthouse, through the rain
-        b = Image.new('L', (W, H), 0); d = ImageDraw.Draw(b); cx, cy = 678, 552; d.polygon([(cx, cy - 2), (cx + 700, cy - 190), (cx + 700, cy - 70), (cx, cy + 2)], fill=255); d.polygon([(cx, cy - 2), (cx - 420, cy - 26), (cx - 420, cy + 26), (cx, cy + 2)], fill=150)
+        b = Image.new('L', (W, H), 0); d = ImageDraw.Draw(b); cx, cy = 579, 564; d.polygon([(cx, cy - 2), (cx - 400, cy - 250), (cx - 400, cy - 130), (cx, cy + 2)], fill=255); d.polygon([(cx, cy - 2), (cx + 420, cy + 24), (cx + 420, cy + 78), (cx, cy + 2)], fill=110)
         b = np.asarray(b.filter(ImageFilter.GaussianBlur(4)), np.float32) / 255 * np.exp(-np.abs(xx - cx) / 170); x = x + (b * (1 - calm) * 0.22)[..., None] * np.array([1.0, 0.95, 0.75], np.float32)
     g = np.random.default_rng(7); lit = blur(np.minimum(x, 3), 24); far, near = Image.new('L', (W, H), 0), Image.new('L', (W, H), 0); d1, d2 = ImageDraw.Draw(far), ImageDraw.Draw(near)
     for d, n, l0, l1, a0, a1, wd in ((d1, int(560 * o['rain']), 14, 44, 40, 150, 1), (d2, int(70 * o['rain']), 60, 150, 60, 150, 2)):

@@ -252,7 +252,7 @@ def ferry(M, R, x0, x1, y0, y1, sea):
     """A small harbour ferry with two lit decks, seen from behind and from its left side."""
     P = Pile(); hull, white, dark = mat('hull', '#1C6E62', 0.3), M['white'], M['dark']; cx, cy, w, L = (x0 + x1) / 2, (y0 + y1) / 2, x1 - x0, y1 - y0; z0, h = sea + 1.15, 2.0; z1 = z0 + h; z2 = z1 + 2.25
     P.box(hull, (cx, cy, sea + 0.35), (w, L, 1.0)); P.box(white, (cx, cy, sea + 0.98), (w + 0.05, L + 0.05, 0.34)); P.box(dark, (cx, cy, sea + 0.74), (w + 0.18, L + 0.18, 0.10))
-    P.box(glow('#FFDCA6', 1.5), (cx, cy, z0 + h / 2), (w - 1.3, L - 1.3, h - 0.25)); P.box(white, (cx, cy, z1 + 0.04), (w + 0.24, L + 0.24, 0.14)); P.box(white, (cx, cy, z2), (w + 0.34, L + 0.34, 0.12)); P.box(hull, (cx, cy, z2 + 0.02), (w + 0.38, L + 0.38, 0.07))
+    P.box(glow('#FFE2B2', 1.7), (cx, cy, z0 + h * 0.74), (w - 1.3, L - 1.3, h * 0.42)); P.box(glow('#F0A85C', 0.75), (cx, cy, z0 + h * 0.28), (w - 1.32, L - 1.32, h * 0.50)); P.box(white, (cx, cy, z1 + 0.04), (w + 0.24, L + 0.24, 0.14)); P.box(white, (cx, cy, z2), (w + 0.34, L + 0.34, 0.12)); P.box(hull, (cx, cy, z2 + 0.02), (w + 0.38, L + 0.38, 0.07))
     n = round(L / 1.1)  # the side: a parapet, posts, a beam; people behind them
     P.box(white, (x0 + 0.06, cy, z0 + 0.36), (0.08, L, 0.72)); P.box(hull, (x0 + 0.01, cy, z0 + 0.50), (0.03, L, 0.12)); P.box(white, (x0 + 0.06, cy, z1 - 0.14), (0.08, L, 0.28))
     for i in range(n + 1): y = y0 + L * i / n; P.box(white, (x0 + 0.06, y, z0 + h / 2), (0.10, 0.13, h)); P.box(white, (x0 + 0.02, y, z1 + 1.2), (0.05, 0.05, 2.2))
@@ -261,7 +261,8 @@ def ferry(M, R, x0, x1, y0, y1, sea):
     for i in (0, 1, 3): P.box(white, (x0 + w * (i + 0.5) / m, y0 + 0.05, z0 + 0.36), (w / m, 0.08, 0.72))
     P.box(white, (cx, y0 + 0.05, z1 - 0.14), (w, 0.08, 0.28))
     for q in (0.30, 0.62, 0.98): P.box(white, (x0 + 0.02, cy, z1 + q), (0.035, L, 0.035)); P.box(white, (cx, y0, z1 + q), (w, 0.035, 0.035))
-    for i in range(15): a, b, t = R.uniform(x0 + 0.5, x1 - 0.5), R.uniform(y0 + 0.5, y1 - 1), z1 if i % 3 else z0; sphere('head', (a, b, t + 1.52), 0.12, dark, 12, 8); P.box(dark, (a, b, t + 1.0), (0.40, 0.24, 0.78))
+    seats = [(x0 + 0.38, y0 + L * q, z0) for q in (0.09, 0.17, 0.30, 0.46, 0.52, 0.70, 0.86)] + [(x0 + w * q, y0 + 0.38, z0) for q in (0.16, 0.42, 0.80)] + [(R.uniform(x0 + 0.4, x1 - 0.5), R.uniform(y0 + 0.4, y1 - 1), z1) for _ in range(11)]
+    for a, b, t in seats: sphere('head', (a, b, t + 1.52), 0.12, dark, 12, 8); P.box(dark, (a, b, t + 1.0), (0.40, 0.24, 0.78))
     for x in (cx - w * 0.25, cx + w * 0.25): P.box(glow('#FFEBC8', 9), (x, cy, z2 - 0.09), (0.09, L - 0.8, 0.04))
     k = 0
     for i in range(round(L / 0.55)): k += 1; sphere('bulb', (x0 - 0.17, y0 + 0.55 * i, z2 - 0.13), 0.055, glow(('#FFB45E', '#35E3C6')[k % 2], 16), 10, 8)
@@ -270,6 +271,38 @@ def ferry(M, R, x0, x1, y0, y1, sea):
     for x in (x0 + w * 0.13, x0 + w * 0.87): pipe('buoy', [(x + 0.27 * math.cos(a), y0 - 0.07, z1 + 0.62 + 0.27 * math.sin(a)) for a in circle], 0.075, buoy, closed=True)
     for i in range(1, n, 3): pipe('buoy', [(x0 - 0.06, y0 + L * (i + 0.5) / n + 0.27 * math.cos(a), z1 + 0.62 + 0.27 * math.sin(a)) for a in circle], 0.075, buoy, closed=True)
     P.box(white, (cx, y1 - 2.6, z2 + 0.95), (w * 0.55, 2.2, 1.7)); P.box(glow('#BFEFFF', 0.8), (cx, y1 - 3.72, z2 + 1.15), (w * 0.45, 0.03, 0.7)); cyl('mast', (cx, y1 - 2.6, z2 + 3.0), 0.05, 2.6, white, 10); sphere('light', (cx, y1 - 2.6, z2 + 4.4), 0.10, glow('#FF4030', 20), 12, 8); P.build()
+
+
+def windows_picture(seed, cols, rows, lit, wall):
+    """The front of a tall building at night."""
+    p = os.path.join(TMP, f'city-{seed}.png'); R = random.Random(seed); im = Image.new('RGB', (cols * 14, rows * 18), wall); d = ImageDraw.Draw(im); tone = R.choice([[(255, 196, 120), (255, 224, 176)], [(255, 214, 150), (190, 220, 255)], [(255, 180, 150), (255, 236, 210)]])
+    for i in range(cols):
+        for j in range(rows):
+            if R.random() < lit: c = R.choice(tone); k = R.uniform(0.45, 1); d.rectangle([i * 14 + 3, j * 18 + 4, i * 14 + 10, j * 18 + 13], fill=tuple(int(v * k) for v in c))
+    im.save(p); return p
+
+
+def tower(V, x0, x1, top, d, seed, lit=0.35, wall=(30, 16, 44), power=0.9, base=300):
+    """A building of the skyline, given by where it stands in the picture."""
+    R = random.Random(seed); w, h = (x1 - x0) * d / V.f, (base - top) * d / V.f; m = bpy.data.materials.new('city'); m.use_nodes = True; t = m.node_tree; t.nodes.clear(); o, e, i = [t.nodes.new(n) for n in ('ShaderNodeOutputMaterial', 'ShaderNodeEmission', 'ShaderNodeTexImage')]
+    i.image = image_map(windows_picture(seed, max(3, round(w / 3.4)), max(3, round(h / 3.3)), lit, wall), True); t.links.new(i.outputs[0], e.inputs[0]); e.inputs[1].default_value = power; t.links.new(e.outputs[0], o.inputs[0])
+    uv_quad('tower', [V.at(x0, base, d), V.at(x1, base, d), V.at(x1, top, d), V.at(x0, top, d)], m)
+
+
+def antenna(M, x, y, z0, h):
+    pipe('mast', [(x, y, z0), (x, y, z0 + h)], 0.022, M['dark'])
+    for k, (z, w) in enumerate(((h - 0.1, 0.9), (h - 0.75, 1.2))):
+        pipe('boom', [(x - w / 2, y, z0 + z), (x + w / 2, y, z0 + z)], 0.014, M['dark'])
+        for i in range(8): a = x - w / 2 + w * i / 7; l = 0.16 + 0.03 * i; pipe('rod', [(a, y - l, z0 + z), (a, y + l, z0 + z)], 0.008, M['dark']); pipe('rod', [(a, y, z0 + z - l * 0.5), (a, y, z0 + z + l * 0.5)], 0.008, M['dark'])
+
+
+def monkey(M, x, y, z, s=1.0):
+    """One of the macaques of 西子灣, sitting in the rain."""
+    fur = mat('fur', '#3A2C22', 0.8); at = lambda a, b, c: (x + a * s, y + b * s, z + c * s)
+    sphere('body', at(0, 0, 0.19), 0.17 * s, fur, scale=(0.88, 0.82, 1.18)); sphere('head', at(0.02, -0.02, 0.47), 0.108 * s, fur, scale=(1.0, 1.0, 0.94)); sphere('muzzle', at(0.10, -0.05, 0.44), 0.055 * s, mat('face', '#8A5E50', 0.6))
+    for q in (-1, 1):
+        sphere('ear', at(0.02 + q * 0.105, 0, 0.49), 0.036 * s, fur, 12, 8); pipe('leg', [at(q * 0.07, -0.04, 0.10), at(q * 0.17, -0.15, 0.25), at(q * 0.14, -0.18, 0.02)], 0.046 * s, fur, smooth=True); pipe('arm', [at(q * 0.13, 0, 0.31), at(q * 0.20, -0.10, 0.20), at(q * 0.16, -0.17, 0.25)], 0.033 * s, fur, smooth=True)
+    pipe('tail', [at(-0.05, 0.12, 0.05), at(-0.20, 0.10, -0.02), at(-0.28, 0.02, -0.24), at(-0.22, -0.02, -0.44)], 0.022 * s, fur, smooth=True)
 
 
 def railing(M, x, y0, y1, z0, step=1.6):
