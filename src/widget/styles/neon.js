@@ -23,8 +23,9 @@ const HUES = {
 // Per picture: colours of the opened pages, and of the street while the picture isn't on the phone yet.
 const LOOKS = {
   alley: { sky: ['#0A0820', '#2B1448', '#0B0716'], page: ['#0B0820', '#1D0F3A', '#0A0616'], tint: '#FF6EC8', accent: '#4FE3F2', horizon: 226, vanish: 176 },
+  harbour: { sky: ['#03121A', '#0E4049', '#031015'], page: ['#03131A', '#0B343B', '#041015'], tint: '#35E3C6', accent: '#FFA24C', horizon: 238, vanish: 176 },
 };
-const ORDER = ['alley'];
+const ORDER = ['alley', 'harbour'];
 const boardOf = (env) => ORDER[variantOf(env, ORDER.length)];
 
 // ---------------------------------------------------------------- light
@@ -57,31 +58,6 @@ function light(cv, ui, parts, hue, fine = 1) {
   }
 }
 
-/**
- * The big time once more, upside down in the wet road: the falling rain shifts it a little in every row
- * and tears it open here and there. top, tall: where on the road.
- */
-function mirror(cv, ui, set, sign, hue, { top, tall }) {
-  const { c } = ui;
-  const cmds = [];
-  let cap = 0;
-  for (const p of set.parts) {
-    if (!p.bent) continue;
-    cap = p.cap;
-    const turn = (x, y) => { const v = top + ((sign.y + sign.h / 2 + p.cap / 2 - y) / p.cap) * tall; return [x + Math.sin(v * 0.83 + x * 0.05) * (0.7 + (v - top) * 0.05), v]; };
-    for (const line of [...tubes.flatten(p.bent), ...p.bent.dots.map(([x, y]) => [[x, y - 2.5], [x, y + 2.5]])]) {
-      let on = false;
-      line.forEach(([x, y], i) => {
-        const q = turn(x, y);
-        const torn = Math.sin(q[1] * 1.31 + x * 0.021) > 0.80;
-        if (i && !torn) cmds.push([on ? 'L' : 'M', ...q]);
-        on = !torn;
-      });
-    }
-  }
-  if (cmds.length) for (const [w, k, a] of [[2.3, 0, 0.07], [1.35, 0, 0.13], [0.7, 1, 0.24]]) cv.line(cmds, c(HUES[hue][k], a), glassOf(cap) * w);
-}
-
 const frame = (x, y, w, h, r) => [['M', x + r, y], ['L', x + w - r, y], ['Q', x + w, y, x + w, y + r], ['L', x + w, y + h - r], ['Q', x + w, y + h, x + w - r, y + h], ['L', x + r, y + h], ['Q', x, y + h, x, y + h - r], ['L', x, y + r], ['Q', x, y, x + r, y], ['Z']];
 const mix = (a, b, t) => `#${[1, 3, 5].map((i) => Math.round(parseInt(a.slice(i, i + 2), 16) * (1 - t) + parseInt(b.slice(i, i + 2), 16) * t).toString(16).padStart(2, '0')).join('')}`;
 
@@ -108,15 +84,14 @@ function street(cv, ui, look, signs) {
 
 const inset = (s, dx, dy = dx) => ({ x: s.x + dx, y: s.y + dy, w: s.w - dx * 2, h: s.h - dy * 2 });
 
-function writeSigns(cv, ui, signs, say, road) {
+function writeSigns(cv, ui, signs, say) {
   const put = (role, set, fine, hue) => light(cv, ui, set.parts, hue || signs[role].hue, fine);
-  const time = setTime(say.time.big, say.time.unit, inset(signs.time, 8, 7), signs.time.cap || 41);
-  if (road) mirror(cv, ui, time, signs.time, signs.time.hue, road);
+  const time = setTime(say.time.big, say.time.unit, inset(signs.time, 11, 7), signs.time.cap || 41);
   put('time', time, 2);
   const long = [...say.name.text].length;
   if (signs.name.v) put('name', setDown(say.name.text, inset(signs.name, 6, 8), signs.name.size || (long > 4 ? 24 : 27)), long > 8 ? 0 : long > 5 ? 1 : 2);
   else put('name', setAcross(say.name.text, inset(signs.name, 9, 5), signs.name.size || 22, 11), long > 8 ? 0 : long > 5 ? 1 : 2);
-  if (signs.type.v) put('type', setDown(say.type.text, inset(signs.type, 6, 8), signs.type.size || 22, { limit: 7 }), say.type.text.length > 4 ? 1 : 2);
+  if (signs.type.v) put('type', setDown(say.type.text, inset(signs.type, 6, 8), signs.type.size || 22, { one: true, min: 11.5 }), say.type.text.length > 4 ? 1 : 2);
   else put('type', setAcross(say.type.text, inset(signs.type, 7, 4), signs.type.size || 15), 1);
   put('room', setAcross(say.room.text, inset(signs.room, 8, 5), signs.room.size || 16), 1);
   const [a, b] = say.weather.lines;
@@ -124,7 +99,7 @@ function writeSigns(cv, ui, signs, say, road) {
   put('weather', setAcross(a, { ...box, h: box.h * 0.54 }, 14.5, 7), 1);
   put('weather', setAcross(b, { ...box, y: box.y + box.h * 0.56, h: box.h * 0.44 }, 11, 7), 0, say.weather.need ? 'yellow' : null);
   for (const r of ['item1', 'item2']) {
-    if (signs[r].v) put(r, setDown(say[r].name, inset(signs[r], 5, 7), signs[r].size || 16, { day: say[r].when, limit: 7.4 }), 0);
+    if (signs[r].v) put(r, setDown(say[r].name, inset(signs[r], 4.5, 5.5), signs[r].size || 16, { day: say[r].when, one: true, min: 9.4 }), 0);
     else put(r, setAcross(`${say[r].name} ${say[r].when}`.trim(), inset(signs[r], 7, 4), signs[r].size || 14), 0);
   }
 }
@@ -174,14 +149,14 @@ function fields(ui, w, signs, say, env, y0, y1, n) {
 function render(ui, f, env) {
   const { c } = ui;
   const id = boardOf(env);
-  const { file, signs, rows, road } = BOARDS[id];
+  const { file, signs, rows } = BOARDS[id];
   const look = LOOKS[id];
   const say = wordsOf(f, env.ctx);
   const cv = createCanvas(ui, W, H, { opaque: true });
   const picture = env.art[file];
   if (picture) cv.image(picture, 0, 0, Math.round(W * cv.S) / cv.S, Math.round(H * cv.S) / cv.S);
   else street(cv, ui, look, signs);
-  writeSigns(cv, ui, signs, say, road);
+  writeSigns(cv, ui, signs, say);
 
   const w = new ui.sc.ListWidget();
   w.backgroundColor = c(look.sky[2]);

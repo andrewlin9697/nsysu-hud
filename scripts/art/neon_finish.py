@@ -52,7 +52,11 @@ def finish(which, out, files):
     calm = np.zeros((H, W), np.float32)
     for s in signs.values():  # the glow the words will throw on their panel, and quieter rain in front of it
         u, v = (px - s['x'] - s['w'] / 2) / (s['w'] / 2), (py - s['y'] - s['h'] / 2) / (s['h'] / 2); inside = smooth(1.0, 0.86, np.abs(u)) * smooth(1.0, 0.86, np.abs(v)); calm = np.maximum(calm, inside)
+        x = x * (1 - 0.45 * inside * smooth(1.0, 0.7, np.maximum(np.abs(u), np.abs(v))))[..., None]
         x = x + (inside * (1 - 0.75 * np.abs(u) ** 2.4) * (1 - 0.75 * np.abs(v) ** 2.4) * (0.035 if s['hue'] == 'amber' else 0.085))[..., None] * np.array(col(HUES[s['hue']]), np.float32)
+    if which == 'harbour':  # the beam of the lighthouse, through the rain
+        b = Image.new('L', (W, H), 0); d = ImageDraw.Draw(b); cx, cy = 678, 552; d.polygon([(cx, cy - 2), (cx + 700, cy - 190), (cx + 700, cy - 70), (cx, cy + 2)], fill=255); d.polygon([(cx, cy - 2), (cx - 420, cy - 26), (cx - 420, cy + 26), (cx, cy + 2)], fill=150)
+        b = np.asarray(b.filter(ImageFilter.GaussianBlur(4)), np.float32) / 255 * np.exp(-np.abs(xx - cx) / 170); x = x + (b * (1 - calm) * 0.22)[..., None] * np.array([1.0, 0.95, 0.75], np.float32)
     g = np.random.default_rng(7); lit = blur(np.minimum(x, 3), 24); far, near = Image.new('L', (W, H), 0), Image.new('L', (W, H), 0); d1, d2 = ImageDraw.Draw(far), ImageDraw.Draw(near)
     for d, n, l0, l1, a0, a1, wd in ((d1, int(560 * o['rain']), 14, 44, 40, 150, 1), (d2, int(70 * o['rain']), 60, 150, 60, 150, 2)):
         for _ in range(n): cx, cy, l = g.uniform(-20, W + 20), g.uniform(-60, H * 0.95), g.uniform(l0, l1); d.line([(cx, cy), (cx - l * o['slant'], cy + l)], fill=int(g.uniform(a0, a1)), width=wd)

@@ -102,23 +102,6 @@ function ends(list, dots, r, back) {
   return cmds;
 }
 
-/** The bent lines as short straight pieces, about `step` points long: [[[x, y], …], …]. */
-function flatten(bent, step = 2) {
-  const out = [];
-  let line = null;
-  const go = (p, n) => { const k = Math.max(1, Math.ceil(n / step)); for (let i = 1; i <= k; i++) line.push(p(i / k)); };
-  for (const [k, ...a] of bent.cmds) {
-    if (k === 'M') { line = [[a[0], a[1]]]; out.push(line); continue; }
-    const [x, y] = line[line.length - 1];
-    if (k === 'Z') { const [x1, y1] = line[0]; go((t) => [x + (x1 - x) * t, y + (y1 - y) * t], Math.hypot(x1 - x, y1 - y)); } else if (k === 'L') go((t) => [x + (a[0] - x) * t, y + (a[1] - y) * t], Math.hypot(a[0] - x, a[1] - y));
-    else {
-      const [x1, y1, x2, y2, x3, y3] = k === 'C' ? a : [x + (a[0] - x) * 2 / 3, y + (a[1] - y) * 2 / 3, a[2] + (a[0] - a[2]) * 2 / 3, a[3] + (a[1] - a[3]) * 2 / 3, a[2], a[3]];
-      go((t) => { const u = 1 - t; const [p, q, r, s] = [u * u * u, 3 * u * u * t, 3 * u * t * t, t * t * t]; return [p * x + q * x1 + r * x2 + s * x3, p * y + q * y1 + r * y2 + s * y3]; }, Math.hypot(x1 - x, y1 - y) + Math.hypot(x2 - x1, y2 - y1) + Math.hypot(x3 - x2, y3 - y2));
-    }
-  }
-  return out;
-}
-
 /** One coat of light: the whole word as one line of this width, round at its ends. */
 function draw(cv, bent, width, color, opaque) {
   if (bent.cmds.length) cv.line(bent.cmds, color, width);
@@ -126,4 +109,4 @@ function draw(cv, bent, width, color, opaque) {
   if (caps.length) cv.fill(caps, color);
 }
 
-module.exports = { GLYPHS, GAP, SPACE, isTube, units, bend, flatten, draw };
+module.exports = { GLYPHS, GAP, SPACE, isTube, units, bend, draw };

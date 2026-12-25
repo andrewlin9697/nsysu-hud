@@ -2,7 +2,6 @@
   "alley": {
     "file": "neon-alley-1.jpg",
     "rows": [3, 6],
-    "road": { "top": 268, "tall": 38 },
     "signs": {
       "time": {"x": 140, "y": 27, "w": 150, "h": 66, "hue": "red"},
       "led": {"x": 154, "y": 97, "w": 122, "h": 20, "hue": "amber"},
@@ -12,6 +11,20 @@
       "weather": {"x": 95, "y": 132, "w": 60, "h": 38, "hue": "blue"},
       "item1": {"x": 239, "y": 124, "w": 29, "h": 94, "hue": "green", "v": true},
       "item2": {"x": 204, "y": 128, "w": 28, "h": 84, "hue": "orange", "v": true}
+    }
+  },
+  "harbour": {
+    "file": "neon-harbour-1.jpg",
+    "rows": [4, 10],
+    "signs": {
+      "time": {"x": 85, "y": 16, "w": 182, "h": 62, "hue": "teal"},
+      "led": {"x": 115, "y": 83, "w": 122, "h": 20, "hue": "amber"},
+      "name": {"x": 34, "y": 109, "w": 138, "h": 36, "hue": "orange"},
+      "type": {"x": 178, "y": 109, "w": 78, "h": 36, "hue": "yellow"},
+      "room": {"x": 22, "y": 153, "w": 104, "h": 28, "hue": "cyan"},
+      "weather": {"x": 262, "y": 109, "w": 62, "h": 36, "hue": "white"},
+      "item1": {"x": 22, "y": 187, "w": 104, "h": 23, "hue": "orange"},
+      "item2": {"x": 22, "y": 216, "w": 104, "h": 23, "hue": "teal"}
     }
   }
 }

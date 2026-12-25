@@ -9,7 +9,7 @@ import bpy
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 
-from neon_kit import HUES, bevel, box, bsdf, col, cyl, glow, image_map, link, mat, mesh, only_reflected, pipe, sphere, text, tube_glass
+from neon_kit import HUES, Pile, bevel, box, bsdf, col, cyl, glow, image_map, link, mat, mesh, only_reflected, pipe, sphere, text, tube_glass
 
 WARM = ['#FFB45E', '#FF9E44', '#FFC98A', '#D9E6FF', '#FFBE70']
 TMP = tempfile.mkdtemp(prefix='neon-')
@@ -197,14 +197,14 @@ def awning(P, M, R, fx, s, cy, z, w, d=0.75):
     x1, z1 = fx - s * d, z - 0.24; P.quad(R.choice(M['hood']), [(fx, cy - w / 2, z), (fx, cy + w / 2, z), (x1, cy + w / 2, z1), (x1, cy - w / 2, z1)]); P.box(M['metal'], (x1, cy, z1 - 0.02), (0.03, w, 0.05))
 
 
-def house(P, M, R, s, y0, w, h, k, wall=3.55, lit=None, power=1.0):
+def house(P, M, R, s, y0, w, h, k, wall=3.55, lit=None, power=1.0, near=None, kinds=('books', 'tea', 'goods', 'goods', 'cool', 'kitchen')):
     """An old three to five storey house over an arcade. s = -1 left, +1 right; its front stands at x = wall·s."""
-    fx = wall * s; f = M['facade'][k % 4]; yc = y0 + w / 2; near = y0 < 15; box('body', (fx + s * 3.0, yc, 3.2 + (h - 3.2) / 2), (6.0, w - 0.05, h - 3.2), f)
+    fx = wall * s; f = M['facade'][k % 4]; yc = y0 + w / 2; near = y0 < 15 if near is None else near; box('body', (fx + s * 3.0, yc, 3.2 + (h - 3.2) / 2), (6.0, w - 0.05, h - 3.2), f)
     for y in (y0 + 0.24, y0 + w - 0.20): box('pillar', (fx + s * 0.28, y, 1.6), (0.52, 0.42, 3.2), f); P.box(M['conc'], (fx + s * 0.28, y, 0.18), (0.58, 0.48, 0.36))
     P.box(M['conc'], (fx + s * 1.5, yc, 3.17), (3.0, w, 0.10)); P.box(M['conc'], (fx + s * 1.62, yc, 0.05), (3.1, w, 0.11)); P.box(M['conc'], (fx - s * 0.04, yc, 3.86), (0.12, w - 0.05, 0.10))
     sx = fx + s * 2.7; lit = R.random() < 0.78 if lit is None else lit; a, b = (sx, y0 + 0.35), (sx, y0 + w - 0.1); q = [a, b] if s < 0 else [b, a]; pts = [(*q[0], 0.12), (*q[1], 0.12), (*q[1], 2.95), (*q[0], 2.95)]
     if lit:
-        uv_quad('shop', pts, shop_light(R.choice(['books', 'tea', 'goods', 'goods', 'cool', 'kitchen']), R.randrange(9), power * R.uniform(0.6, 1.15)))
+        uv_quad('shop', pts, shop_light(R.choice(kinds), R.randrange(9), power * R.uniform(0.6, 1.15)))
         for i in range(R.randrange(2, 5)): P.box(R.choice([M['dark'], M['wood'], M['white']]), (sx - s * R.uniform(0.3, 1.1), y0 + 0.6 + R.random() * (w - 1.2), 0.42), (0.55, R.uniform(0.4, 0.9), R.uniform(0.5, 0.9)))
         if y0 > 9 or s > 0: P.box(glow('#EAF4FF', 14), (fx + s * 1.35, yc, 3.08), (0.05, w * 0.55, 0.035))
     else:
@@ -228,6 +228,84 @@ def house(P, M, R, s, y0, w, h, k, wall=3.55, lit=None, power=1.0):
     box('shed', (fx + s * 2.0, yc + 0.4, h + 0.9), (3.0, w - 1.2, 1.8), R.choice(M['hood']))
 
 
+def sky(V, stops, clouds=0.45, d=320, scale=1.0):
+    """What is above the roofs: a colour gradient with low clouds lit by the town. stops: [(height in the picture 0–1, colour)]."""
+    m = bpy.data.materials.new('sky'); m.use_nodes = True; t = m.node_tree; t.nodes.clear(); N, L = t.nodes.new, t.links.new; o, e, tc, sp, rp, ns, mr, mx, mp = [N(n) for n in ('ShaderNodeOutputMaterial', 'ShaderNodeEmission', 'ShaderNodeTexCoord', 'ShaderNodeSeparateXYZ', 'ShaderNodeValToRGB', 'ShaderNodeTexNoise', 'ShaderNodeMapRange', 'ShaderNodeMath', 'ShaderNodeMapping')]
+    r = rp.color_ramp; (a, ca), *mid, (b, cb) = stops; r.elements[0].position, r.elements[0].color = a, (*col(ca), 1); r.elements[1].position, r.elements[1].color = b, (*col(cb), 1)
+    for p, c in mid: r.elements.new(p).color = (*col(c), 1)
+    mp.inputs['Scale'].default_value = (3.2 * scale, 1, 7.5 * scale); L(tc.outputs['Generated'], sp.inputs[0]); L(sp.outputs['Z'], rp.inputs[0]); L(tc.outputs['Generated'], mp.inputs[0]); L(mp.outputs[0], ns.inputs['Vector']); ns.inputs['Detail'].default_value = 7; ns.inputs['Roughness'].default_value = 0.6
+    mr.inputs['From Min'].default_value, mr.inputs['From Max'].default_value, mr.inputs['To Min'].default_value, mr.inputs['To Max'].default_value = 0.35, 0.70, 1 - clouds, 1 + clouds * 1.6; L(ns.outputs[0], mr.inputs[0]); L(rp.outputs[0], e.inputs[0]); L(mr.outputs[0], e.inputs[1]); L(e.outputs[0], o.inputs[0]); t.nodes.remove(mx)
+    x0, _, z0 = V.at(-30, 351, d); x1, _, z1 = V.at(382, -20, d); mesh('sky', [(x0, d, z0), (x1, d, z0), (x1, d, z1), (x0, d, z1)], [(0, 1, 2, 3)], m)
+
+
+def water(color='#04181C', wave=0.5, ripple=0.25, drops=300, meters=8.0):
+    """Harbour water at night: long low waves across, rings of rain near us."""
+    m = mat('water', color, 0.03, spec=0.7); t = m.node_tree; N, L = t.nodes.new, t.links.new; tc, m1, m2, n1, n2, b1, b2, b3, mp, im = [N(n) for n in ('ShaderNodeTexCoord', 'ShaderNodeMapping', 'ShaderNodeMapping', 'ShaderNodeTexNoise', 'ShaderNodeTexNoise', 'ShaderNodeBump', 'ShaderNodeBump', 'ShaderNodeBump', 'ShaderNodeMapping', 'ShaderNodeTexImage')]
+    m1.inputs['Scale'].default_value = (0.55, 1.5, 1); m2.inputs['Scale'].default_value = (2.2, 5.0, 1); mp.inputs['Scale'].default_value = (1 / meters,) * 3; im.image = image_map(ripple_map(drops, meters, 9)); im.interpolation = 'Cubic'
+    for a in (m1, m2, mp): L(tc.outputs['Object'], a.inputs[0])
+    L(m1.outputs[0], n1.inputs['Vector']); L(m2.outputs[0], n2.inputs['Vector']); L(mp.outputs[0], im.inputs[0]); n1.inputs['Detail'].default_value = 3; n2.inputs['Detail'].default_value = 3
+    for b, h, st, ds in ((b1, n1, wave, 0.16), (b2, n2, wave * 0.7, 0.045), (b3, im, ripple, 0.02)): b.inputs['Strength'].default_value = st; b.inputs['Distance'].default_value = ds; L(h.outputs[0], b.inputs['Height'])
+    L(b1.outputs[0], b2.inputs['Normal']); L(b2.outputs[0], b3.inputs['Normal']); L(b3.outputs[0], bsdf(m).inputs['Normal']); return m
+
+
+def ferry(M, R, x0, x1, y0, y1, sea):
+    """A small harbour ferry with two lit decks, seen from behind and from its left side."""
+    P = Pile(); hull, white, dark = mat('hull', '#1C6E62', 0.3), M['white'], M['dark']; cx, cy, w, L = (x0 + x1) / 2, (y0 + y1) / 2, x1 - x0, y1 - y0; z0, h = sea + 1.15, 2.0; z1 = z0 + h; z2 = z1 + 2.25
+    P.box(hull, (cx, cy, sea + 0.35), (w, L, 1.0)); P.box(white, (cx, cy, sea + 0.98), (w + 0.05, L + 0.05, 0.34)); P.box(dark, (cx, cy, sea + 0.74), (w + 0.18, L + 0.18, 0.10))
+    P.box(glow('#FFDCA6', 1.5), (cx, cy, z0 + h / 2), (w - 1.3, L - 1.3, h - 0.25)); P.box(white, (cx, cy, z1 + 0.04), (w + 0.24, L + 0.24, 0.14)); P.box(white, (cx, cy, z2), (w + 0.34, L + 0.34, 0.12)); P.box(hull, (cx, cy, z2 + 0.02), (w + 0.38, L + 0.38, 0.07))
+    n = round(L / 1.1)  # the side: a parapet, posts, a beam; people behind them
+    P.box(white, (x0 + 0.06, cy, z0 + 0.36), (0.08, L, 0.72)); P.box(hull, (x0 + 0.01, cy, z0 + 0.50), (0.03, L, 0.12)); P.box(white, (x0 + 0.06, cy, z1 - 0.14), (0.08, L, 0.28))
+    for i in range(n + 1): y = y0 + L * i / n; P.box(white, (x0 + 0.06, y, z0 + h / 2), (0.10, 0.13, h)); P.box(white, (x0 + 0.02, y, z1 + 1.2), (0.05, 0.05, 2.2))
+    m = 4
+    for i in range(m + 1): x = x0 + w * i / m; P.box(white, (x, y0 + 0.05, z0 + h / 2), (0.14, 0.10, h)); P.box(white, (x, y0, z1 + 1.2), (0.05, 0.05, 2.2))
+    for i in (0, 1, 3): P.box(white, (x0 + w * (i + 0.5) / m, y0 + 0.05, z0 + 0.36), (w / m, 0.08, 0.72))
+    P.box(white, (cx, y0 + 0.05, z1 - 0.14), (w, 0.08, 0.28))
+    for q in (0.30, 0.62, 0.98): P.box(white, (x0 + 0.02, cy, z1 + q), (0.035, L, 0.035)); P.box(white, (cx, y0, z1 + q), (w, 0.035, 0.035))
+    for i in range(15): a, b, t = R.uniform(x0 + 0.5, x1 - 0.5), R.uniform(y0 + 0.5, y1 - 1), z1 if i % 3 else z0; sphere('head', (a, b, t + 1.52), 0.12, dark, 12, 8); P.box(dark, (a, b, t + 1.0), (0.40, 0.24, 0.78))
+    for x in (cx - w * 0.25, cx + w * 0.25): P.box(glow('#FFEBC8', 9), (x, cy, z2 - 0.09), (0.09, L - 0.8, 0.04))
+    k = 0
+    for i in range(round(L / 0.55)): k += 1; sphere('bulb', (x0 - 0.17, y0 + 0.55 * i, z2 - 0.13), 0.055, glow(('#FFB45E', '#35E3C6')[k % 2], 16), 10, 8)
+    for i in range(round(w / 0.55)): k += 1; sphere('bulb', (x0 + 0.55 * i, y0 - 0.17, z2 - 0.13), 0.055, glow(('#FFB45E', '#35E3C6')[k % 2], 16), 10, 8)
+    buoy = mat('buoy', '#F0641A', 0.4); circle = [2 * math.pi * j / 24 for j in range(24)]
+    for x in (x0 + w * 0.13, x0 + w * 0.87): pipe('buoy', [(x + 0.27 * math.cos(a), y0 - 0.07, z1 + 0.62 + 0.27 * math.sin(a)) for a in circle], 0.075, buoy, closed=True)
+    for i in range(1, n, 3): pipe('buoy', [(x0 - 0.06, y0 + L * (i + 0.5) / n + 0.27 * math.cos(a), z1 + 0.62 + 0.27 * math.sin(a)) for a in circle], 0.075, buoy, closed=True)
+    P.box(white, (cx, y1 - 2.6, z2 + 0.95), (w * 0.55, 2.2, 1.7)); P.box(glow('#BFEFFF', 0.8), (cx, y1 - 3.72, z2 + 1.15), (w * 0.45, 0.03, 0.7)); cyl('mast', (cx, y1 - 2.6, z2 + 3.0), 0.05, 2.6, white, 10); sphere('light', (cx, y1 - 2.6, z2 + 4.4), 0.10, glow('#FF4030', 20), 12, 8); P.build()
+
+
+def railing(M, x, y0, y1, z0, step=1.6):
+    P = Pile(); y = y0
+    while y < y1: P.box(M['white'], (x, y, z0 + 0.5), (0.07, 0.07, 1.0)); y += step
+    for q in (0.38, 0.70, 0.98): P.box(M['metal'], (x, (y0 + y1) / 2, z0 + q), (0.04, y1 - y0, 0.04))
+    P.build()
+
+
+def pier_gate(M, xs, y, top, beams):
+    """Two lattice posts with beams between them, for signs to hang on."""
+    P = Pile(); a, b = xs
+    for x in xs:
+        for e in (-0.17, 0.17):
+            for g in (0, 0.34): P.box(M['rust'], (x + e, y + g, top / 2), (0.07, 0.07, top))
+        for i in range(int(top / 0.42)): z = 0.2 + i * 0.42; e = 0.17 if i % 2 else -0.17; pipe('brace', [(x - e, y, z), (x + e, y, z + 0.42)], 0.022, M['rust'], res=3)
+    for z in beams:
+        for g in (0, 0.34): P.box(M['rust'], ((a + b) / 2, y + g, z), (b - a, 0.08, 0.08))
+        n = round((b - a) / 0.5)
+        for i in range(n): x = a + (b - a) * i / n; pipe('brace', [(x, y + (0 if i % 2 else 0.34), z), (x + (b - a) / n, y + (0.34 if i % 2 else 0), z)], 0.02, M['rust'], res=3)
+    P.build()
+
+
+def lamp(M, x, y, z0, h=3.5, color='#FFD9A0', power=22):
+    cyl('post', (x, y, z0 + h / 2), 0.05, h, M['dark'], 12); cyl('foot', (x, y, z0 + 0.2), 0.11, 0.4, M['dark'], 12); sphere('globe', (x, y, z0 + h + 0.14), 0.19, glow(color, power), 20, 12)
+
+
+def cart(M, x, y, z0):
+    """A snack cart with a striped roof and a warm bulb."""
+    P = Pile(); P.box(M['metal'], (x, y, z0 + 0.62), (1.7, 0.8, 0.85)); P.box(M['wood'], (x, y - 0.05, z0 + 1.08), (1.9, 1.0, 0.06))
+    for a in (-0.85, 0.85): P.box(M['metal'], (x + a, y - 0.35, z0 + 1.5), (0.04, 0.04, 1.5)); cyl('wheel', (x + a * 0.6, y - 0.42, z0 + 0.22), 0.22, 0.06, M['rubber'], 20, rot=(math.pi / 2, 0, 0))
+    for i in range(8): P.quad(mat('stripe', '#B3261E' if i % 2 else '#D9D2C4', 0.5), [(x - 1.12 + i * 0.28, y - 0.85, z0 + 2.02), (x - 0.84 + i * 0.28, y - 0.85, z0 + 2.02), (x - 0.84 + i * 0.28, y + 0.5, z0 + 2.45), (x - 1.12 + i * 0.28, y + 0.5, z0 + 2.45)])
+    for i in range(6): P.box(M['steel'], (x - 0.65 + i * 0.26, y - 0.1, z0 + 1.2), (0.2, 0.3, 0.16))
+    P.box(glow('#FFC878', 30), (x, y - 0.2, z0 + 1.95), (0.14, 0.14, 0.14)); P.build(); uv_quad('front', [(x - 0.8, y - 0.415, z0 + 0.35), (x + 0.8, y - 0.415, z0 + 0.35), (x + 0.8, y - 0.415, z0 + 0.95), (x - 0.8, y - 0.415, z0 + 0.95)], shop_light('#E8641E', 1, 0.8))
+
+
 def tank(x, y, z, M, r=0.52, h=1.3):
     """A stainless steel water tank, the landmark of every Taiwanese roof."""
     steel = M['steel']; cyl('tank', (x, y, z + 0.5 + h / 2), r, h, steel, 48); cyl('lid', (x, y, z + 0.5 + h + 0.10), r, 0.20, steel, 48, r2=r * 0.35)
@@ -244,9 +322,9 @@ def wires(M, R, n, x, y0, y1, z0, z1):
 
 # ---------------------------------------------------------------- people and scooters
 
-def walker(M, x, y, s=1.0, coat='#20242E', pack='#A63A2B', umbrella='#CFE4FF', step=0.16, holds=0.12):
+def walker(M, x, y, s=1.0, coat='#20242E', pack='#A63A2B', umbrella='#CFE4FF', step=0.16, holds=0.12, z0=0.0):
     """Somebody walking away from us under a clear umbrella."""
-    coat, jean, hair, skin, shoe = mat('coat', coat, 0.55), mat('jean', '#1A2233', 0.7), mat('hair', '#0A0909', 0.4), mat('skin', '#B98B6E', 0.5), mat('shoe', '#C9C6BF', 0.5); at = lambda a, b, c: (x + a * s, y + b * s, c * s)
+    coat, jean, hair, skin, shoe = mat('coat', coat, 0.55), mat('jean', '#1A2233', 0.7), mat('hair', '#0A0909', 0.4), mat('skin', '#B98B6E', 0.5), mat('shoe', '#C9C6BF', 0.5); at = lambda a, b, c: (x + a * s, y + b * s, z0 + c * s)
     for sd, fw in ((-1, step), (1, -step - 0.02)):
         back = fw < 0; pipe('leg', [at(sd * 0.085, 0, 0.86), at(sd * 0.09, fw * 0.45, 0.48), at(sd * 0.09, fw + (-0.10 if back else 0), 0.10)], 0.068 * s, jean, res=10, smooth=True); sphere('shoe', at(sd * 0.09, fw + (-0.05 if back else 0.03), 0.05), 0.075 * s, shoe, 16, 10, (0.75, 1.7, 0.7))
     sphere('torso', at(0, 0, 1.13), 0.21 * s, coat, 24, 16, (0.98, 0.70, 1.50)); sphere('head', at(0, 0.02, 1.60), 0.115 * s, hair, 24, 16, (0.92, 1.05, 1.12)); cyl('neck', at(0, 0.01, 1.46), 0.05 * s, 0.10 * s, skin, 16)
@@ -263,8 +341,8 @@ def walker(M, x, y, s=1.0, coat='#20242E', pack='#A63A2B', umbrella='#CFE4FF', s
     for i in range(n): a = 2 * math.pi * i / n; pipe('rib', [at(hx + rad * q * math.cos(a), hy + rad * q * math.sin(a), 2.065 - 0.30 * q ** 2.1) for q in (0, .25, .5, .75, 1)], 0.006 * s, M['metal'], res=4)
 
 
-def scooter(M, x, y, rot, color):
-    e = link(bpy.data.objects.new('scooter', None)); e.location = (x, y, 0); e.rotation_euler = (0, 0, rot); body, black, metal, rub = mat('paint', color, 0.16, 0.2, coat=1.0), mat('black', '#15161A', 0.4), M['metal'], M['rubber']; o = []
+def scooter(M, x, y, rot, color, z0=0.0):
+    e = link(bpy.data.objects.new('scooter', None)); e.location = (x, y, z0); e.rotation_euler = (0, 0, rot); body, black, metal, rub = mat('paint', color, 0.16, 0.2, coat=1.0), mat('black', '#15161A', 0.4), M['metal'], M['rubber']; o = []
     for wy in (-0.62, 0.62): o += [pipe('tyre', [(0, wy + 0.20 * math.cos(a), 0.24 + 0.20 * math.sin(a)) for a in [2 * math.pi * i / 24 for i in range(24)]], 0.055, rub, closed=True, res=8), cyl('hub', (0, wy, 0.24), 0.11, 0.07, metal, 20, rot=(0, math.pi / 2, 0))]
     b = lambda n, l, s, m, r=0.0, seg=3, rot=(0, 0, 0): o.append(box(n, l, s, m, r, seg, rot))
     o += [sphere('tail', (0, -0.42, 0.62), 0.30, body, 28, 18, (0.62, 1.45, 0.62)), sphere('nose', (0, 0.55, 0.80), 0.17, body, 24, 16, (1.05, 0.7, 1.15))]

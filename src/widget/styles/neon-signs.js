@@ -29,14 +29,20 @@ function whenOf(i, today) {
 }
 
 /** True things for a sign that would stay dark otherwise, best first. down: for upright signs, across: for wide ones. */
-function spare(f) {
+function spare(f, ctx) {
   const out = [];
   const add = (id, down, across, tab, url) => { if (down) out.push({ id, down, across: across || down, tab, url: url || null }); };
   if (f.noticeCount) add('notices', `公告${f.noticeCount}則`, `新公告 ${f.noticeCount} 則`, 'agenda', f.notice && f.notice.url);
   if (f.tag && f.tag.length <= 5) add('tag', f.tag, f.tag, 'agenda');
   add('weekday', `星期${f.weekday}`, f.date, 'agenda');
   if (f.temp) add('temp', `現在${parseInt(f.temp, 10)}度`, `現在 ${f.temp}`, 'weather');
+  const day = ((ctx.weather && ctx.weather.wx && ctx.weather.wx.days) || []).find((d) => d.key === ctx.today);
+  const set = (day && day.sunset) || (ctx.sun && ctx.sun.sunset);
+  if (set) add('sunset', `日落${T.hm(set)}`, `日落 ${T.hm(set)}`, 'weather');
   add('date', f.md, f.date, 'agenda');
+  const [y] = ctx.today.split('-').map(Number);
+  add('year', `今年剩${T.diffDays(ctx.today, `${y + 1}-01-01`)}天`, null, 'agenda'); // these two are always there
+  add('nth', `今年第${T.diffDays(`${y}-01-01`, ctx.today) + 1}天`, null, 'agenda');
   return out;
 }
 
@@ -56,7 +62,7 @@ function wordsOf(f, ctx) {
   const courses = (ctx.courses && ctx.courses.courses) || [];
   const open = { url: h.url, tab: h.tab, label: h.title };
   const weather = weatherWords(f);
-  const left = spare(f).filter((x) => !(weather.day && (x.id === 'weekday' || x.id === 'date')));
+  const left = spare(f, ctx).filter((x) => !(weather.day && (x.id === 'weekday' || x.id === 'date')));
   const said = [h.big, h.name, h.type || h.label].join(' ');
   const take = () => {
     const k = left.findIndex((x) => !said.includes(x.down) && !said.includes(x.across));
@@ -74,12 +80,15 @@ function wordsOf(f, ctx) {
 
   const items = f.items.slice(0, 2).map((i) => {
     const w = whenOf(i, ctx.today);
-    const name = [5.2, 4.2].map((max) => itemName(i, max, courses).replace(/^(寒假|暑假)開始$/, '$1')).find((n, k) => k === 1 || down(n).length + down(w).length <= 6);
+    const name = [5.2, 4.2].map((max) => {
+      const n = itemName(i, max, courses).replace(/^(寒假|暑假)開始$/, '$1');
+      return down(n).length > 5 ? n.split(/[/、]/)[0].trim() || n : n; // "計概/C++" → "計概"
+    }).find((n, k) => k === 1 || down(n).length + down(w).length <= 7);
     return { name, when: w, url: i.url, tab: i.tab, label: i.title };
   });
   while (items.length < 2) {
     const s = take();
-    items.push(s ? { name: s.down, when: '', url: s.url, tab: s.tab, label: s.across } : { name: f.md, when: '', url: null, tab: 'agenda', label: f.date });
+    items.push({ name: s ? s.down : f.md, when: '', url: s ? s.url : null, tab: s ? s.tab : 'agenda', label: s ? s.across : f.date });
   }
   return {
     time: { big: h.big, unit: h.unit, ...open },
@@ -95,17 +104,20 @@ function wordsOf(f, ctx) {
 
 const UPRIGHT = { '（': '︵', '）': '︶', '(': '︵', ')': '︶', '「': '﹁', '」': '﹂', '《': '︽', '》': '︾', '：': '︰', '—': '︱', '－': '︱', '～': '︴' };
 
+const lying = (t) => ({ k: 'lie', t, len: (tubes.units(t) / 100) * CAP + 0.24 });
+const DOTS = { k: 'dots', t: '…', len: 0.6 };
+
 /** The pieces of an upright line. len: how much of the line each takes, in characters. */
 function down(str) {
   const out = [];
   const runs = String(str).match(/[!-~–°]+(?: [!-~–°]+)*|…|[^\s!-~–°]/g) || [];
   runs.forEach((t) => {
-    if (t === '…') out.push({ k: 'dots', t, len: 0.6 });
+    if (t === '…') out.push(DOTS);
     else if (!/^[!-~–°]/.test(t)) out.push({ k: 'han', t: UPRIGHT[t] || t, len: 1 });
     else if (![...t].every((c) => c === ' ' || tubes.isTube(c))) out.push(...[...t].filter((c) => c !== ' ').map((c) => ({ k: tubes.isTube(c) ? 'up' : 'han', t: UPRIGHT[c] || c, len: 0.86 })));
-    else if (/^[\d/.:%°–-]+$/.test(t) && (t.length <= 3 || /^\d+\/\d+$/.test(t))) out.push({ k: 'side', t, len: 0.84 }); // 13, 12/23
+    else if (/^[\d.%°-]{1,3}$/.test(t)) out.push({ k: 'side', t, len: 0.84 }); // 13, 116
     else if (t.length <= 3) out.push(...[...t].map((c) => ({ k: 'up', t: c, len: 0.88 }))); // C++, CPI
-    else out.push({ k: 'lie', t, len: (tubes.units(t) / 100) * CAP + 0.24 }); // BESTEP
+    else out.push(lying(t)); // BESTEP, 12/28
   });
   return out;
 }
@@ -113,11 +125,28 @@ function down(str) {
 const lengthOf = (list) => list.reduce((a, x) => a + x.len, 0);
 const AIR = 0.07; // least space between two characters
 
+const sizeIn = (list, w, h, max) => Math.min(max, w, h / (lengthOf(list) + AIR * (list.length - 1)));
+
+// Drops the end of a line until it can be set at `min`: whole Latin words first, then characters, with dots.
+function shorten(list, tail, w, h, min) {
+  let out = list;
+  for (let i = 0; i < 60 && sizeIn([...out, ...tail], w, h, 99) < min; i++) {
+    const body = out[out.length - 1].k === 'dots' ? out.slice(0, -1) : out;
+    const last = body[body.length - 1];
+    const words = last.k === 'lie' ? last.t.split(' ') : [];
+    if (words.length > 1) out = [...body.slice(0, -1), lying(words.slice(0, -1).join(' '))];
+    else if (last.k === 'lie' && last.t.length > 4) out = [...body.slice(0, -1), lying(last.t.slice(0, -1)), DOTS];
+    else if (body.length > 1) out = [...body.slice(0, -1), DOTS];
+    else break;
+  }
+  return out;
+}
+
 // One upright line in the box. → { parts, size }
 function setLine(list, x, y, w, h, max) {
   const n = list.length;
   const len = lengthOf(list);
-  const size = Math.min(max, w, h / (len + AIR * (n - 1)));
+  const size = sizeIn(list, w, h, max);
   const gap = n > 1 ? Math.min(size * (n > 4 ? 0.26 : n > 3 ? 0.42 : n > 2 ? 0.6 : 0.85), (h - len * size) / (n - 1)) : 0; // few characters stand further apart
   const cx = x + w / 2;
   let top = y + (h - len * size - gap * (n - 1)) / 2;
@@ -126,7 +155,7 @@ function setLine(list, x, y, w, h, max) {
     top += p.len * size + gap;
     if (p.k === 'han') return { str: p.t, x: cx - size / 2, y: cy, size };
     if (p.k === 'dots') return { bent: { cmds: [], ends: [], dots: [-1, 0, 1].map((i) => [cx, cy + i * size * 0.24]) }, cap: size * 0.7 };
-    if (p.k === 'day') { // "13天" side by side
+    if (p.k === 'day') { // "13天" in one row
       const u = tubes.units(p.t);
       const s = Math.min(size * 0.92, w / ((u / 100) * CAP + 1.16));
       const cap = s * CAP;
@@ -153,12 +182,8 @@ function setDown(text, box, max, o = {}) {
   let list = down(text);
   const tail = down(o.day || '');
   if (list.length + tail.length > 6 && /^\d+天$/.test(o.day || '')) tail.splice(0, tail.length, { k: 'day', t: parseInt(o.day, 10).toString(), len: 0.86 });
-  const split = o.split || 8.6;
-  if (lengthOf(list) + lengthOf(tail) <= split || w < 26) {
-    const limit = o.limit || 10;
-    while (lengthOf(list) + lengthOf(tail) > limit && list.length > 2) list = [...list.slice(0, list[list.length - 1].k === 'dots' ? -2 : -1), { k: 'dots', t: '…', len: 0.6 }];
-    return setLine([...list, ...tail], x, y, w, h, max);
-  }
+  const min = o.min || 9.4;
+  if (o.one || lengthOf(list) + lengthOf(tail) <= 8.6) return setLine([...shorten(list, tail, w, h, min), ...tail], x, y, w, h, max);
   // Two lines: "計算機概論/計算機程式" breaks at the slash, others in the middle.
   const part = String(text).split(/\s*[/、・＋]\s*|\s+/).filter(Boolean);
   let two = null;
@@ -168,7 +193,8 @@ function setDown(text, box, max, o = {}) {
     if (long <= 8.2 && (!two || long < two.long)) two = { q, long };
   }
   if (!two) {
-    while (lengthOf(list) > 16.4) list = [...list.slice(0, list[list.length - 1].k === 'dots' ? -2 : -1), { k: 'dots', t: '…', len: 0.6 }];
+    list = shorten(list, [], w, h * 2, 15.4);
+    if (list.length === 1) return setLine(list, x, y, w, h, max);
     let k = 1;
     while (k < list.length - 1 && lengthOf(list.slice(0, k)) < lengthOf(list) / 2 - 0.01) k += 1;
     two = { q: [list.slice(0, k), list.slice(k)] };
