@@ -129,7 +129,7 @@ def words(gold):
     k = 0.96
     for i, ch in enumerate('大年初一'):
         g = shape(ch, 'brush')
-        x, y, z = at(176 + (i - 1.5) * 57, 207, -1.9)
+        x, y, z = at(176 + (i - 1.5) * 57, 202.5, -1.9)
         mid = (g.bounds[1] + g.bounds[3]) / 2 if ch != '一' else 0.36
         turn = -0.03 * (i - 1.5)
         solid('word', g.buffer(0.046), gold, 0.11, 0.030, loc=(x, y, z - mid * k), rot=(PI / 2, 0, turn), size=k)

@@ -21,7 +21,7 @@ def fire(paths):
     l = (x * P.LUMA).sum(-1, keepdims=True)
     x = x + 0.10 * np.maximum(l - 1.5, 0)  # the brightest light turns white
     y = P.to_srgb(1 - np.exp(-1.15 * x))
-    return P.shade(y, [(40, 14, 70, 20, 0.40), (296, 14, 84, 20, 0.45), (176, 246, 118, 34, 0.42), (176, 356, 270, 62, 0.45)])
+    return P.shade(y, [(40, 14, 70, 20, 0.40), (296, 14, 84, 20, 0.45), (176, 206, 46, 11, 0.40), (176, 246, 118, 34, 0.42), (176, 356, 270, 62, 0.45)])
 
 
 def spring(paths):
@@ -48,7 +48,7 @@ def school(paths):
     l = (b * P.LUMA).sum(-1, keepdims=True)
     b = np.maximum(l + (b - l) * 1.18, 0)
     b = 1 - np.exp(-b * np.array([2.3, 2.75, 2.75], np.float32))
-    haze = 0.30 * np.exp(-((Y - 98) / 40) ** 2) + 0.05 + 0.30 * np.exp(-(Y / 34) ** 2)
+    haze = 0.30 * np.exp(-((Y - 98) / 40) ** 2) + 0.05 + 0.66 * np.exp(-(Y / 50) ** 2)
     b = b * (1 - haze[..., None]) + np.array([0.52, 0.83, 1.0], np.float32) * haze[..., None]
     b = b + (0.55 * np.exp(-((X - 30) / 150) ** 2 - ((Y + 24) / 92) ** 2))[..., None] * np.array([1.0, 0.95, 0.80], np.float32)
     a = x[..., 3:]

@@ -51,7 +51,7 @@ def desk():
 
 def words():
     """開學: white fronts on deep blue blocks."""
-    body, front = paint('body', '#1C5FD6', 0.30, 0.6), mat('front', '#FFFFFF', 0.30, coat=0.6, emit='#FFFFFF', power=0.16)
+    body, front = paint('body', '#1C5FD6', 0.30, 0.6), mat('front', '#FFFFFF', 0.30, coat=0.6, emit='#FFFFFF', power=0.42)
     rim = paint('rim', '#0E3E9E', 0.35, 0.5)
     k = 1.60
     for i, ch in enumerate('開學'):

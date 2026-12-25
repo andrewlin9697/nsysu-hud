@@ -16,21 +16,21 @@ const ANIMALS = '鼠牛虎兔龍蛇馬羊猴雞狗豬';
 const SCENES = {
   xmas: {
     file: 'fest-xmas-1.jpg', words: '聖誕快樂', back: [[0, '#0B1430'], [0.5, '#17301F'], [0.52, '#33190D'], [1, '#0C0604']], ink: '#FFFFFF', shade: '#05070F', warn: '#FFD27A', title: '#FFE3A6',
-    line: { bg: ['#0B1710', 0.72], fg: '#FFF8E7', sec: ['#FFF8E7', 0.78], accent: '#FFD27A' }, strong: { bg: '#FBE8BC', fg: '#12301F', sec: ['#12301F', 0.86], accent: '#A8121A' },
+    line: { bg: ['#0B1710', 0.72], fg: '#FFF8E7', sec: ['#FFF8E7', 0.78], accent: '#FFD27A', edge: ['#FFD27A', 0.32] }, strong: { bg: '#FBE8BC', fg: '#12301F', sec: ['#12301F', 0.86], accent: '#A8121A' },
     bar: { bg: ['#0F2A1C', 0.88], fg: '#FFE7B8', onBg: '#FFD27A', onFg: '#0C2417' }, skin: { top: '#103222', bottom: '#06130D', text: '#FFF8E7', accent: '#FFD27A' },
   },
   fire: {
     file: 'fest-fire-1.jpg', words: '跨年倒數', back: [[0, '#0B0B22'], [0.55, '#2A1640'], [0.68, '#141030'], [1, '#07060F']], ink: '#FFFFFF', shade: '#000000', warn: '#FFD27A', title: '#FFFFFF',
-    line: { bg: ['#120B26', 0.78], fg: '#FFF4DF', sec: ['#FFF4DF', 0.78], accent: '#FFC95C' }, strong: { bg: '#FFDFA0', fg: '#1B1033', sec: ['#1B1033', 0.86], accent: '#9A1246' },
+    line: { bg: ['#120B26', 0.78], fg: '#FFF4DF', sec: ['#FFF4DF', 0.78], accent: '#FFC95C', edge: ['#FFCD82', 0.36] }, strong: { bg: '#FFDFA0', fg: '#1B1033', sec: ['#1B1033', 0.86], accent: '#9A1246' },
     bar: { bg: ['#1C1236', 0.86], fg: '#FFE9C6', onBg: '#FFC95C', onFg: '#1B1033' }, skin: { top: '#1A1440', bottom: '#07060F', text: '#FFF6E6', accent: '#FFC24D' },
   },
   spring: {
     file: 'fest-spring-1.jpg', words: '大年初一', back: [[0, '#B1151A'], [0.6, '#8E0D12'], [1, '#5A0608']], ink: '#FFF1CF', shade: '#5A0305', warn: '#FFE08A', title: '#FFE9B8',
-    line: { bg: ['#5C0507', 0.88], fg: '#FFF1D6', sec: ['#FFF1D6', 0.82], accent: '#FFD884' }, strong: { bg: '#FFE9B4', fg: '#5E080A', sec: ['#5E080A', 0.88], accent: '#A8121A' },
-    bar: { bg: ['#6E0608', 0.92], fg: '#FFE6AE', onBg: '#FFD884', onFg: '#5E080A' }, skin: { top: '#7A0F12', bottom: '#360406', text: '#FFF4DE', accent: '#FFD884' },
+    line: { bg: ['#7A0A0D', 0.92], fg: '#FFF1D6', sec: ['#FFF1D6', 0.84], accent: '#FFD884', edge: ['#F3BE5E', 0.50] }, strong: { bg: '#FFE9B4', fg: '#5E080A', sec: ['#5E080A', 0.88], accent: '#A8121A' },
+    bar: { bg: ['#860C10', 0.95], fg: '#FFE6AE', onBg: '#FFD884', onFg: '#5E080A' }, skin: { top: '#7A0F12', bottom: '#360406', text: '#FFF4DE', accent: '#FFD884' },
   },
   school: {
-    file: 'fest-school-1.jpg', words: '開學', back: [[0, '#8ACBFF'], [0.6, '#5DB0F8'], [1, '#459CF0']], ink: '#08285F', shade: null, warn: '#8A2A00', title: '#FFFFFF',
+    file: 'fest-school-1.jpg', words: '開學', back: [[0, '#8ACBFF'], [0.6, '#5DB0F8'], [1, '#459CF0']], ink: '#08285F', shade: null, warn: '#8A1E00', title: '#FFFFFF',
     line: { bg: ['#FFFFFF', 0.95], fg: '#123A7A', sec: ['#123A7A', 0.86], accent: '#B93A06' }, strong: { bg: '#10397F', fg: '#FFFFFF', sec: ['#FFFFFF', 0.88], accent: '#FFD83A' },
     bar: { bg: '#FFFFFF', fg: '#14479A', onBg: '#FFD83A', onFg: '#10397F' }, skin: { top: '#17499C', bottom: '#0A2456', text: '#FFFFFF', accent: '#FFD83A' },
   },
@@ -70,6 +70,7 @@ function heroPanel(ui, w, f, env, s) {
   const look = strong ? s.strong : s.line;
   const courses = (env.ctx.courses && env.ctx.courses.courses) || [];
   const right = whenText(h);
+  const edge = look.edge ? { border: c(look.edge), bw: 1 } : {};
   const clock = h.target ? ui.timerWidth(h.target, env.now, 13) + 3 + estimate(h.verb, 12, 'medium') : 0;
   const sub = !h.target && h.when && !right.includes(h.when) && !h.when.includes(right) ? h.when : '';
   const free = INNER - 20 - estimate(right, 14, 'bold') - 8;
@@ -85,7 +86,7 @@ function heroPanel(ui, w, f, env, s) {
     ui.text(estimate(name, size, weight) > room ? ui.row(row, { w: room }) : row, name, size, c(look.fg), { weight, scale: 0.6 });
   };
   if (!strong && one >= 72) {
-    const row = open(ui.row(w, { h: 32, gap: 6, pad: [0, 12, 0, 12], r: 16, bg: c(look.bg) }));
+    const row = open(ui.row(w, { h: 32, gap: 6, pad: [0, 12, 0, 12], r: 16, bg: c(look.bg), ...edge }));
     ui.icon(row, h.icon, 14, c(look.accent));
     title(row, 14, one, 'semibold');
     ui.fill(row);
@@ -94,7 +95,7 @@ function heroPanel(ui, w, f, env, s) {
     if (h.target) count(row);
     return;
   }
-  const box = open(ui.col(w, { h: 46, gap: 2, pad: [6, 12, 6, 12], r: 15, bg: c(look.bg) }));
+  const box = open(ui.col(w, { h: 46, gap: 2, pad: [6, 12, 6, 12], r: 15, bg: c(look.bg), ...edge }));
   const a = ui.row(box, { h: 19, gap: 6 });
   ui.icon(a, h.icon, 14, c(look.accent));
   title(a, 15, free, 'bold');
@@ -167,7 +168,7 @@ const MIDDLE = {
   spring(ui, w, f, env, s, picture) {
     if (!picture) bigWords(ui, w, s, 50, halo(ui, s.shade, 6, 0.95));
     line(ui, w, `${animalOf(T.parts(env.now).y)}年快樂`, 15, ui.c(s.title), { weight: 'bold', shadow: halo(ui, s.shade, 5, 1, 1) });
-    ui.space(w, 7);
+    ui.space(w, isStrong(f.hero, env.now) ? 4 : 7);
   },
   school(ui, w, f, env, s, picture) {
     if (!picture) bigWords(ui, w, s, 72, halo(ui, '#0E3A86', 4, 0.9, 3));
