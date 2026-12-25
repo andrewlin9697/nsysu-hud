@@ -114,6 +114,15 @@ test('the last week of the break already shows the new term, with its own course
   assert.deepEqual([at('2027-02-22 08:30').classes.top.name, at('2027-02-22 08:30').classes.term.week], ['微積分（二）', 1]);
 });
 
+test('the dorm is asked on the first page until it is chosen', async () => {
+  const p = await payloadFor({ at: '2026-12-25T10:00' });
+  const deps = demoDeps({ ...p, now: () => new Date(p.at) });
+  const first = () => textOf(drawAll(modelOf(deps)).main);
+  assert.match(first(), /你住哪？[\s\S]*武嶺山莊[\s\S]*翠亨山莊/);
+  await deps.saveSettings({ dorm: 'cuiheng' });
+  assert.ok(!/你住哪？/.test(first()));
+});
+
 test('time to go and the train ticket are cards at the top; behind them stays the picture of the day', async () => {
   const p = await payloadFor({ at: '2026-10-23T08:45' });
   const m = modelOf(demoDeps({ ...p, now: () => new Date(p.at) }));
