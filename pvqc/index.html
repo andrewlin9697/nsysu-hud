@@ -1,0 +1,1209 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<title>PVQC 機械單字闖關</title>
+<meta name="claude:search" content="手機用的機械英文單字卡，收錄 PVQC 機械工業 Specialist 專業級 869 個字。打開就是大字單字列表，一行英文一行中文，可遮住中文或英文、切成翻卡或自動播放，用圓點標不熟或會了，也能標星號。另有分主題的闖關、六種題型的計時模擬考和可搜尋的字庫。列表是深灰底大白字，其他頁是紫色配黃色齒輪，藏了幾個寶藏彩蛋，類似 Quizlet 或 Anki 的背單字工具。">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#5f2bd1">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="機械單字">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@500;600;700&display=swap">
+<style>
+/* 紫 = 主色，黃 = 完成的齒和主要按鈕，紅只用在答錯；變數名 blue 是主色 */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#140d24);--ink:light-dark(#170c30,#f3efff);--mut:light-dark(#5d5378,#b8add6);--soft:light-dark(#f1ecfd,#261b44);--line:light-dark(#dacff6,#43346e);--blue:light-dark(#5f2bd1,#5a2cc0);--bt:light-dark(#5f2bd1,#c4aeff);--b2:#7846e4;--b3:#8c62ef;--yel:#ffe100;--red:light-dark(#c9240f,#ff8a76);--redbg:light-dark(#ffe7e2,#43180f)}
+:root.pir{--blue:#17181c;--b2:#363843;--b3:#4c4f5c}.pir nav{box-shadow:0 1px 0 #3a3c48}
+body.dk{color-scheme:dark;--bg:#1d1b24;--soft:#302c3d;--line:#403b50;--mut:#c0bbcd}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Barlow,"PingFang TC","Microsoft JhengHei","Noto Sans TC",sans-serif;overflow-x:clip}
+h1,h2,h3,p,ul{margin:0;padding:0}h1{font-size:clamp(32px,6vw,50px);line-height:1.08;font-weight:700}h2{font-size:26px;line-height:1.2}h3{font-size:19px;line-height:1.3}
+ul{list-style:none}button,input,select,textarea{font:inherit;color:inherit}button{cursor:pointer;border:0;border-radius:8px;min-height:44px;padding:8px 16px;background:var(--soft);font-weight:600}
+:focus-visible{outline:3px solid var(--yel);outline-offset:2px;box-shadow:0 0 0 6px var(--ink)}
+input,select,textarea{border:1.5px solid var(--line);border-radius:8px;background:var(--bg);min-height:44px;padding:8px 12px;font-size:16px;width:100%}
+.in{max-width:1080px;margin:auto;padding-inline:max(16px,4vw)}.band{padding-block:clamp(28px,5vw,52px)}
+.go{background:var(--yel);color:#170c30}.pri{background:var(--blue);color:#fff}.txt{background:none;padding-inline:0;text-decoration:underline;text-underline-offset:4px}
+.mut{color:var(--mut)}.sm{font-size:14px}.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.spk{flex:none;width:44px;padding:0;display:grid;place-items:center}.spk svg{width:20px;height:20px;fill:currentColor}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+nav{position:sticky;top:0;z-index:5;background:var(--blue);color:#fff}
+nav .in{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));max-width:680px;margin:0 auto;padding-inline:8px}
+nav a{color:#fff;text-decoration:none;text-align:center;padding:12px 2px 9px;font-weight:600;border-bottom:4px solid transparent}
+nav a[aria-current]{border-color:var(--yel)}body.quiz nav,body.quiz footer{display:none}
+.hero{background:var(--blue);color:#fff;overflow:hidden;position:relative}
+.hero .in{position:relative;padding-top:clamp(24px,5vw,64px)}
+.hero p{max-width:31em;margin-top:12px}.hero .go{margin-top:20px;font-size:18px;padding:12px 20px;text-align:left}
+.gear{display:block}.gear .on{fill:var(--yel)}
+.big{width:min(100%,430px);margin:14px auto -29%}.big .off{fill:#9a78f0}.big .body{fill:#fff}.big .rim{fill:none;stroke:#dccffa;stroke-width:2}.big .hole,.big .hub{fill:var(--blue)}.big text{fill:#fff;text-anchor:middle;font-weight:700}
+@media(max-width:759px){.big{margin-bottom:-105px}}
+@media(min-width:760px){.hero .in{min-height:430px;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;padding-block:40px}.hero .copy{max-width:min(520px,54%)}.big{position:absolute;right:-30px;top:50%;translate:0 -50%;width:clamp(330px,44%,500px);margin:0}}
+</style>
+<nav aria-label="主選單"><div class="in"><a href="#cards">背單字</a><a href="#map">闖關</a><a href="#review">錯題本</a><a href="#exam">模擬考</a><a href="#words">字庫</a></div></nav>
+<div id="toast" role="status" hidden></div>
+<main id="app"><section class="hero"><div class="in"><h1>PVQC 機械單字闖關</h1><p>869 個字，拆成小關卡慢慢背。載入中…</p></div></section></main>
+<style>
+.topics{display:grid;gap:30px 48px}@media(min-width:860px){.topics{grid-template-columns:1fr 1fr}}
+.topic{display:grid;grid-template-columns:76px 1fr;gap:14px;align-items:start}
+.topic .gear{width:76px}.topic .off{fill:var(--line)}.topic .on{fill:var(--bt)}.topic .body{fill:var(--bt)}.topic .rim{fill:none}.topic .hole,.topic .hub{fill:var(--bg)}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.chip{width:52px;padding:6px 6px 8px;line-height:1.3}.chip i{display:grid;grid-template-columns:repeat(4,1fr);gap:2px;margin-top:4px}.chip i b{height:5px;border-radius:2px;background:var(--line)}.chip i b.y{background:var(--bt)}
+.chip.done{background:var(--blue);color:#fff}.chip.done i b{background:var(--yel)}.chip.now{background:var(--yel);color:#170c30}.chip.now i b{background:#c9b100}.chip.now i b.y{background:#170c30}
+.set{background:var(--soft)}.set .g{display:grid;gap:26px 48px;margin-top:18px}@media(min-width:760px){.set .g{grid-template-columns:1fr 1fr}}.set label{display:block;font-weight:600;margin-bottom:6px}.set button{background:var(--bg)}.set .pri{background:var(--blue)}
+.steps{display:grid;gap:10px;margin-top:22px}@media(min-width:760px){.steps{grid-template-columns:repeat(4,1fr)}}
+.steps button{text-align:left;padding:14px 16px;background:var(--b2);color:#fff;display:grid;grid-template-columns:1fr auto;gap:0 10px;align-content:start}.steps button b{font-size:20px}.steps button span{font-weight:500;font-size:15px;grid-column:1/-1}.hero .steps .go{background:var(--yel);color:#170c30;margin:0;padding:14px 16px}
+.wl{border-top:1px solid var(--line)}.wl li{display:grid;grid-template-columns:44px minmax(0,1fr);gap:12px;align-items:center;padding:9px 0;border-bottom:1px solid var(--line)}.wl b{font-size:23px;line-height:1.3;overflow-wrap:anywhere}.wl .note{color:var(--red)}
+@media(min-width:860px){.wl.two{display:grid;grid-template-columns:1fr 1fr;column-gap:48px}}
+.tests{display:grid;gap:22px 48px;margin-top:22px}@media(min-width:860px){.tests{grid-template-columns:1fr 1fr}}
+.bar{position:relative;height:14px;background:var(--soft);border-radius:4px;margin:10px 0 12px}.bar b{display:block;height:100%;border-radius:4px;background:var(--blue)}.bar i{position:absolute;top:-4px;bottom:-4px;width:3px;background:var(--ink)}
+.filt{display:grid;gap:10px;margin:16px 0}@media(min-width:640px){.filt{grid-template-columns:2fr 1fr 1fr}}
+.qtop{display:flex;align-items:center;gap:14px;padding-block:8px}.qtop button{background:none;color:#fff;padding-inline:0;white-space:nowrap}.qtop .pg{flex:1;height:10px;border-radius:5px;background:var(--b3);overflow:hidden}.qtop .pg b{display:block;height:100%;background:var(--yel)}.qtop span{white-space:nowrap;font-weight:600;font-variant-numeric:tabular-nums}
+.ask{background:var(--blue);color:#fff}.ask .mid{min-height:clamp(150px,24vh,260px);display:grid;place-items:center;align-content:center;gap:12px;text-align:center;padding:10px 16px 28px}
+.ask .w{font-size:clamp(34px,9vw,60px);line-height:1.12;font-weight:600;overflow-wrap:anywhere}.ask .z{font-size:clamp(26px,6.4vw,40px);line-height:1.3;font-weight:600}
+.ask .play{width:112px;height:112px;border-radius:50%;background:var(--yel);color:#170c30;display:grid;place-items:center}.ask .play svg{width:52px;height:52px;fill:currentColor}.ask .slow,.ask .spk{background:var(--b2);color:#fff}
+.blank{font-size:24px;letter-spacing:.22em;font-weight:600;overflow-wrap:anywhere}
+.opts{display:grid;gap:10px;padding-block:20px}@media(min-width:700px){.opts{grid-template-columns:1fr 1fr}}
+.opts button{text-align:left;min-height:58px;font-size:18px;padding:12px 16px;display:grid;grid-template-columns:28px 1fr;gap:8px;align-items:center;line-height:1.35}.opts button>i{font-style:normal;color:var(--mut);font-weight:600}.opts .sel{box-shadow:inset 0 0 0 3px var(--bt)}
+.opts .right{background:var(--blue);color:#fff}.opts .right>i{color:#fff}.opts .wrong{background:var(--redbg);color:var(--red);box-shadow:inset 0 0 0 2px var(--red)}.opts .wrong>i{color:inherit}.opts .dim{opacity:.55}.opts svg{width:20px;height:20px;fill:currentColor}
+.spell{display:grid;gap:12px;padding-block:20px;max-width:560px;margin:auto}.spell input{font-size:26px;min-height:60px;font-weight:600}
+.fb{display:grid;gap:12px;padding-bottom:28px}.fb .ans{display:grid;grid-template-columns:44px 1fr 44px;gap:12px;align-items:center}.fb .ans b{font-size:22px}.fb .next{min-height:54px;font-size:18px;scroll-margin-bottom:16px}.bad{color:var(--red)}
+.st{flex:none;width:44px;padding:0;background:none;display:grid;place-items:center}.st svg,.cbar svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round}[aria-pressed=true] .sv{fill:var(--yel);stroke:var(--ink)}
+.wl li{grid-template-columns:44px minmax(0,1fr) auto!important}.wl .end{display:flex;align-items:center;gap:4px}.wl .end .ok{font-size:14px;padding:6px 12px}
+.cv{display:flex;flex-direction:column;min-height:calc(100vh - 53px);min-height:calc(100svh - 53px)}
+.ctl{width:100%;display:grid;gap:8px;padding-block:10px}.ctl>div{display:flex;gap:8px}.ctl select{flex:1;font-weight:600}
+.seg{display:flex;background:var(--soft);border-radius:8px;flex:1}.seg button{flex:1;padding:6px 4px;white-space:nowrap}.seg [aria-pressed=true],.tog[aria-pressed=true]{background:var(--blue);color:#fff}
+.tip{background:var(--yel);color:#170c30;padding:12px 16px;display:flex;gap:12px;align-items:center;justify-content:center}.tip span{max-width:36em}.tip button{flex:none;background:#170c30;color:#fff}
+#cv{flex:1;display:flex;flex-direction:column}
+.card{flex:1;min-height:270px;background:var(--blue);color:#fff;display:flex;flex-direction:column;cursor:pointer;touch-action:pan-y;user-select:none;-webkit-user-select:none;overflow:hidden}
+.card .cnt{display:flex;justify-content:space-between;width:100%;max-width:760px;margin:auto;margin-block:10px 0;padding-inline:16px;font-weight:600;font-variant-numeric:tabular-nums}
+.card .face{flex:1;display:grid;grid-template-rows:1fr 1fr;gap:18px;text-align:center;padding:8px 16px 18px}.card .face>div{display:flex;flex-direction:column;align-items:center;gap:8px}.card .fr{justify-content:flex-end}
+.card .w{font-size:min(calc(clamp(42px,12vw,74px)*var(--fz)),calc((100vw - 44px)/(var(--len)*.58)));line-height:1.12;font-weight:600;overflow-wrap:anywhere}.card .z{font-size:calc(clamp(30px,8vw,48px)*var(--fz));line-height:1.3;font-weight:600}.card .spk{background:var(--b2);color:#fff}.card .tapb{background:var(--b2);color:#fff;min-height:48px;padding-inline:22px}
+.cbar{width:100%;max-width:760px;display:grid;gap:8px;padding-block:10px 14px}.cbar>div{display:grid;gap:8px;grid-template-columns:1fr 1fr}.cbar .mk{grid-template-columns:repeat(3,1fr)}.cbar .mk button{padding-inline:4px}.cbar .cool{background:var(--blue);color:#fff}.cbar .nv{grid-template-columns:1fr 1.25fr 1fr}.cbar .nv button{min-height:54px;padding-inline:4px}.cbar button{display:flex;align-items:center;justify-content:center;gap:6px}
+.cbar .hot{background:var(--redbg);color:var(--red)}.cbar select{font-weight:600}
+.ctl{position:sticky;top:-11px;z-index:3;background:var(--bg);max-width:none!important}.ctl>div{width:100%;max-width:1000px;margin:auto}.ctl #cd{color:var(--yel);font-size:18px;font-weight:700}
+.lst li{display:grid;grid-template-columns:minmax(0,1fr) 44px 44px;align-items:center;border-bottom:1px solid var(--line);scroll-margin-top:112px;content-visibility:auto;contain-intrinsic-size:auto 104px}
+.lst .cell{background:none;text-align:left;padding:14px 8px 15px 0;font-weight:500;display:grid;gap:9px;min-height:100px;align-content:center;border-radius:0}
+.lst .cell b{font-weight:700;line-height:1.15;overflow-wrap:anywhere;font-size:min(calc(28px*var(--fz)),calc((100vw - 136px)/(var(--len)*.58)))}.lst .cell span{font-size:calc(20px*var(--fz));line-height:1.35;color:var(--mut)}
+.lst .msk{height:calc(27px*var(--fz));width:min(190px,75%);border-radius:5px;background:var(--line)}
+.dot{width:44px;padding:0;background:none;display:grid;place-items:center}.dot i{width:22px;height:22px;border-radius:50%;background:#b1b2b8;display:grid;place-items:center}.dot svg{width:14px;height:14px;fill:none;stroke:#14151a;stroke-width:3.4;stroke-linecap:round;stroke-linejoin:round}.dot[data-s=bad] i{background:#ff7a63}.dot[data-s=ok] i{background:#b99cff}
+@media(min-width:860px){.lst{display:grid;grid-template-columns:1fr 1fr;column-gap:56px}}
+.sea{position:relative;height:30px;border-bottom:4px solid var(--b3)}.sea b{position:absolute;left:0;bottom:-4px;height:4px;background:var(--yel)}.sea button{position:absolute;bottom:-3px;width:44px;height:30px;min-height:0;padding:0;background:none;display:grid;place-items:end center}.sea svg{width:30px;height:28px}
+#toast{position:fixed;z-index:9;top:62px;left:50%;translate:-50% 0;width:min(94vw,440px);background:var(--yel);color:#170c30;border-radius:10px;padding:14px 16px;display:grid;gap:4px;box-shadow:0 8px 28px #0008}#toast b{font-size:19px}#toast button{background:#170c30;color:#fff;justify-self:start;margin-top:6px}#toast[hidden]{display:none}#toast.low{top:190px}
+.pir .seg [aria-pressed=true],.pir .tog[aria-pressed=true],.pir .cbar .cool{background:#fff;color:#14151a}.pir .big .off{fill:#5c5f6e}.cv button{-webkit-tap-highlight-color:transparent}
+.eggs{display:grid;gap:0 48px}@media(min-width:760px){.eggs{grid-template-columns:1fr 1fr}}.eggs li{display:grid;grid-template-columns:44px 1fr;gap:14px;padding:16px 0;border-bottom:1px solid var(--line)}.eggs i{width:40px;height:40px;border-radius:50%;background:var(--soft);display:grid;place-items:center;font-style:normal;font-weight:700;font-size:20px}.eggs .y i{background:var(--yel);color:#170c30}.chest{width:min(260px,62vw);display:block;margin:18px auto 0}
+.empty{flex:1;display:grid;place-content:center;justify-items:center;gap:16px;text-align:center;padding:40px 24px;background:var(--blue);color:#fff}.empty p{max-width:22em;font-size:18px}
+.two{display:grid}.cardbtn{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding-block:20px}.cardbtn button{min-height:60px;font-size:18px}
+.score{font-size:clamp(72px,20vw,128px);line-height:1;font-weight:700}
+footer{padding-block:28px 44px}footer p+p{margin-top:8px}footer a{color:var(--bt)}
+</style>
+<footer><div class="in sm mut"><p>中文是自製的精簡翻譯，不是課本原文，考前請再對一次課本用詞。</p><p>題型、題數、時間與及格分數依 <a href="https://system.jyic.net/PVQC/L-SOP.pdf">PVQC 說明文件</a>整理，實際規定以考場公告為準。這是朋友自製的練習頁，非官方網站。</p></div></footer>
+<script type="application/json" id="data">
+[
+["abrasion","n",["磨耗","磨損"],"SURF",[862],""],
+["acceleration","n",["加速度"],"MECH",[],""],
+["accepter","n",["受體（半導體）","接受者"],"ELEC",[],""],
+["accuracy","n",["準確度","精確性"],"MEAS",[],""],
+["acetal","n",["縮醛（塑膠）"],"MAT",[],""],
+["acme","n",["愛克姆（螺紋）","頂點"],"PART",[],""],
+["acrylic","adj",["壓克力的","丙烯酸的"],"MAT",[],""],
+["acrylonitrile","n",["丙烯腈"],"MAT",[],""],
+["action","n",["動作","作用"],"GEN",[],""],
+["actual size","phr",["實際尺寸"],"MEAS",[],""],
+["actuator","n",["致動器"],"ELEC",[],""],
+["adaptable","adj",["可調適的","適應力強的"],"GEN",[],""],
+["adaptive","adj",["適應性的","自適應的"],"GEN",[],""],
+["addendum","n",["齒冠高","附錄"],"PART",[],""],
+["aerospace","n",["航太","航太工業"],"GEN",[],""],
+["aggregate","n/v",["聚集體","聚集"],"GEN",[],""],
+["air","n",["空氣"],"GEN",[],""],
+["air pipe","phr",["空氣管","氣壓管"],"PART",[],""],
+["allotropic","adj",["同素異形的"],"MAT",[],""],
+["allowance","n",["裕度","容差"],"MEAS",[],""],
+["alloy","n/v",["合金","製成合金"],"MAT",[],""],
+["alternative","n/adj",["替代方案","替代的"],"GEN",[],""],
+["alumina","n",["氧化鋁","礬土"],"MAT",[],""],
+["aluminium","n",["鋁"],"MAT",[],""],
+["ambient","adj",["周圍的","環境的"],"GEN",[25],""],
+["ambient air temperature","phr",["環境氣溫"],"GEN",[24],""],
+["amorphous","adj",["非晶質的","無定形的"],"MAT",[],""],
+["ampere","n",["安培（電流單位）"],"ELEC",[],""],
+["analysis","n",["分析"],"GEN",[29],""],
+["analytical","adj",["分析的"],"GEN",[28],""],
+["angle","n",["角度"],"MEAS",[],""],
+["angularity","n",["傾斜度（幾何公差）"],"MEAS",[],""],
+["annular","adj",["環狀的"],"GEN",[],""],
+["anodize","v",["進行陽極處理"],"SURF",[34],""],
+["anodizing","n",["陽極處理"],"SURF",[33],""],
+["ANOVA","n",["變異數分析（縮寫）"],"MEAS",[],""],
+["anthropometric","adj",["人體測量的"],"MEAS",[],""],
+["apparent","adj",["明顯的","表面上的"],"GEN",[],""],
+["approach","n/v",["接近","方法"],"GEN",[],""],
+["apron","n",["床帷（車床）","圍裙"],"CUT",[],""],
+["arbor","n",["刀軸","心軸"],"CUT",[491],""],
+["arch","n",["拱","拱形"],"GEN",[],""],
+["argon","n",["氬"],"MAT",[],""],
+["arithmetical","adj",["算術的"],"GEN",[],""],
+["artificial","adj",["人造的","人工的"],"GEN",[],""],
+["artwork","n",["原圖","藝術作品"],"GEN",[],""],
+["assemble","v",["組裝","裝配"],"MGMT",[47],""],
+["assembly","n",["組合件","裝配作業"],"MGMT",[46],""],
+["assignable","adj",["可歸屬的","可指派的"],"MGMT",[],""],
+["atomization","n",["霧化"],"FORM",[],""],
+["austenitic","adj",["沃斯田鐵的"],"HEAT",[],""],
+["automated","adj",["自動化的"],"ELEC",[52,54,55],""],
+["automatic","adj",["自動的"],"ELEC",[51,54,55],""],
+["automatic lubrication","phr",["自動潤滑"],"PART",[390,477,478],""],
+["automatically","adv",["自動地"],"ELEC",[51,52,55],""],
+["automation","n",["自動化"],"ELEC",[51,52,54],""],
+["auxiliary","adj/n",["輔助的","輔助設備"],"GEN",[],""],
+["ax","n",["斧頭"],"TOOL",[58],""],
+["ax belt","phr",["斧頭腰帶"],"TOOL",[57],""],
+["axiom","n",["公理"],"GEN",[],""],
+["back end","phr",["後段（製程）"],"ELEC",[],""],
+["backfire","n",["逆火"],"FORM",[],""],
+["backlash","n",["背隙","齒隙"],"PART",[],""],
+["bainite","n",["變韌鐵"],"HEAT",[],""],
+["bakelite","n",["電木"],"MAT",[],""],
+["band","n",["帶","箍"],"GEN",[],""],
+["bare","adj",["裸露的"],"GEN",[],""],
+["barium","n",["鋇"],"MAT",[],""],
+["barrel","n",["滾筒","桶"],"PART",[100,687],""],
+["base","n",["底座","基座"],"PART",[],""],
+["basic testing","phr",["基本測試"],"MEAS",[],""],
+["batch","n",["批次","一批"],"MGMT",[],""],
+["bathtub","n",["浴缸（浴缸曲線）"],"GEN",[],""],
+["bauxite","n",["鋁土礦"],"MAT",[],""],
+["bead","n",["焊道","珠子"],"FORM",[],""],
+["beam","n",["樑","光束"],"MECH",[],""],
+["bearing","n",["軸承"],"PART",[],""],
+["belt","n",["皮帶"],"PART",[],""],
+["bench","n",["工作檯","長凳"],"TOOL",[],""],
+["bending","n",["彎曲（加工）"],"FORM",[],""],
+["bentonite","n",["皂土","膨潤土"],"MAT",[],""],
+["blade","n",["刀片","葉片"],"TOOL",[],""],
+["blanking","n",["下料（沖壓）"],"FORM",[630,777],""],
+["blasting","n",["噴砂","爆破"],"SURF",[],""],
+["bloom","n",["中胚","大鋼胚"],"FORM",[],""],
+["bluing","n",["發藍處理"],"SURF",[],""],
+["blunt","adj/v",["鈍的","使變鈍"],"GEN",[],""],
+["body","n",["本體","鑽身"],"GEN",[],""],
+["bolt","n",["螺栓"],"PART",[715,791],""],
+["borer","n",["搪床","鑽孔器"],"CUT",[90],""],
+["boring","n",["搪孔"],"CUT",[89],""],
+["box column","phr",["箱形立柱"],"PART",[],""],
+["brake","n",["煞車","制動器"],"PART",[],""],
+["brass","n",["黃銅"],"MAT",[],""],
+["brazing","n",["硬焊"],"FORM",[],""],
+["breakthrough","n",["突破"],"GEN",[],""],
+["bridge","n/v",["橋","橋接"],"GEN",[],""],
+["briquette","n",["壓塊","煤磚"],"FORM",[],""],
+["broaching","n",["拉削"],"CUT",[],""],
+["bronze","n",["青銅"],"MAT",[],""],
+["bucket","n",["桶","水桶"],"TOOL",[68],""],
+["buffer","n",["緩衝器","緩衝區"],"PART",[],""],
+["buffing","n",["布輪拋光"],"SURF",[105,620],""],
+["building","n",["建築物"],"GEN",[],""],
+["bulb","n",["燈泡","球狀物"],"ELEC",[],""],
+["burnishing","n",["擠光","滾壓磨光"],"SURF",[102,620],""],
+["butt","n",["對接","粗端"],"FORM",[],""],
+["buttress","n",["鋸齒形（螺紋）","支撐物"],"PART",[],""],
+["buzzer","n",["蜂鳴器"],"ELEC",[],""],
+["cable","n",["電纜","鋼索"],"ELEC",[],""],
+["cadmium","n",["鎘"],"MAT",[],""],
+["calipers","n",["卡鉗","卡尺"],"MEAS",[169,250],""],
+["cam","n",["凸輪"],"PART",[],""],
+["cantilever","n",["懸臂","懸臂樑"],"MECH",[],""],
+["capacity","n",["容量","產能"],"MGMT",[],""],
+["capital","n/adj",["資本","資本的"],"MGMT",[],""],
+["capstan","n",["絞盤","六角刀塔"],"CUT",[],""],
+["carbide","n",["碳化物"],"MAT",[118],""],
+["carbide tip","phr",["碳化物刀尖"],"CUT",[117],""],
+["carbonitride","n/v",["碳氮化物","做滲碳氮化"],"HEAT",[120],""],
+["carbonitriding","n",["滲碳氮化"],"HEAT",[119],""],
+["carburizing","n",["滲碳"],"HEAT",[],""],
+["carriage","n",["刀具溜座（車床）"],"CUT",[],""],
+["carriers","n",["載子（半導體）","載體"],"ELEC",[],""],
+["case","n",["表層","外殼"],"HEAT",[],""],
+["casting","n",["鑄造","鑄件"],"FORM",[],""],
+["cellulose","n",["纖維素"],"MAT",[],""],
+["cementite","n",["雪明碳鐵","碳化鐵"],"HEAT",[],""],
+["center","n",["頂心","中心"],"CUT",[],""],
+["centrifugal","adj",["離心的"],"MECH",[],""],
+["centripetal","adj",["向心的"],"MECH",[],""],
+["centro","n",["瞬心（瞬時中心）"],"MECH",[],""],
+["centroid","n",["形心","質心"],"MECH",[],""],
+["ceramic","n/adj",["陶瓷","陶瓷的"],"MAT",[],""],
+["cermet","n",["瓷金（陶瓷金屬）"],"MAT",[],""],
+["chain","n",["鏈條"],"PART",[],""],
+["chalcocite","n",["輝銅礦"],"MAT",[],""],
+["chalcopyrite","n",["黃銅礦"],"MAT",[],""],
+["chaplets","n",["砂心撐"],"FORM",[],""],
+["chart","n",["圖表"],"GEN",[],""],
+["chaser","n",["螺紋梳刀"],"CUT",[],""],
+["chatter","n/v",["顫振（切削震顫）"],"CUT",[],""],
+["check","n/v",["檢查","核對"],"MEAS",[312,430,431,717],""],
+["chill","n/v",["冷激鐵","使急冷"],"FORM",[144],""],
+["chilling","n",["冷激","冷硬"],"FORM",[143],""],
+["chip","n",["切屑","晶片"],"CUT",[],""],
+["chisel","n/v",["鑿子","鑿削"],"TOOL",[],""],
+["cholesterol","n",["膽固醇"],"MAT",[],""],
+["circuit","n",["電路","迴路"],"ELEC",[],""],
+["circular","adj",["圓形的","循環的"],"GEN",[],""],
+["circumstance","n",["情況","環境"],"GEN",[],""],
+["clad","adj",["有包覆層的"],"SURF",[152,161],""],
+["cladding","n",["包覆","被覆層"],"SURF",[151,161],""],
+["clapper","n",["拍擊塊（鉋床）"],"CUT",[],""],
+["Clayton","n",["克雷頓（人名）"],"GEN",[],""],
+["clearance","n",["間隙","餘隙"],"MEAS",[],""],
+["clevis","n",["U 形鉤"],"PART",[],""],
+["clinker","n",["燒結塊","熔渣塊"],"FORM",[],""],
+["clinkerlike","adj",["似熔渣塊狀的"],"FORM",[],""],
+["clutch","n",["離合器"],"PART",[],""],
+["coarse","adj",["粗的","粗糙的"],"GEN",[],""],
+["coating","n",["塗層","塗覆"],"SURF",[151,152],""],
+["coefficient","n",["係數"],"MECH",[],""],
+["coercive","adj",["矯頑的（磁性）","強制的"],"ELEC",[],""],
+["coining","n",["壓印加工"],"FORM",[],""],
+["collaboration","n",["合作"],"MGMT",[],""],
+["collet","n",["筒夾"],"TOOL",[],""],
+["column","n",["立柱","機柱"],"PART",[],""],
+["common","adj",["共同的","常見的"],"GEN",[],""],
+["compass","n",["圓規","指南針"],"TOOL",[111,250],""],
+["component","n",["零組件","分量"],"PART",[],""],
+["compressibility","n",["壓縮性"],"MECH",[],""],
+["compression","n",["壓縮"],"MECH",[],""],
+["concentrate","v",["集中","專注"],"GEN",[],""],
+["condition","n",["條件","狀況"],"GEN",[],""],
+["conform","v",["符合","遵照"],"GEN",[],""],
+["conical","adj",["圓錐形的"],"GEN",[],""],
+["connector","n",["連接器"],"ELEC",[],""],
+["constant","n/adj",["常數","固定的"],"MECH",[],""],
+["constantan","n",["康銅（銅鎳合金）"],"MAT",[],""],
+["construction","n",["建造","構造"],"GEN",[],""],
+["continuous","adj",["連續的"],"GEN",[],""],
+["controller","n",["控制器"],"ELEC",[],""],
+["conveyor","n",["輸送機"],"MGMT",[184],""],
+["conveyor belt","phr",["輸送帶"],"MGMT",[183],""],
+["copper","n",["銅"],"MAT",[],""],
+["core","n",["砂心","核心"],"FORM",[],""],
+["corrosion","n",["腐蝕"],"SURF",[],""],
+["corundum","n",["剛玉"],"MAT",[],""],
+["cotter","n",["扁銷","楔形銷"],"PART",[],""],
+["counterboring","n",["鑽柱坑"],"CUT",[],""],
+["countersinking","n",["鑽錐坑"],"CUT",[],""],
+["couple","n",["力偶"],"MECH",[],""],
+["coupling","n",["聯軸器","聯結器"],"PART",[],""],
+["crank","n",["曲柄"],"PART",[],""],
+["cratering","n",["凹坑（磨耗）"],"CUT",[],""],
+["creep","n",["潛變"],"MECH",[],""],
+["crest","n",["牙峰","頂端"],"PART",[],""],
+["cryolite","n",["冰晶石"],"MAT",[],""],
+["crystalline","adj",["結晶的"],"MAT",[],""],
+["cumulative","adj",["累積的"],"GEN",[],""],
+["cupola","n",["熔鐵爐（化鐵爐）"],"FORM",[],""],
+["cuprite","n",["赤銅礦"],"MAT",[],""],
+["curvature","n",["曲率"],"MEAS",[],""],
+["curved cut","phr",["曲切齒（銼刀）"],"TOOL",[],""],
+["curvilinear","adj",["曲線的"],"MECH",[],""],
+["customize","v",["客製化"],"MGMT",[],""],
+["cutter","n",["銑刀","刀具"],"CUT",[208],""],
+["cutting","n",["切削"],"CUT",[207],""],
+["cyaniding","n",["氰化法"],"HEAT",[],""],
+["cycloid","n",["擺線"],"PART",[],""],
+["cylinder","n",["圓柱","汽缸"],"PART",[212],""],
+["cylindrical","adj",["圓柱形的"],"GEN",[211],""],
+["datum","n",["基準","基準面"],"MEAS",[],""],
+["deadline","n",["截止期限"],"MGMT",[],""],
+["decade","n",["十年"],"GEN",[],""],
+["decarburization","n",["脫碳"],"HEAT",[],""],
+["dedendum","n",["齒根高"],"PART",[],""],
+["defect","n",["缺陷","瑕疵"],"MEAS",[],""],
+["definition","n",["定義"],"GEN",[],""],
+["deformation","n",["變形"],"MECH",[248],""],
+["degree","n",["度","程度"],"MEAS",[],""],
+["delivery","n",["交貨","遞送"],"MGMT",[],""],
+["demagnetized","adj",["已去磁的","消磁的"],"ELEC",[],""],
+["dendrite","n",["樹枝狀結晶"],"HEAT",[],""],
+["densification","n",["緻密化"],"FORM",[],""],
+["density","n",["密度"],"MECH",[],""],
+["deoxidize","v",["脫氧"],"FORM",[],""],
+["development","n",["開發","發展","顯影"],"MGMT",[],""],
+["deviation","n",["偏差"],"MEAS",[309,856],""],
+["device","n",["裝置","元件"],"ELEC",[],""],
+["dial","n/v",["刻度盤","撥號"],"MEAS",[],""],
+["diamagnetic","adj",["反磁性的"],"ELEC",[],""],
+["diameter","n",["直徑"],"MEAS",[],""],
+["diametrical","adj",["直徑的","正相反的"],"MEAS",[],""],
+["diamond","n",["鑽石"],"MAT",[],""],
+["die","n",["模具","螺絲模"],"FORM",[],""],
+["dielectric","n/adj",["介電質","介電的"],"ELEC",[],""],
+["dimension","n",["尺寸","維度"],"MEAS",[],""],
+["diode","n",["二極體"],"ELEC",[],""],
+["direct","adj/v",["直接的","指揮"],"GEN",[],""],
+["discrete","adj",["離散的","不連續的"],"GEN",[],""],
+["dislocation","n",["差排（晶體）"],"HEAT",[],""],
+["disorder","n",["無序","混亂"],"GEN",[],""],
+["displacement","n",["位移"],"MECH",[],""],
+["disposable","adj",["拋棄式的","一次性的"],"GEN",[],""],
+["disposal","n",["處置","廢棄處理"],"MGMT",[],""],
+["disruption","n",["中斷","瓦解"],"GEN",[],""],
+["distortion","n",["扭曲變形","失真"],"MECH",[220],""],
+["distributed","adj",["分散式的","分布的"],"GEN",[],""],
+["divider","n",["分規"],"MEAS",[111,169],""],
+["do","v",["做","執行"],"GEN",[],""],
+["dog","n",["牽轉具","雞心夾頭"],"CUT",[],""],
+["dolomite","n",["白雲石"],"MAT",[],""],
+["donor","n",["施體（半導體）","捐贈者"],"ELEC",[],""],
+["dopant","n",["摻雜物"],"ELEC",[],""],
+["doping","n",["摻雜"],"ELEC",[],""],
+["dovetails","n",["鳩尾槽","鳩尾座"],"PART",[],""],
+["dowel","n",["定位銷","木釘"],"PART",[],""],
+["draft","n",["拔模斜度","草稿"],"FORM",[],""],
+["drag","n/v",["下砂模","拖曳"],"FORM",[],""],
+["drape","n/v",["披覆","垂掛"],"FORM",[],""],
+["drawbench","n",["抽拉機（拉製臺）"],"FORM",[],""],
+["dresser","n",["砂輪修整器"],"TOOL",[],""],
+["drill","n/v",["鑽頭","鑽孔"],"TOOL",[265],""],
+["drilling","n",["鑽孔（加工）"],"CUT",[264],""],
+["driver","n",["主動件","驅動器"],"MECH",[],""],
+["dross","n",["浮渣"],"FORM",[],""],
+["drum","n",["鼓輪","鼓"],"PART",[],""],
+["ductile","adj",["延性的","可延展的"],"MECH",[270,490],""],
+["ductility","n",["延性"],"MECH",[269,490],""],
+["dump","n/v",["垃圾場","傾倒"],"GEN",[],""],
+["durability","n",["耐久性"],"MECH",[],""],
+["dust","n",["粉塵","灰塵"],"GEN",[],""],
+["dwell","n/v",["停留（凸輪靜止段）","居住"],"MECH",[],""],
+["dynamic","adj",["動態的","動力的"],"MECH",[],""],
+["dynamometer","n",["動力計","測力計"],"MEAS",[],""],
+["ebonite","n",["硬橡膠"],"MAT",[],""],
+["eccentric","n/adj",["偏心輪","偏心的"],"PART",[],""],
+["edge","n",["邊緣","刃口"],"CUT",[],""],
+["effervesce","v",["冒泡"],"MAT",[],""],
+["efficiency","n",["效率"],"MECH",[],""],
+["elastic","adj",["彈性的"],"MECH",[283],""],
+["elasticity","n",["彈性"],"MECH",[282],""],
+["electrode","n",["電極","焊條"],"ELEC",[],""],
+["electrohydraulic","adj",["電動液壓的"],"ELEC",[],""],
+["electrolysis","n",["電解"],"SURF",[287,288],""],
+["electrolyte","n",["電解液","電解質"],"SURF",[286,288],""],
+["electrolytic","adj",["電解的"],"SURF",[286,287],""],
+["electromagnetic","adj",["電磁的"],"ELEC",[],""],
+["electronics","n",["電子學","電子產品"],"ELEC",[],""],
+["electroplating","n",["電鍍"],"SURF",[],""],
+["ellipsoid","n",["橢球"],"MECH",[293,294],""],
+["ellipsoid of inertia","phr",["慣性橢球"],"MECH",[292,294],""],
+["elliptic","adj",["橢圓的"],"GEN",[292,293],""],
+["elongation","n",["伸長率","伸長"],"MECH",[],""],
+["embed","v",["嵌入","埋入"],"GEN",[],""],
+["enargite","n",["硫砷銅礦"],"MAT",[],""],
+["encounter","v",["遭遇"],"GEN",[],""],
+["energy","n",["能量","能源"],"MECH",[],""],
+["enforcement","n",["強制執行"],"GEN",[],""],
+["engine","n",["引擎","發動機"],"PART",[],""],
+["enhance","v",["提升","增強"],"GEN",[],""],
+["enthusiastic","adj",["熱忱的"],"GEN",[],""],
+["envelope","n",["包絡面","信封"],"GEN",[],""],
+["epicycloid","n",["外擺線"],"PART",[],""],
+["epidemic","adj/n",["流行性的","流行病"],"GEN",[],""],
+["equilibrium","n",["平衡"],"MECH",[],""],
+["ergonomics","n",["人因工程","人體工學"],"MGMT",[],""],
+["error","n",["誤差","錯誤"],"MEAS",[229,856],""],
+["escapement","n",["擒縱器"],"PART",[],""],
+["etch factor","phr",["蝕刻因子"],"SURF",[],""],
+["examine","v",["檢驗","審查"],"MEAS",[142,430,431,717],""],
+["excimer","n",["準分子"],"ELEC",[],""],
+["expendable","adj",["消耗性的","可犧牲的"],"FORM",[],""],
+["experiment","n/v",["實驗"],"MEAS",[],""],
+["explosive","adj/n",["爆炸性的","炸藥"],"FORM",[],""],
+["exposure","n",["曝光","暴露"],"ELEC",[],""],
+["extra-fine","adj",["特細的"],"GEN",[336],""],
+["extruding","n",["擠製"],"FORM",[],""],
+["face","n",["刀面","端面"],"CUT",[],""],
+["facility","n",["設施","廠房設備"],"MGMT",[613],""],
+["facing","n",["端面車削"],"CUT",[],""],
+["fatigue","n",["疲勞（材料）"],"MECH",[],""],
+["feed","n/v",["進給","進刀"],"CUT",[],""],
+["feedback","n",["回饋","回授"],"ELEC",[],""],
+["feeder","n",["送料器","進料器"],"PART",[],""],
+["feeler","n",["厚薄規片","觸探器"],"MEAS",[],""],
+["felting","n",["製氈"],"FORM",[],""],
+["ferrite","n",["肥粒鐵"],"HEAT",[330],""],
+["ferritic","adj",["肥粒鐵的"],"HEAT",[329],""],
+["filament","n",["細絲","燈絲"],"ELEC",[],""],
+["file","n/v",["銼刀","檔案"],"TOOL",[],""],
+["filing","n",["銼削","歸檔"],"CUT",[],""],
+["filler","n",["填料","填充物"],"FORM",[792],""],
+["find out","phr",["查明","找出"],"GEN",[],""],
+["fine","adj",["細的","精細的"],"GEN",[318],""],
+["finish","n/v",["表面加工","完成"],"SURF",[],""],
+["fit","n/v",["配合（公差）","適合"],"MEAS",[],""],
+["fixture","n",["夾具","固定具"],"TOOL",[448],""],
+["flange","n",["凸緣","法蘭"],"PART",[],""],
+["flank","n",["齒腹","刀腹"],"CUT",[],""],
+["flash","n",["毛邊","閃光"],"FORM",[],""],
+["flashback","n",["回燃（焊接火焰倒回）"],"FORM",[],""],
+["flow","n/v",["流動","流量"],"MECH",[],""],
+["flowability","n",["流動性"],"FORM",[],""],
+["fluctuate","v",["波動","起伏"],"GEN",[],""],
+["fluid","n/adj",["流體","流動的"],"MECH",[],""],
+["fluidize","v",["使流體化"],"FORM",[],""],
+["flute","n",["鑽槽","凹槽"],"CUT",[],""],
+["fluxed","adj",["加了助熔劑的"],"FORM",[],"來源中文寫「助熔劑」，那是 flux，請對書確認原文"],
+["flywheel","n",["飛輪"],"PART",[],""],
+["foils","n",["箔"],"MAT",[],""],
+["follower","n",["從動件"],"MECH",[],""],
+["force","n",["力"],"MECH",[],""],
+["format","n",["格式"],"GEN",[],""],
+["forming","n",["成形"],"FORM",[],""],
+["forward","adj/adv",["向前的","正轉的"],"GEN",[],""],
+["foundation","n",["基礎","地基"],"GEN",[],""],
+["fourth-generation mobile telephone system","phr",["第四代行動電話系統（4G）"],"ELEC",[],""],
+["fraction","n",["分數","小部分"],"GEN",[],""],
+["frame","n",["機架","框架"],"PART",[747,790],""],
+["frequency","n",["頻率"],"MECH",[],""],
+["friability","n",["脆碎性（磨料）"],"CUT",[],""],
+["friction","n",["摩擦","摩擦力"],"MECH",[],""],
+["function","n",["功能","函數"],"GEN",[],""],
+["fundamental","n/adj",["基本原理","基本的"],"GEN",[],""],
+["furan","n",["呋喃"],"MAT",[],""],
+["furnace","n",["爐","熔爐"],"HEAT",[],""],
+["gadget","n",["小器具"],"TOOL",[],""],
+["gage","n",["量規（美式拼法）"],"MEAS",[379],""],
+["galena","n",["方鉛礦"],"MAT",[],""],
+["galvanic","adj",["電流的","伽凡尼的（腐蝕）"],"SURF",[],""],
+["gangue","n",["脈石"],"MAT",[],""],
+["ganister","n",["緻密矽石"],"MAT",[],""],
+["garbage","n",["垃圾"],"GEN",[713,861],""],
+["garment","n",["服裝"],"GEN",[],""],
+["gasket","n",["墊片（密封用）"],"PART",[565,566,718,860],""],
+["gate","n",["進模口","澆口"],"FORM",[],""],
+["gauge","n",["量規","儀表"],"MEAS",[370],""],
+["gear","n",["齒輪"],"PART",[],""],
+["geometry","n",["幾何","幾何學"],"MEAS",[],""],
+["gimlet","n",["手鑽","螺絲錐"],"TOOL",[],""],
+["glitch","n",["小故障"],"GEN",[],""],
+["glove","n",["手套"],"TOOL",[],""],
+["goods","n",["貨物","商品"],"MGMT",[],""],
+["grain","n",["晶粒","穀粒"],"HEAT",[],""],
+["granulation","n",["造粒"],"FORM",[],""],
+["graphic user interface","phr",["圖形使用者介面（GUI）"],"ELEC",[],""],
+["gravity","n",["重力"],"MECH",[],""],
+["grease","n",["潤滑脂","黃油"],"PART",[53,477,478],""],
+["grinder","n",["磨床","砂輪機"],"CUT",[392],""],
+["grinding","n",["輪磨","磨削"],"CUT",[391],""],
+["groove","n",["溝槽"],"PART",[],""],
+["hacksaw","n",["弓鋸","鋼鋸"],"TOOL",[702,707],""],
+["hammer","n/v",["鐵鎚","鎚擊"],"TOOL",[583],""],
+["hamper","v",["妨礙"],"GEN",[],""],
+["handle","n/v",["把手","處理"],"TOOL",[635],""],
+["hardening","n",["硬化"],"HEAT",[],""],
+["hardness","n",["硬度"],"MECH",[],""],
+["heel","n",["刀跟","腳跟"],"CUT",[],""],
+["helical","adj",["螺旋的"],"PART",[402],""],
+["helix","n",["螺旋線"],"PART",[401],""],
+["heterogeneous","adj",["異質的"],"MAT",[],""],
+["high-tech","adj",["高科技的"],"GEN",[],""],
+["histogram","n",["直方圖"],"MEAS",[],""],
+["history","n",["歷史","歷程紀錄"],"GEN",[],""],
+["hob","n",["滾齒刀"],"CUT",[408],""],
+["hobbing","n",["滾齒加工"],"CUT",[407],""],
+["hoist","n/v",["吊車","吊起"],"TOOL",[410],""],
+["hoisting","n",["吊升作業"],"MGMT",[409],""],
+["homogeneous","adj",["均質的"],"MAT",[],""],
+["honing","n",["搪磨"],"CUT",[],""],
+["hook","n",["鉤子"],"TOOL",[],""],
+["hydraulic","adj",["液壓的","水力的"],"PART",[],""],
+["hysteresis","n",["遲滯","磁滯"],"ELEC",[],""],
+["illite","n",["伊利石"],"MAT",[],""],
+["ilmenite","n",["鈦鐵礦"],"MAT",[],""],
+["in stock","phr",["有庫存"],"MGMT",[],""],
+["in-house","adj/adv",["廠內的","內部的"],"MGMT",[],""],
+["incidence","n",["發生率","入射"],"GEN",[],""],
+["inconel","n",["英高鎳（鎳鉻鐵合金）"],"MAT",[],""],
+["incremental","adj",["增量的"],"ELEC",[],""],
+["indicator","n",["指示器","指示錶"],"MEAS",[],""],
+["industry","n",["工業","產業"],"MGMT",[496],""],
+["inertia","n",["慣性"],"MECH",[],""],
+["infeed","n",["橫向進給"],"CUT",[],""],
+["inoculant","n",["接種劑（鑄鐵）"],"FORM",[],""],
+["input","n/v",["輸入"],"ELEC",[],""],
+["insert","n/v",["嵌入件","插入"],"CUT",[],""],
+["inspect","v",["檢查","檢驗"],"MEAS",[142,312,431,717],""],
+["inspection","n",["檢驗","視察"],"MEAS",[142,312,430,717],""],
+["install","v",["安裝"],"GEN",[],""],
+["instant","n/adj",["瞬間","立即的"],"MECH",[434],""],
+["instantaneous","adj",["瞬時的"],"MECH",[433],""],
+["instruction manual","phr",["使用手冊","操作說明書"],"MGMT",[494],""],
+["instrument","n",["儀器"],"MEAS",[],""],
+["intensive","adj",["密集的","加強的"],"GEN",[],""],
+["interference","n",["干涉","干擾"],"MEAS",[],""],
+["interferometry","n",["干涉量測法"],"MEAS",[],""],
+["intraforming","n",["內壓成形"],"FORM",[],""],
+["inventory","n",["庫存","存貨"],"MGMT",[],""],
+["involute","n",["漸開線"],"PART",[],""],
+["ironing","n",["引縮加工","熨燙"],"FORM",[],""],
+["isotropic","adj",["等向性的"],"MAT",[],""],
+["jack","n",["千斤頂"],"TOOL",[],""],
+["jaw","n",["夾爪","顎夾"],"TOOL",[],""],
+["jewel","n",["寶石（軸承）"],"PART",[],""],
+["jig","n",["鑽模","導引夾具"],"TOOL",[339],""],
+["journals","n",["軸頸","期刊"],"PART",[],""],
+["key","n",["鍵","鑰匙"],"PART",[],""],
+["kinematic","adj",["運動學的"],"MECH",[452],""],
+["kinematics","n",["運動學"],"MECH",[451],""],
+["kinetics","n",["動力學"],"MECH",[],""],
+["labor","n",["勞工","勞動力"],"MGMT",[],""],
+["laminated","adj",["層壓的","積層的"],"MAT",[],""],
+["lancing","n",["切縫沖壓"],"FORM",[],""],
+["land","n",["刃帶","齒頂面"],"CUT",[],""],
+["lap","n/v",["研磨具","重疊"],"CUT",[459],""],
+["lapping","n",["研光","精密研磨"],"CUT",[458],""],
+["laser","n",["雷射"],"ELEC",[],""],
+["lathe","n",["車床"],"CUT",[],""],
+["lattice","n",["晶格","格子"],"HEAT",[],""],
+["launch","n/v",["上市","推出"],"MGMT",[],""],
+["layout","n",["佈置","配置圖"],"MGMT",[],""],
+["lead","n",["導程","鉛"],"PART",[],""],
+["leave out","phr",["遺漏","省略"],"GEN",[],""],
+["ledeburite","n",["粒滴斑鐵"],"HEAT",[],""],
+["length","n",["長度"],"MEAS",[],""],
+["life-test","n",["壽命試驗"],"MEAS",[],""],
+["link","n",["連桿","鏈節"],"MECH",[471],""],
+["linkage","n",["連桿組","連桿機構"],"MECH",[470],""],
+["lips","n",["切邊","鑽唇"],"CUT",[],""],
+["load","n/v",["負載","裝載"],"MECH",[],""],
+["locus","n",["軌跡"],"MECH",[],""],
+["logical","adj",["合邏輯的","邏輯的"],"GEN",[],""],
+["longitudinal","adj",["縱向的"],"GEN",[],""],
+["lubricant","n",["潤滑劑"],"PART",[53,390,478],""],
+["lubrication","n",["潤滑"],"PART",[53,390,477],""],
+["machinability","n",["切削性"],"CUT",[],""],
+["machine","n/v",["機器","機械加工"],"CUT",[482],""],
+["machinery","n",["機械（總稱）"],"PART",[],""],
+["machining","n",["機械加工"],"CUT",[480],""],
+["magnalium","n",["鎂鋁合金"],"MAT",[],""],
+["magnesite","n",["菱鎂礦"],"MAT",[],""],
+["magnet","n",["磁鐵"],"ELEC",[486],""],
+["magnetism","n",["磁性","磁學"],"ELEC",[485],""],
+["maintenance","n",["維修","保養"],"MGMT",[],""],
+["malachite","n",["孔雀石"],"MAT",[],""],
+["malfunction","n/v",["故障"],"MGMT",[],""],
+["malleability","n",["展性"],"MECH",[269,270],""],
+["mandrel","n",["心軸（車床）"],"CUT",[40],""],
+["manipulator","n",["機械手臂","操作器"],"ELEC",[],""],
+["manpower","n",["人力"],"MGMT",[],""],
+["manual","n/adj",["手冊","手動的"],"GEN",[435],""],
+["manufacture","n/v",["製造"],"MGMT",[637],""],
+["manufacturer","n",["製造商"],"MGMT",[424],""],
+["manuscript","n",["原稿","程式單"],"GEN",[],""],
+["markup","n",["加價","標記"],"MGMT",[],""],
+["mass","n",["質量","大量"],"MECH",[],""],
+["material","n",["材料","原料"],"MAT",[],""],
+["maximum","n/adj",["最大值","最大的"],"MEAS",[516],""],
+["measure","n/v",["測量","量度"],"MEAS",[],""],
+["mechanic","n",["技工"],"MGMT",[504],""],
+["mechanics","n",["力學"],"MECH",[503],""],
+["mechanism","n",["機構","機制"],"MECH",[],""],
+["mechanization","n",["機械化"],"MGMT",[],""],
+["medium","n",["介質","媒介"],"GEN",[],""],
+["melamine","n",["三聚氰胺","美耐皿"],"MAT",[],""],
+["mesh","n/v",["網目","嚙合"],"PART",[],""],
+["metal","n",["金屬"],"MAT",[511],""],
+["metallic","adj",["金屬的"],"MAT",[510],""],
+["mica","n",["雲母"],"MAT",[],""],
+["micrometer","n",["分厘卡","微米"],"MEAS",[],""],
+["microprocessor","n",["微處理器"],"ELEC",[636],""],
+["milling","n",["銑削"],"CUT",[],""],
+["minimum","n/adj",["最小值","最小的"],"MEAS",[501],""],
+["minor","adj",["較小的","次要的"],"GEN",[],""],
+["miter","n",["斜接","斜接面"],"PART",[],""],
+["model","n",["模型","型號"],"GEN",[],""],
+["modify","v",["修改"],"GEN",[],""],
+["module","n",["模數（齒輪）","模組"],"PART",[],""],
+["moire","n",["疊紋","波紋"],"MEAS",[],""],
+["moisture","n",["水分","濕氣"],"GEN",[],""],
+["moment","n",["力矩","片刻"],"MECH",[838,839],""],
+["momentum","n",["動量"],"MECH",[],""],
+["money","n",["金錢","資金"],"MGMT",[],""],
+["monkey wrench","phr",["活動扳手（管鉗式）"],"TOOL",[],""],
+["motion","n",["運動"],"MECH",[],""],
+["motor","n",["馬達","電動機"],"ELEC",[],""],
+["muller","n",["混砂機","研磨器"],"FORM",[],""],
+["multimeter","n",["三用電錶"],"ELEC",[],""],
+["nano","n/adj",["奈米","奈米級的"],"MEAS",[],""],
+["necking","n",["頸縮"],"MECH",[],""],
+["needle","n",["滾針","針"],"PART",[],""],
+["nematic","adj",["向列型的（液晶）"],"ELEC",[],""],
+["neutral","n/adj",["空檔","中性的"],"GEN",[],""],
+["nickel","n",["鎳"],"MAT",[],""],
+["nitriding","n",["氮化"],"HEAT",[],""],
+["nodular","adj",["球狀的","結節狀的"],"HEAT",[],""],
+["nominal","adj",["標稱的","名義上的"],"MEAS",[],""],
+["nonrecurring","adj",["非經常性的"],"MGMT",[],""],
+["nontraditional","adj",["非傳統的"],"CUT",[],""],
+["normalizing","n",["正常化"],"HEAT",[],""],
+["notching","n",["沖缺口"],"FORM",[584,585,600],""],
+["note","n",["註解","筆記"],"GEN",[],""],
+["nozzle","n",["噴嘴"],"PART",[],""],
+["nut","n",["螺帽"],"PART",[],""],
+["nylon","n",["尼龍"],"MAT",[],""],
+["off","adj/adv",["關閉的","斷路"],"ELEC",[],""],
+["offset","n/v",["偏置","補償值"],"CUT",[],""],
+["offshoring","n",["業務移至海外"],"MGMT",[],""],
+["on-site","adj/adv",["現場的"],"MGMT",[],""],
+["op planner","phr",["作業規劃人員"],"MGMT",[],"來源拼成 opplanner，請對書確認原文"],
+["opaque","adj",["不透明的"],"GEN",[],""],
+["operation","n",["操作","作業"],"MGMT",[],""],
+["option","n",["選項","選擇權"],"GEN",[],""],
+["orthogonal","adj",["正交的","直角的"],"MECH",[],""],
+["outer","adj",["外側的"],"GEN",[],""],
+["output","n",["輸出","產量"],"MGMT",[],""],
+["outsource","v",["外包"],"MGMT",[],""],
+["overaging","n",["過時效"],"HEAT",[],""],
+["overproduction","n",["生產過剩"],"MGMT",[],""],
+["oxide","n",["氧化物"],"MAT",[],""],
+["packaging","n",["包裝","封裝"],"MGMT",[],""],
+["packing","n",["迫緊","填塞物"],"PART",[377,718],""],
+["pad","n",["襯墊","墊塊"],"PART",[377,860],""],
+["paint","n/v",["油漆","塗漆"],"SURF",[],""],
+["paintbrush","n",["油漆刷","畫筆"],"TOOL",[],""],
+["pair","n",["對偶（運動對）","一對"],"MECH",[],""],
+["pallet","n",["棧板","托盤"],"MGMT",[],""],
+["pantograph","n",["縮放儀","集電弓"],"MECH",[],""],
+["parabola","n",["拋物線"],"MECH",[],""],
+["parallel","adj/n",["平行的","平行塊"],"MEAS",[],""],
+["paramagnetic","adj",["順磁性的"],"ELEC",[],""],
+["parison","n",["型胚（吹製）"],"FORM",[],""],
+["parkerizing","n",["磷酸鹽皮膜處理"],"SURF",[],""],
+["particle","n",["質點","微粒"],"MECH",[],""],
+["parts","n",["零件","部件"],"PART",[],""],
+["patent","n",["專利"],"MGMT",[],""],
+["patenting","n",["鉛淬韌化處理"],"HEAT",[],""],
+["pearlite","n",["波來鐵"],"HEAT",[],""],
+["pendulum","n",["擺","擺錘"],"MECH",[],""],
+["percussion","n",["衝擊","敲擊"],"MECH",[395],""],
+["perforate","v",["打孔","穿孔"],"FORM",[544,585,600],""],
+["perforating","n",["沖連孔"],"FORM",[544,584,600],""],
+["performance","n",["性能","績效"],"MGMT",[],""],
+["periodic","adj",["週期性的"],"MECH",[],""],
+["perishable","adj",["易損壞的","易腐敗的"],"GEN",[],""],
+["permeability","n",["透氣性","導磁率"],"MAT",[],""],
+["perpendicularity","n",["垂直度"],"MEAS",[],""],
+["pewter","n",["白鑞（錫合金）"],"MAT",[],""],
+["phenolic","adj/n",["酚醛的","酚醛樹脂"],"MAT",[],""],
+["phosphorus","n",["磷"],"MAT",[],""],
+["photography","n",["攝影"],"GEN",[],""],
+["photomask","n",["光罩"],"ELEC",[],""],
+["photoresist","n",["光阻劑"],"ELEC",[],""],
+["physical","adj",["物理的","實體的"],"GEN",[],""],
+["pickax","n",["十字鎬"],"TOOL",[],""],
+["pickling","n",["酸洗"],"SURF",[],""],
+["piercing","n",["沖孔","穿孔加工"],"FORM",[544,584,585],""],
+["piezoelectric","adj",["壓電的"],"ELEC",[],""],
+["pillow","n",["軸枕","枕頭"],"PART",[],""],
+["pin","n",["銷","圖釘"],"PART",[],""],
+["pincers","n",["鉗子","拔釘鉗"],"TOOL",[616],""],
+["pinch","v",["夾","捏"],"GEN",[],""],
+["pipe","n",["管","管子"],"PART",[],""],
+["pipeline","n",["管線"],"PART",[],""],
+["pitch","n",["節距","螺距"],"PART",[],""],
+["pixel","n",["像素"],"ELEC",[],""],
+["plan","n/v",["計畫"],"MGMT",[640],""],
+["planer","n",["龍門鉋床"],"CUT",[612,731,732],""],
+["planing","n",["鉋削"],"CUT",[611,731,732],""],
+["plant","n",["工廠"],"MGMT",[321],""],
+["plasma","n",["電漿"],"ELEC",[],""],
+["platinum","n",["鉑","白金"],"MAT",[],""],
+["pliers","n",["手鉗","老虎鉗"],"TOOL",[604],""],
+["plunger","n",["柱塞"],"PART",[],""],
+["plywood","n",["合板"],"MAT",[],""],
+["pneumatic","adj",["氣壓的","氣動的"],"PART",[],""],
+["polish","v/n",["拋光","擦亮"],"SURF",[102,105],""],
+["polyester","n",["聚酯"],"MAT",[],""],
+["polymer","n",["聚合物"],"MAT",[],""],
+["pop-on","adj",["壓入式的"],"PART",[],"冷門用字，請對書確認"],
+["porous","adj",["多孔的"],"MAT",[],""],
+["portable","adj",["可攜式的"],"GEN",[],""],
+["position","n/v",["位置","定位"],"MEAS",[],""],
+["positive","adj",["確動的","正的"],"MECH",[],""],
+["posture","n",["姿勢"],"GEN",[],""],
+["power","n",["功率","動力"],"MECH",[],""],
+["press","n/v",["沖床","壓"],"FORM",[82,777],""],
+["pressure","n",["壓力","壓強"],"MECH",[],""],
+["principle","n",["原理","原則"],"GEN",[],""],
+["priority","n",["優先順序","優先權"],"MGMT",[],""],
+["procedure","n",["程序","步驟"],"MGMT",[],""],
+["process","n/v",["製程","處理"],"MGMT",[397],""],
+["processor","n",["處理器"],"ELEC",[514],""],
+["production","n",["生產"],"MGMT",[495],""],
+["programmer","n",["程式設計師"],"ELEC",[639],""],
+["programming","n",["程式設計"],"ELEC",[638],""],
+["project","n/v",["專案","投影"],"MGMT",[610],""],
+["projectile","n",["拋射體"],"MECH",[],""],
+["prototype","n",["原型","樣機"],"MGMT",[],""],
+["protractor","n",["量角器"],"MEAS",[],""],
+["pulley","n",["皮帶輪","滑輪"],"PART",[],""],
+["quality","n",["品質"],"MGMT",[],""],
+["quantity","n",["數量"],"MGMT",[],""],
+["quarter","n",["四分之一","一季"],"GEN",[],""],
+["quenching","n",["淬火"],"HEAT",[],""],
+["queue","n/v",["佇列","排隊"],"MGMT",[],""],
+["race","n",["座圈（軸承）","賽跑"],"PART",[],""],
+["rack","n",["齒條","架子"],"PART",[],""],
+["rad","n",["弧度（縮寫）"],"MEAS",[],""],
+["radial","adj",["徑向的"],"MECH",[],""],
+["ram","n",["衝柱","滑枕"],"FORM",[],""],
+["random","adj",["隨機的"],"MEAS",[656,784],""],
+["randomly","adv",["隨機地"],"MEAS",[655,784],""],
+["ratchet","n",["棘輪"],"PART",[],""],
+["realization","n",["實現","領悟"],"GEN",[],""],
+["reamer","n",["鉸刀"],"TOOL",[],""],
+["recall","n/v",["召回","回想"],"MGMT",[],""],
+["reciprocating","adj",["往復的"],"MECH",[],""],
+["recycling","n",["回收再利用"],"MGMT",[],""],
+["redundancy","n",["冗餘","多餘"],"GEN",[],""],
+["refractoriness","n",["耐火度"],"FORM",[],""],
+["regulator","n",["調節器","調壓器"],"PART",[],""],
+["reject","n/v",["退件","拒收"],"MGMT",[],""],
+["relay","n",["繼電器"],"ELEC",[],""],
+["reliability","n",["可靠度"],"MEAS",[],""],
+["repeatability","n",["重現性","重複性"],"MEAS",[670],""],
+["repetition","n",["重複","反覆"],"GEN",[669],""],
+["representation","n",["表示法","代表"],"GEN",[],""],
+["representative","n/adj",["代表人","有代表性的"],"MGMT",[],""],
+["resinoid","n/adj",["樹脂狀物","類樹脂的"],"MAT",[],""],
+["responsibility","n",["責任"],"MGMT",[],""],
+["retainer","n",["保持器（軸承）"],"PART",[],""],
+["reticle","n",["倍縮光罩","十字標線"],"ELEC",[],""],
+["reverse","adj/v",["反向的","逆轉"],"MECH",[],""],
+["revolution","n",["迴轉","轉數"],"MECH",[691,852],""],
+["rigidity","n",["剛性"],"MECH",[783],""],
+["riser","n",["冒口"],"FORM",[],""],
+["rival","n",["競爭對手"],"MGMT",[],""],
+["rivet","n/v",["鉚釘","鉚接"],"PART",[],""],
+["robustness","n",["穩健性"],"MEAS",[],""],
+["rod","n",["桿","棒"],"PART",[],""],
+["roll","n/v",["軋輥","滾動"],"FORM",[687,688],""],
+["rollability","n",["可軋性"],"FORM",[],""],
+["roller","n",["滾子","滾筒"],"PART",[68,685,688],""],
+["rolling","n",["滾軋","軋延"],"FORM",[685,687],""],
+["root","n",["齒根","牙底","根部"],"PART",[],""],
+["rope","n",["繩索"],"TOOL",[],""],
+["rotation","n",["旋轉"],"MECH",[678,852],""],
+["roughness","n",["粗糙度"],"MEAS",[],""],
+["ruler","n",["直尺"],"MEAS",[],""],
+["runner","n",["橫流道"],"FORM",[],""],
+["runway","n",["滑道","跑道"],"GEN",[],""],
+["rutile","n",["金紅石"],"MAT",[],""],
+["saddle","n",["床鞍","鞍座"],"CUT",[],""],
+["safety","n",["安全"],"MGMT",[],""],
+["sales","n",["銷售","業務"],"MGMT",[],""],
+["sampling","n",["抽樣"],"MEAS",[],""],
+["sandpaper","n",["砂紙"],"TOOL",[],""],
+["saw","n/v",["鋸子","鋸切"],"TOOL",[394,707],""],
+["saw blade","phr",["鋸片","鋸條"],"TOOL",[],""],
+["saw-horse","n",["鋸木架"],"TOOL",[],""],
+["sawdust","n",["鋸屑"],"CUT",[],""],
+["sawer","n",["鋸木工人"],"MGMT",[],"常見拼法是 sawyer，請對書確認"],
+["sawing","n",["鋸切加工"],"CUT",[394,702],""],
+["sawmill","n",["鋸木廠"],"MGMT",[],""],
+["sawtooth","n",["鋸齒"],"TOOL",[],""],
+["scaling","n",["起氧化皮","剝落"],"SURF",[],""],
+["scleroscope","n",["反跳硬度計（蕭氏）"],"MEAS",[],""],
+["Scotch","n",["蘇格蘭（蘇格蘭軛機構）"],"GEN",[],""],
+["scrap","n/v",["廢料","報廢"],"MGMT",[375,861],""],
+["scraping","n",["刮削","鏟花"],"CUT",[],""],
+["screw","n",["螺絲","螺旋"],"PART",[88,791],""],
+["screwdriver","n",["螺絲起子"],"TOOL",[],""],
+["scrutiny","n",["仔細審視"],"MEAS",[142,312,430,431],""],
+["seal","n/v",["油封","密封"],"PART",[377,565],""],
+["second","n/adj",["秒","第二的"],"MEAS",[],""],
+["seizure","n",["咬死","膠著（滑動面）"],"MECH",[],""],
+["semiconductor","n",["半導體"],"ELEC",[],""],
+["sensitivity","n",["靈敏度"],"MEAS",[],""],
+["sensor","n",["感測器"],"ELEC",[],""],
+["separation","n",["分離"],"GEN",[],""],
+["sequence","n",["順序","序列"],"GEN",[],""],
+["server","n",["伺服器"],"ELEC",[],""],
+["setup","n",["設定","架設"],"MGMT",[],""],
+["shaft","n",["軸","傳動軸"],"PART",[],""],
+["shake","v",["搖動"],"GEN",[],""],
+["shank","n",["刀柄","鑽柄"],"TOOL",[],""],
+["shaper","n",["牛頭鉋床"],"CUT",[611,612,732],""],
+["shaping","n",["牛頭鉋削","塑形"],"CUT",[611,612,731],""],
+["shaving","n",["刮齒","刮削修整"],"CUT",[],""],
+["shear","n/v",["剪切","剪力"],"MECH",[735,736],""],
+["shear stress","phr",["剪應力"],"MECH",[734,736],""],
+["shearing","n",["剪切加工"],"FORM",[734,735],""],
+["shortage","n",["短缺"],"MGMT",[],""],
+["shotting","n",["粒化法（製金屬珠粒）"],"FORM",[],"來源中文不通，請對書確認"],
+["shovel","n/v",["鏟子","鏟"],"TOOL",[],""],
+["shoveller","n",["鏟土機","鏟土工人"],"TOOL",[],""],
+["shut down","phr",["停機","停工"],"MGMT",[],""],
+["side","n",["側邊","側面"],"GEN",[],""],
+["silastic","n",["矽橡膠"],"MAT",[],""],
+["silicon","n",["矽"],"MAT",[],""],
+["simulation","n",["模擬"],"ELEC",[],""],
+["sizing","n",["尺寸矯正"],"FORM",[],""],
+["skeleton","n",["骨架"],"GEN",[361,790],""],
+["skelp","n",["製管鋼帶"],"FORM",[],""],
+["slag","n",["熔渣","爐渣"],"FORM",[],""],
+["slicing","n",["切片"],"CUT",[],""],
+["slip","n/v",["滑動","滑移"],"MECH",[],""],
+["slitting","n",["縱切","分條"],"FORM",[],""],
+["slotter","n",["插床","立式鉋床"],"CUT",[754],""],
+["slotting","n",["插削","開槽"],"CUT",[753],""],
+["slug","n",["金屬小塊","沖屑"],"FORM",[],""],
+["smectic","adj",["層列型的（液晶）"],"ELEC",[],""],
+["smoothness","n",["平滑度"],"MEAS",[],""],
+["snapback","n",["彈回"],"MECH",[],""],
+["solution","n",["解決方案","溶液"],"GEN",[],""],
+["sorbite","n",["糙斑鐵"],"HEAT",[],""],
+["sort","n/v",["分類"],"GEN",[],""],
+["spanner","n",["扳手（英式用字）"],"TOOL",[868],""],
+["specification","n",["規格"],"MGMT",[764,778],""],
+["specifications and standards","phr",["規格與標準"],"MGMT",[763,778],""],
+["speed","n",["速率","轉速"],"MECH",[],""],
+["spherical","adj",["球形的","球面的"],"GEN",[],""],
+["spheroidizer","n",["球化劑"],"HEAT",[768],""],
+["spheroidizing","n",["球化處理"],"HEAT",[767],""],
+["spindle","n",["主軸"],"CUT",[],""],
+["spline","n",["栓槽","花鍵"],"PART",[],""],
+["spray-up","n",["噴佈成形"],"FORM",[],""],
+["spring","n",["彈簧","春天"],"PART",[],""],
+["sprocket","n",["鏈輪"],"PART",[],""],
+["spur","n",["正齒（輪）","馬刺"],"PART",[],""],
+["square","n",["直角規","正方形","平方"],"MEAS",[],""],
+["stalk","n",["升液管（低壓鑄造）","莖"],"FORM",[],""],
+["stamping","n",["沖壓"],"FORM",[82,630],""],
+["standard","n/adj",["標準","標準的"],"MGMT",[763,764],""],
+["stapling","n",["釘合"],"FORM",[],""],
+["statics","n",["靜力學"],"MECH",[],""],
+["steadite","n",["史帝田鐵（磷共晶）"],"HEAT",[],""],
+["stepladder","n",["折疊梯","人字梯"],"TOOL",[],""],
+["stiffness","n",["剛度","勁度"],"MECH",[679],""],
+["stochastic","adj",["隨機過程的","推計的"],"MEAS",[655,656],""],
+["straight","adj/adv",["筆直的","直接地"],"GEN",[],""],
+["strain","n",["應變"],"MECH",[],""],
+["strength","n",["強度"],"MECH",[],""],
+["stress","n",["應力"],"MECH",[],""],
+["strike","n/v",["罷工","打擊"],"MGMT",[],""],
+["structure","n",["結構"],"GEN",[361,747],""],
+["stud","n",["螺樁","雙頭螺栓"],"PART",[88,715],""],
+["stuffing","n",["填塞","填料"],"PART",[334],""],
+["styrene","n",["苯乙烯"],"MAT",[],""],
+["styrofoam","n",["保麗龍"],"MAT",[],""],
+["subcontract","n/v",["轉包","分包"],"MGMT",[],""],
+["substance","n",["物質"],"MAT",[],""],
+["substrate","n",["基板","基材"],"ELEC",[],""],
+["sufficient","adj",["足夠的"],"GEN",[799],""],
+["sufficiently","adv",["充足地"],"GEN",[798],""],
+["sulfate","n",["硫酸鹽"],"MAT",[],""],
+["supervisor","n",["主管","監督者"],"MGMT",[],""],
+["surface","n",["表面"],"SURF",[],""],
+["surplus","n/adj",["盈餘","過剩的"],"MGMT",[],""],
+["swab","n/v",["水刷（造模）","擦拭"],"FORM",[806],""],
+["swage","n/v",["型砧","型鍛"],"FORM",[],""],
+["sweep","n/v",["刮板（造模）","清掃"],"FORM",[804],""],
+["symbolic","adj",["符號的","象徵性的"],"GEN",[],""],
+["systematical","adj",["有系統的"],"GEN",[809],""],
+["systematically","adv",["有系統地"],"GEN",[808],""],
+["tangential","adj",["切線的","切向的"],"MECH",[],""],
+["tap","n",["螺絲攻","絲攻"],"TOOL",[],""],
+["tape measure","phr",["捲尺"],"MEAS",[],""],
+["taper","n",["錐度","推拔"],"PART",[],""],
+["tarnish","n/v",["鏽汙","失去光澤"],"SURF",[],""],
+["tarp","n",["防水布"],"TOOL",[],""],
+["temper","n/v",["回火","韌度","脾氣"],"HEAT",[817],""],
+["tempering","n",["回火（處理）"],"HEAT",[816],""],
+["template","n",["樣板","模板"],"TOOL",[],""],
+["tendon","n",["腱","鋼腱"],"GEN",[],""],
+["tenorite","n",["黑銅礦"],"MAT",[],""],
+["tensile","adj",["拉伸的","抗拉的"],"MECH",[822],""],
+["tension","n",["張力","拉力"],"MECH",[821],""],
+["theorem","n",["定理"],"GEN",[],""],
+["thermit","n",["鋁熱劑"],"FORM",[],""],
+["thermoforming","n",["熱成形"],"FORM",[],""],
+["thermosetting","adj",["熱固性的"],"MAT",[],""],
+["thickness","n",["厚度"],"MEAS",[],""],
+["thread","n",["螺紋","線"],"PART",[],""],
+["thrust","n/v",["推力","猛推"],"MECH",[],""],
+["time","n",["時間"],"GEN",[],""],
+["timer","n",["計時器"],"ELEC",[],""],
+["tin","n",["錫"],"MAT",[],""],
+["tip","n",["尖端","刀尖"],"CUT",[],""],
+["titanium","n",["鈦"],"MAT",[],""],
+["toggle","n/v",["肘節","切換"],"MECH",[],""],
+["tolerance","n",["公差","容忍度"],"MEAS",[],""],
+["tongue","n",["舌","榫舌"],"PART",[],""],
+["torque","n",["扭矩","轉矩"],"MECH",[524,839],""],
+["torsion","n",["扭轉"],"MECH",[524,838],""],
+["touch","n/v",["接觸","觸碰"],"GEN",[],""],
+["tough","adj",["強韌的"],"MECH",[],""],
+["tow","v",["拖吊","牽引"],"GEN",[843,844],""],
+["towing","n/adj",["拖曳作業","牽引式的"],"GEN",[842,844],""],
+["towline","n",["拖繩"],"TOOL",[842,843],""],
+["train","n",["輪系","列車"],"PART",[],""],
+["trammels","n",["長徑規","樑規"],"MEAS",[],""],
+["transducer","n",["換能器","轉換器"],"ELEC",[848],""],
+["transducing","n",["能量或訊號轉換"],"ELEC",[847],""],
+["transformation","n",["變態（相變）","轉變"],"HEAT",[],""],
+["transistor","n",["電晶體"],"ELEC",[],""],
+["trigonal","adj",["三角形的","三方晶系的"],"MAT",[],""],
+["turn","n/v",["轉動","圈數"],"MECH",[678,691],""],
+["type","n",["類型"],"GEN",[],""],
+["uniformly","adv",["均勻地","一致地"],"GEN",[],""],
+["utilization","n",["利用率","運用"],"MGMT",[],""],
+["variation","n",["變異","變化量"],"MEAS",[229,309],""],
+["vice","n",["虎鉗"],"TOOL",[],""],
+["volt","n",["伏特（電壓單位）"],"ELEC",[],""],
+["warehouse","n",["倉庫"],"MGMT",[],""],
+["washer","n",["墊圈","華司"],"PART",[377,566],""],
+["waste","n/adj",["廢棄物","廢棄的"],"MGMT",[375,713],""],
+["wear","n/v",["磨損","穿戴"],"SURF",[0],""],
+["welder","n",["焊工","電焊機"],"FORM",[],""],
+["wholesale","n/adj",["批發","批發的"],"MGMT",[],""],
+["widget","n",["小裝置"],"TOOL",[],""],
+["wire","n",["電線","金屬線"],"ELEC",[],""],
+["work","n",["功","工作"],"MECH",[],""],
+["wrench","n",["扳手（美式用字）"],"TOOL",[762],""]
+]
+</script>
+<script>
+{
+const $=s=>document.querySelector(s),app=$('#app');
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const shuf=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
+// 每列：[英文, 詞性, [中文], 主題, [意思相近的列號], 需對書的說明]
+const W=JSON.parse($('#data').textContent).map((r,i)=>({i,w:r[0],p:r[1],z:r[2],c:r[3],n:r[4],k:r[5]}));
+const BY=new Map(W.map(x=>[x.w.toLowerCase(),x]));
+const POS={n:'名詞',v:'動詞',adj:'形容詞',adv:'副詞',phr:'片語'},pos=x=>x.p.split('/').map(p=>POS[p]).join('、'),zh=x=>x.z.join('；');
+const TOP=[['TOOL','工具與夾具'],['PART','機械元件'],['CUT','切削加工'],['MEAS','量測與公差'],['MAT','材料與礦物'],['FORM','鑄造、成形與接合'],['HEAT','熱處理與金相'],['SURF','表面處理'],['MECH','力學與運動'],['ELEC','電機電子與自動化'],['MGMT','生產管理與商業'],['GEN','一般用字']],TN=Object.fromEntries(TOP);
+const STEP=[['認字','翻卡片，先有印象'],['看懂','看英文，選中文'],['聽懂','聽發音，選答案'],['拼出來','看中文，打英文']],PASS=80;
+const TEST={2:['測驗二','看英文，選中文',70,6],3:['測驗三','聽英文，選中文',70,6],4:['測驗四','聽英文，選英文',70,6],5:['測驗五','看中文，選發音',70,6],6:['測驗六','看英文，選發音',70,6],1:['測驗一','看中文，拼英文',40,12]},TO=[2,3,4,5,6,1];
+const LV=[];for(const [t] of TOP){const ws=W.filter(x=>x.c===t),n=Math.max(1,Math.round(ws.length/15));for(let j=0;j<n;j++)LV.push({t,k:t+'-'+(j+1),no:LV.length+1,ws:ws.slice(Math.round(j*ws.length/n),Math.round((j+1)*ws.length/n)).map(x=>x.i)})}
+const LOF={};LV.forEach(l=>l.ws.forEach(i=>LOF[i]=l));
+
+/* 進度：只存在這個瀏覽器 */
+let framed=true;try{framed=self!==top}catch{}
+const KEY='pvqc-mech-v1',fresh=()=>({v:1,lv:{},w:{},ex:{},day:{},rate:.9,date:'',star:{},hard:{},look:{},known:{},egg:{},pir:0,c:{v:3,d:'all',dir:'both',view:'list',mix:0,sec:5,snd:1,fs:1,pos:{},lp:{}}});
+let S=fresh(),Q=null,keep=true,tick=0,shown=100,typed='';
+const adopt=d=>{const f=fresh(),old=d.c&&d.c.v!==3;S={...f,...d,c:{...f.c,...d.c}};if(old)Object.assign(S.c,{v:3,view:'list',dir:'both'})};
+const load=()=>{try{const d=JSON.parse(localStorage.getItem(KEY));if(d&&d.v===1)adopt(d)}catch{keep=false}};
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch{keep=false}};
+const dayNo=(d=new Date())=>Math.floor((d.getTime()-d.getTimezoneOffset()*6e4)/864e5);
+const GAP=[0,1,3,7,14,30];
+const mark=(x,ok)=>{const t=dayNo(),r=S.w[x.w]||[0,0,0];if(!ok){r[0]=0;r[1]=t;r[2]++}else if(r[1]<=t){r[0]=Math.min(5,r[0]+1);r[1]=t+GAP[r[0]]}S.w[x.w]=r;S.day[t]=(S.day[t]||0)+1;save()};
+const due=()=>W.filter(x=>S.w[x.w]&&S.w[x.w][1]<=dayNo()),quizBad=x=>!!S.w[x.w]&&S.w[x.w][2]>0&&S.w[x.w][0]<3,isBad=x=>!!S.hard[x.w]||quizBad(x),nBad=x=>S.w[x.w]?.[2]||0,missed=()=>W.filter(isBad).sort((a,b)=>nBad(b)-nBad(a)),starred=()=>W.filter(x=>S.star[x.w]);
+const stOf=x=>isBad(x)?'bad':S.known[x.w]?'ok':'',setKnown=(x,on)=>{if(on){setBad(x,false);S.known[x.w]=1}else delete S.known[x.w];save()};
+const setBad=(x,on)=>{if(on){S.hard[x.w]=1;delete S.known[x.w]}else{delete S.hard[x.w];if(quizBad(x)){S.w[x.w][0]=3;S.w[x.w][1]=dayNo()+GAP[3]}}save()};
+const sc=l=>S.lv[l.k]||[0,0,0,0],ok=(l,s)=>sc(l)[s]>=(s?PASS:1),doneN=l=>[0,1,2,3].filter(s=>ok(l,s)).length,full=l=>doneN(l)===4;
+const nextUp=()=>{for(const l of LV)for(let s=0;s<4;s++)if(!ok(l,s))return{l,s};return null};
+const streak=()=>{let t=dayNo(),n=0;if(!S.day[t])t--;while(S.day[t]){n++;t--}return n};
+
+/* 發音用瀏覽器內建的英文語音 */
+const syn=window.speechSynthesis;let voice=null,utt=null;
+const pickV=()=>{const v=syn?.getVoices?.()||[],us=v.filter(x=>/^en[-_]US/i.test(x.lang));voice=us.find(x=>/Samantha|Google|Aria|Jenny|Ava|Allison/i.test(x.name))||us[0]||v.find(x=>/^en/i.test(x.lang))||null};
+pickV();syn?.addEventListener?.('voiceschanged',pickV);
+const say=(x,rate)=>{if(!syn)return;try{if(syn.speaking||syn.pending)syn.cancel();utt=new SpeechSynthesisUtterance(x.w==='ANOVA'?'anova':x.w);utt.lang='en-US';if(voice)utt.voice=voice;utt.rate=rate||S.rate;syn.speak(utt)}catch{}};
+const SPK='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9v6h4l6 5V4L7 9H3zm13.5 3a4.5 4.5 0 0 0-2.2-3.9v7.8a4.5 4.5 0 0 0 2.2-3.9zm-2.2-8.6v2.1a7 7 0 0 1 0 13v2.1a9 9 0 0 0 0-17.2z"/></svg>';
+const spk=x=>`<button class="spk" data-a="say" data-i="${x.i}" aria-label="播放 ${esc(x.w)} 的發音">${SPK}</button>`;
+const STAR='<svg class="sv" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.7 5.8 6.3.8-4.6 4.3 1.2 6.2L12 17l-5.6 3.1 1.2-6.2L3 9.6l6.3-.8z"/></svg>';
+const star=x=>`<button class="st" data-a="star" data-i="${x.i}" aria-pressed="${!!S.star[x.w]}" aria-label="${esc(x.w)} 標星號">${STAR}</button>`;
+const wid=w=>Math.max(4,w.length/2,...w.split(/[\s-]/).map(t=>t.length));
+const DOT={'':['還沒標',''],bad:['不熟','<svg viewBox="0 0 16 16"><path d="M3 3l10 10M13 3L3 13"/></svg>'],ok:['會了','<svg viewBox="0 0 16 16"><path d="M2.5 8.5l4 4 7-9"/></svg>']},dot=x=>{const t=stOf(x);return`<button class="dot" data-a="dot" data-i="${x.i}" data-s="${t}" aria-label="${esc(x.w)}：${DOT[t][0]}，點一下切換"><i>${DOT[t][1]}</i></button>`};
+const HEAR=syn?'聽不到聲音？先關掉手機靜音，或改用 Safari、Chrome 開這個連結。':'這個瀏覽器沒有語音功能，請改用 Safari 或 Chrome 開這個連結。';
+
+const gear=(n,on,cls,label)=>{const r=100,P=360/n,h=Math.min(17,628/n*.7),a=P*.29,b=P*.17,pt=(R,d)=>{const q=(d-90)*Math.PI/180;return(R*Math.cos(q)).toFixed(2)+' '+(R*Math.sin(q)).toFixed(2)};let t='';for(let i=0;i<n;i++){const c=i*P;t+=`<path class="${i<on?'on':'off'}" d="M${pt(98,c-a)}L${pt(r+h,c-b)}L${pt(r+h,c+b)}L${pt(98,c+a)}Z"/>`}
+let o='';for(let i=0;i<6;i++){const p=pt(70,i*60+30).split(' ');o+=`<circle class="hole" cx="${p[0]}" cy="${p[1]}" r="13"/>`}
+return`<svg class="gear ${cls}" viewBox="-119 -119 238 238" role="img" aria-label="${label}">${t}<circle class="body" r="100"/><circle class="rim" r="90"/>${o}${cls==='big'?`<circle class="hub" r="45"/><text y="8" font-size="38">${on}</text><text y="28" font-size="14">/ ${n} 關</text>`:'<path class="hub" d="M-7 -30h14v8a24 24 0 1 1 -14 0z"/>'}</svg>`};
+
+const wrow=(x,m)=>`<li>${spk(x)}<div><b>${esc(x.w)}</b><br><span class="mut">[${pos(x)}]</span> ${esc(zh(x))}${x.k?`<br><span class="sm note">請對書：${esc(x.k)}</span>`:''}${m==='bad'&&nBad(x)?`<br><span class="sm mut">答錯 ${nBad(x)} 次</span>`:''}</div><div class="end">${m==='bad'?`<button class="ok" data-a="okd" data-i="${x.i}">會了</button>`:''}${star(x)}</div></li>`;
+
+/* ---------- 各頁 ---------- */
+const plan=()=>{const left=LV.filter(l=>!full(l)).length;if(!S.date)return'';const [y,m,d]=S.date.split('-').map(Number),n=dayNo(new Date(y,m-1,d,12))-dayNo();if(!(n>=0))return'考試日期已經過了，可以在下面改。';if(!left)return`離考試 ${n} 天，全部過關了，剩下就是複習和模擬考。`;return n?`離考試 ${n} 天，每天練 ${Math.ceil(left/n)} 關就能背完。`:'今天考試，加油！'};
+const vMap=()=>{const nx=nextUp(),dn=LV.filter(full).length,d=due().length;
+return`<section class="hero"><div class="in"><div class="copy"><h1>PVQC 機械單字闖關</h1><p>${W.length} 個字拆成 ${LV.length} 關，每關約 15 個字、分四步背。過一關，齒輪就亮一顆齒。</p>
+${nx?`<button class="go" data-a="step" data-l="${nx.l.no}" data-s="${nx.s}">${dn||nx.s||nx.l.no>1?'接著練':'開始'}第 ${nx.l.no} 關：${STEP[nx.s][0]}</button>`:'<button class="go" data-a="goexam">全部過關，去模擬考</button>'}
+<p class="sm">${plan()||`今天答了 ${S.day[dayNo()]||0} 題${streak()>1?`，連續 ${streak()} 天`:''}${d?`，有 ${d} 個字該複習`:''}`}</p></div>${gear(LV.length,dn,'big',`${LV.length} 關中已過 ${dn} 關`)}</div></section>
+<section class="band"><div class="in topics">${TOP.map(([t,n])=>{const ls=LV.filter(l=>l.t===t),on=ls.reduce((s,l)=>s+doneN(l),0);return`<div class="topic">${gear(ls.length*4,on,'',`${n}：${ls.length*4} 步完成 ${on} 步`)}<div><h3>${n}</h3><p class="sm mut">${ls.reduce((s,l)=>s+l.ws.length,0)} 個字</p><div class="chips">${ls.map(l=>`<button class="chip ${full(l)?'done':nx&&nx.l===l?'now':''}" data-a="level" data-l="${l.no}" aria-label="第 ${l.no} 關，完成 ${doneN(l)} 步">${l.no}<i>${[0,1,2,3].map(s=>`<b class="${ok(l,s)?'y':''}"></b>`).join('')}</i></button>`).join('')}</div></div></div>`}).join('')}</div></section>
+<section class="band set"><div class="in"><h2>設定與進度</h2><div class="g">
+<div><label for="edate">考試日期</label><input type="date" id="edate" value="${esc(S.date)}"><p class="sm mut" style="margin-top:6px">填了會幫你算每天要練幾關。</p></div>
+<div><label for="erate">發音速度</label><div class="row" style="flex-wrap:nowrap"><select id="erate">${[[.7,'慢'],[.9,'普通'],[1.05,'快']].map(([v,n])=>`<option value="${v}"${S.rate==v?' selected':''}>${n}</option>`).join('')}</select><button data-a="say" data-i="${BY.get('micrometer').i}" style="flex:none">試聽</button></div><p class="sm mut" style="margin-top:6px">${HEAR}</p></div>
+<div><label for="ecode">換手機或備份</label><textarea id="ecode" rows="2" placeholder="把進度碼貼在這裡" autocomplete="off"></textarea><div class="row" style="margin-top:8px"><button data-a="copy">複製進度碼</button><button data-a="paste">用貼上的碼還原</button></div><p class="sm" id="cmsg" role="status"></p></div>
+<div><p style="font-weight:600;margin-bottom:6px">進度存在哪裡</p><p class="sm mut">${!keep?'這個瀏覽器不讓網頁存資料，關掉就會不見。離開前請複製進度碼，或改用 Safari、Chrome 開。':framed?'錯題、星號和進度會自動存在這個瀏覽器。但在 claude.ai 裡看的時候，iPhone 可能會在關掉瀏覽器後清掉，重要的請複製進度碼備份。':'錯題、星號和進度每按一下就自動存好，關掉再開都還在。只有清除瀏覽資料、換手機或無痕模式才會不見。'}</p><div class="row" style="margin-top:8px">${got()?`<button data-a="ship">寶藏箱 ${got()} / 8</button>`:''}<button data-a="reset">清除全部進度</button></div></div>
+</div></div></section>`};
+
+const vLevel=no=>{const l=LV[no-1];if(!l)return vMap();const nx=[0,1,2,3].find(s=>!ok(l,s)),ws=l.ws.map(i=>W[i]);
+return`<section class="hero"><div class="in" style="display:block;min-height:0;padding-block:20px 32px"><button class="txt" data-a="home" style="color:#fff">回全部關卡</button><h1>第 ${no} 關：${TN[l.t]}</h1><p>${ws.length} 個字，${esc(ws[0].w)} 到 ${esc(ws.at(-1).w)}。後三步要 ${PASS} 分以上才算過。</p>
+<div class="steps">${STEP.map(([n,d],s)=>`<button class="${s===nx?'go':''}" data-a="step" data-l="${no}" data-s="${s}"><b>${n}</b><b>${ok(l,s)?(s?sc(l)[s]:'✓'):s&&sc(l)[s]?sc(l)[s]:''}</b><span>${d}</span></button>`).join('')}</div></div></section>
+<section class="band"><div class="in"><h2 style="margin-bottom:14px">這關的單字</h2><p style="margin-bottom:14px"><button class="pri" data-a="deck" data-d="l:${no}">背這一關的單字</button></p><ul class="wl two">${ws.map(x=>wrow(x)).join('')}</ul>${no<LV.length?`<p style="margin-top:22px"><button data-a="level" data-l="${no+1}">看第 ${no+1} 關</button></p>`:''}</div></section>`};
+
+const vReview=()=>{const d=due(),m=missed(),t=starred();
+return`<section class="hero"><div class="in" style="display:block;min-height:0;padding-block:28px 32px"><h1>錯題本和星號</h1><p>把圓點點成「不熟」、或做題答錯的字會進錯題本。星號是自己標的，愛標幾個都行。</p><div class="row"><button class="go" data-a="deck" data-d="bad"${m.length?'':' disabled style="opacity:.45"'}>背錯題 ${m.length} 個</button><button class="go" data-a="deck" data-d="star"${t.length?'':' disabled style="opacity:.45"'}>背星號 ${t.length} 個</button></div></div></section>
+<section class="band"><div class="in"><div class="row" style="justify-content:space-between;margin-bottom:14px"><h2>錯題本</h2>${m.length?`<button data-a="missed">考我 ${Math.min(20,m.length)} 題</button>`:''}</div>${m.length?`<ul class="wl two">${m.slice(0,100).map(x=>wrow(x,'bad')).join('')}</ul>${m.length>100?`<p class="mut" style="margin-top:10px">還有 ${m.length-100} 個，按上面的按鈕可以看到全部。</p>`:''}<p class="sm mut" style="margin-top:12px">按「會了」就會移出。</p>`:'<p class="mut">目前是空的。</p>'}
+<h2 style="margin:40px 0 14px">星號</h2>${t.length?`<ul class="wl two">${t.slice(0,100).map(x=>wrow(x)).join('')}</ul>${t.length>100?`<p class="mut" style="margin-top:10px">還有 ${t.length-100} 個，按上面的按鈕可以看到全部。</p>`:''}`:'<p class="mut">還沒有標星號的字。</p>'}
+${d.length?`<h2 style="margin:40px 0 8px">該複習了</h2><p>有 ${d.length} 個做過題的字快忘了，可以快速考一下。</p><p style="margin-top:12px"><button data-a="review">考 ${Math.min(20,d.length)} 題</button></p>`:''}</div></section>`};
+
+/* ---------- 背單字：卡片與遮字列表 ---------- */
+let C={list:[],at:0,open:false,peek:new Set(),stale:true,auto:false,n:100,lap:false},pt=0;
+const deck=k=>{const [a,b]=k.split(':');return a==='todo'?W.filter(x=>!S.known[x.w]):a==='star'?starred():a==='bad'?missed():a==='t'?W.filter(x=>x.c===b):a==='l'?(LV[b-1]?.ws||[]).map(i=>W[i]):a==='a'?W.filter(x=>x.w[0].toUpperCase()===b):W};
+const mixed=(l,seed)=>{let q=seed;const rnd=()=>{q=(q*16807)%2147483647;return q/2147483647};l=[...l];for(let i=l.length-1;i>0;i--){const j=rnd()*(i+1)|0;[l[i],l[j]]=[l[j],l[i]]}return l};
+const loadDeck=()=>{const c=S.c,l=deck(c.d);C.list=(c.mix?mixed(l,c.mix):l).map(x=>x.i);C.at=Math.max(0,C.list.findIndex(i=>W[i].w===c.pos[c.d]));C.open=false;C.peek=new Set;C.stale=false;C.n=100;C.lap=false};
+const AZ=[...new Set(W.map(x=>x.w[0].toUpperCase()))].sort();
+const seg=(k,o)=>`<div class="seg" role="group">${o.map(([v,n])=>`<button data-a="set" data-k="${k}" data-v="${v}" aria-pressed="${S.c[k]===v}">${n}</button>`).join('')}</div>`;
+const op=(v,n)=>`<option value="${v}"${S.c.d===v?' selected':''}>${n}</option>`;
+const inApp=/Line\/|FBAN|FBAV|Instagram/i.test(navigator.userAgent),tip=()=>framed||S.tip||navigator.standalone===true||matchMedia('(display-mode: standalone)').matches?'':inApp?'<div class="tip"><span>請點右上角選「用預設瀏覽器開啟」，在聊天軟體裡看可能記不住進度。</span></div>':navigator.standalone===false?'<div class="tip"><span>先加到主畫面再開始背，進度最保險：按瀏覽器的分享，選「加入主畫面」，之後從主畫面打開。</span><button data-a="tip">知道了</button></div>':'';
+const vCards=()=>{if(C.stale)loadDeck();return`${tip()}<section class="cv" style="--fz:${[.86,1,1.18][S.c.fs]}"><div class="in ctl"><div><select id="cd" aria-label="要背哪一疊">${op('all',`全部 ${W.length} 個字`)}${op('todo',`還沒會的 ${W.filter(x=>!S.known[x.w]).length} 個`)}${op('star',`星號 ${starred().length} 個`)}${op('bad',`錯題本 ${missed().length} 個`)}<optgroup label="照字母（跟課本同順序）">${AZ.map(a=>op('a:'+a,`${a} 開頭 ${W.filter(x=>x.w[0].toUpperCase()===a).length} 個`)).join('')}</optgroup><optgroup label="照主題">${TOP.map(([t,n])=>op('t:'+t,`${n} ${W.filter(x=>x.c===t).length} 個`)).join('')}</optgroup><optgroup label="照關卡，每關約 15 個">${LV.map(l=>op('l:'+l.no,`第 ${l.no} 關 ${TN[l.t]}`)).join('')}</optgroup></select><button data-a="fs" aria-label="字的大小，現在是${['小','中','大'][S.c.fs]}" style="padding-inline:12px">Aa ${['小','中','大'][S.c.fs]}</button><button class="tog" data-a="mix" aria-pressed="${!!S.c.mix}">打亂</button></div><div>${seg('dir',[['en','英翻中'],['zh','中翻英'],['both','都顯示']]).replace('class="seg"','class="seg" style="flex:1.6"')}${seg('view',[['list','列表'],['card','卡片']])}</div></div><div id="cv">${S.c.view==='list'?listH():cardH()}</div></section>`};
+const emptyH=()=>`<div class="empty"><p>${S.c.d==='star'?'還沒有標星號的字。看到想多背幾次的，就按單字旁邊的星星。':'錯題本是空的。把單字旁邊的圓點點成「不熟」，字就會收進來。'}</p><button class="go" data-a="deck" data-d="all">回全部單字</button></div>`;
+const cardH=()=>{if(!C.list.length)return emptyH();const x=W[C.list[C.at]],d=S.c.dir,op=C.open||d==='both',n=C.list.length;
+const E=`<div class="w" style="--len:${wid(x.w)}" lang="en">${esc(x.w)}</div>${spk(x)}`,Z=`<div class="z">${esc(zh(x))}</div><div>${pos(x)}</div>${x.k?`<div class="sm">請對書：${esc(x.k)}</div>`:''}`;
+return`<div class="card" data-a="tap"><div class="sea"><b style="width:${(C.at+1)/n*100}%"></b><button data-a="ship" aria-label="航行進度" style="left:calc((100% - 44px)*${(C.at/Math.max(1,n-1)).toFixed(4)})">${SHIP}</button></div><div class="cnt"><span>${C.at+1} / ${n}</span><span>${C.lap?'看完一輪，從頭再來':`今天看了 ${S.look[dayNo()]||0} 張`}</span></div><div class="face"><div class="fr">${d==='zh'?Z:E}</div><div>${op?(d==='zh'?E:Z):`<button class="tapb" data-a="tap">${d==='zh'?'看英文':'看中文'}</button>${Object.values(S.look).reduce((a,b)=>a+b,0)<6?'<span class="sm">點卡片翻面，左右滑換字</span>':''}`}</div></div></div>
+<div class="in cbar"><div class="mk"><button data-a="star" data-i="${x.i}" aria-pressed="${!!S.star[x.w]}">${STAR}<span>星號</span></button><button class="${isBad(x)?'hot':''}" data-a="hard" aria-pressed="${isBad(x)}">不熟</button><button class="${S.known[x.w]?'cool':''}" data-a="known" aria-pressed="${!!S.known[x.w]}">會了</button></div>
+<div class="nv"><button data-a="prev">上一個</button><button class="${C.auto?'pri':'go'}" data-a="auto">${C.auto?'停止播放':'自動播放'}</button><button data-a="fwd">下一個</button></div>
+<div><select id="csec" aria-label="自動播放速度">${[3,5,8].map(v=>`<option value="${v}"${S.c.sec===v?' selected':''}>自動：每個字 ${v} 秒</option>`).join('')}</select><button class="tog" data-a="snd" aria-pressed="${!!S.c.snd}">發音：${S.c.snd?'開':'關'}</button></div></div>`};
+const rowH=(x,n)=>{const d=S.c.dir,o=C.peek.has(x.i);return`<li data-n="${n}"><button class="cell" data-a="peek" data-i="${x.i}">${d==='zh'&&!o?'<i class="msk" role="img" aria-label="點一下看英文"></i>':`<b lang="en" style="--len:${wid(x.w)}">${esc(x.w)}</b>`}${d==='en'&&!o?'<i class="msk" role="img" aria-label="點一下看中文"></i>':`<span>[${pos(x)}] ${esc(zh(x))}</span>`}</button>${star(x)}${dot(x)}</li>`};
+const listH=()=>{if(!C.list.length)return emptyH();const n=C.list.length;return`<div class="in" style="width:100%;padding-bottom:28px"><div class="row" style="justify-content:space-between;padding-block:2px 8px;flex-wrap:nowrap"><span class="mut sm">${S.c.dir==='both'?'點單字聽發音。':'點一下看遮住的字。'}圓點可以標不熟、會了。</span>${S.c.dir==='both'?'':`<button data-a="cover" style="flex:none">${C.peek.size?'全部遮回去':'全部打開'}</button>`}</div><ul class="lst" style="border-top:1px solid var(--line)">${C.list.map((i,j)=>rowH(W[i],j)).join('')}</ul></div>`};
+const back=()=>{const n=S.c.lp[S.c.d];if(S.c.view==='list'&&n>2)requestAnimationFrame(()=>app.querySelector(`.lst li[data-n="${n}"]`)?.scrollIntoView({block:'start'}))};
+let sq=0;addEventListener('scroll',()=>{if(sq||Q||route()[0]!=='cards'||S.c.view!=='list')return;sq=setTimeout(()=>{sq=0;if(Q||route()[0]!=='cards'||S.c.view!=='list')return;const li=document.elementFromPoint(innerWidth*.3,150)?.closest('.lst li');if(scrollY<60)delete S.c.lp[S.c.d];else if(li)S.c.lp[S.c.d]=+li.dataset.n;save()},350)},{passive:true});
+
+/* 彩蛋：八個寶藏，都是公開資料，不放歌詞和照片 */
+const SHIP='<svg viewBox="0 0 30 28" aria-hidden="true"><path d="M3 20h24l-4 7H7z" fill="#fff"/><path d="M14 2v17M22 7v12" stroke="#fff" stroke-width="1.6"/><path d="M13 5v12H4c4-3 7-7 9-12zM15 5c4 2 6 7 5 12h-5z" fill="#ffe100"/><path d="M14 2h6l-2 1.8L20 5.500h-6z" fill="#ff7a63"/></svg>';
+const EGG={
+compass:['羅盤到手','有了 compass，海盜船才能出航。出道那天的兩首主打，就是〈Pirate King〉和〈Treasure〉。','海盜船要先有這個工具才不會迷路，去單字裡把它找出來。'],
+work:['WORK','這個字 2024 年變成一首歌的名字。身為 ATINY，這個字不能拼錯。','有一首歌名，就是最普通的「工作」。'],
+teeth:['Ice On My Teeth','第一次過關，齒輪亮了一顆牙。','闖關頁的齒輪要亮起第一顆「牙齒」。'],
+eight:['8 makes 1 team','你標滿 8 顆星了，少一顆都不行。','星星也要湊滿一整團。'],
+name:['ATINY 登船','ATEEZ 加上 DESTINY，就是 ATINY。這艘船本來就有你的位置。','在字庫搜尋自己的名字，是粉絲的那個名字。'],
+debut:['1024','2018 年 10 月 24 日出道。這個數字背得比單字還熟吧。','在字庫搜尋出道的日子，四個數字。'],
+fan:['1117','2018 年 11 月 17 日，ATINY 有了名字。','在字庫搜尋粉絲名誕生的日子，四個數字。'],
+glass:['Cromer 沙漏','自動播放連看 20 張，時間不知不覺就過去了。','把沙漏倒過來，讓卡片自己跑一陣子。']},EK=Object.keys(EGG),got=()=>EK.filter(k=>S.egg[k]).length;
+let tt=0;const toast=(t,p)=>{const e=$('#toast');e.innerHTML=`<b>${t}</b><span>${p}</span><button data-t="1">寶藏 ${got()} / 8</button>`;e.classList.toggle('low',route()[0]==='words');e.hidden=false;clearTimeout(tt);tt=setTimeout(()=>e.hidden=true,7000)};
+const egg=k=>{if(S.egg[k])return;S.egg[k]=1;save();toast(EGG[k][0],EGG[k][1]+(got()===8?' 八個寶藏都找到了，去打開寶箱！':''))};
+const see=x=>{if(x.w==='compass'||x.w==='work')egg(x.w)};
+$('#toast').addEventListener('click',e=>{$('#toast').hidden=true;if(e.target.dataset.t)leave('treasure')});
+const chest=o=>`<svg class="chest" viewBox="0 0 260 190" role="img" aria-label="${o?'打開的寶箱':'關著的寶箱'}">${o?'<path d="M40 74L58 14h144l18 60z" fill="#8a4b22"/><path d="M52 70L66 24h128l14 46z" fill="#4d2710"/><path d="M48 92c8-34 40-44 60-30 10-20 44-20 54 2 24-10 46 4 50 28z" fill="#ffe100"/><circle cx="92" cy="72" r="11" fill="#fff3a0"/><circle cx="150" cy="66" r="13" fill="#ffc400"/><circle cx="186" cy="80" r="9" fill="#fff3a0"/><path d="M118 40l12 12-12 14-12-14z" fill="#ff7a63"/>':'<path d="M34 86c0-46 30-62 62-62h68c32 0 62 16 62 62z" fill="#a65d2c"/><path d="M34 86c0-46 30-62 62-62h12c-30 6-44 26-44 62z" fill="#8a4b22"/>'}<path d="M34 86h192v88H34z" fill="#8a4b22"/><path d="M34 86h192v16H34z" fill="#6b3817"/><path d="M34 174h192v8H34zM60 86h16v88H60zM184 86h16v88h-16z" fill="#d9a520"/><path d="M112 82h36v40l-18 12-18-12z" fill="#ffe100"/><circle cx="130" cy="102" r="6" fill="#4d2710"/><path d="M127 104h6l2 14h-10z" fill="#4d2710"/></svg>`;
+const vTre=()=>{const n=got(),all=n===8;return`<section class="hero"><div class="in" style="display:block;min-height:0;padding-block:28px 0;text-align:center"><h1>${all?'寶箱打開了':'寶藏箱'}</h1><p style="margin-inline:auto">${all?'八個都找齊了，8 makes 1 team。送你一個黑旗模式。':`藏了八個小寶藏，已經找到 ${n} 個。背單字的時候會慢慢遇到。`}</p>${all?`<button class="go" data-a="pir">${S.pir?'換回紫色':'升起黑旗'}</button>`:''}${chest(all)}</div></section><section class="band"><div class="in"><ul class="eggs">${EK.map(k=>`<li class="${S.egg[k]?'y':''}"><i>${S.egg[k]?'✓':'?'}</i><div><h3>${S.egg[k]?EGG[k][0]:'還沒找到'}</h3><p class="mut">${S.egg[k]?EGG[k][1]:'提示：'+EGG[k][2]}</p></div></li>`).join('')}</ul><p style="margin-top:24px"><button class="pri" data-a="deck" data-d="${S.c.d}">回去背單字</button></p></div></section>`};
+const paint=()=>{const el=$('#cv');if(!el)return;const f=document.activeElement,k=el.contains(f)?f.dataset.a:null;el.innerHTML=S.c.view==='list'?listH():cardH();if(k)el.querySelector(`[data-a="${k}"]`)?.focus({preventScroll:true})};
+const speakC=()=>{if(C.list.length&&(C.open||S.c.dir==='both'))see(W[C.list[C.at]]);if(S.c.snd&&C.list.length&&(S.c.dir!=='zh'||C.open))say(W[C.list[C.at]])};
+const move=n=>{const l=C.list.length;if(!l)return;const a=C.at+n;C.lap=a>=l;C.at=(a+l)%l;C.open=false;S.c.pos[S.c.d]=W[C.list[C.at]].w;const t=dayNo();S.look[t]=(S.look[t]||0)+1;save();paint();speakC()};
+const reveal=()=>{C.open=true;paint();if(S.c.dir==='zh')speakC();else see(W[C.list[C.at]])};
+const tap=()=>{if(S.c.dir!=='both'&&!C.open)reveal();else move(1)};
+let lock=null;const stopA=()=>{clearTimeout(pt);C.auto=false;lock?.release?.().catch?.(()=>{});lock=null};
+const beat=()=>{clearTimeout(pt);if(!C.auto)return;pt=setTimeout(()=>{if(!C.auto)return;const w=C.at;tap();if(C.at!==w&&++C.run===20)egg('glass');beat()},S.c.sec*1000/(S.c.dir==='both'?1:2))};
+const startA=async()=>{C.auto=true;C.run=0;paint();speakC();beat();try{lock=await navigator.wakeLock?.request('screen')}catch{}};
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&C.auto){stopA();paint()}});
+let tx=0,ty=0,sw=0;
+app.addEventListener('touchstart',e=>{const c=e.target.closest('.card');sw=0;if(c){tx=e.touches[0].clientX;ty=e.touches[0].clientY}else tx=null},{passive:true});
+app.addEventListener('touchmove',e=>{if(tx===null)return;const dx=e.touches[0].clientX-tx,dy=e.touches[0].clientY-ty,f=$('.card .face');if(f&&Math.abs(dx)>Math.abs(dy))f.style.transform=`translateX(${dx*.6}px)`},{passive:true});
+app.addEventListener('touchend',e=>{if(tx===null)return;const dx=e.changedTouches[0].clientX-tx,dy=e.changedTouches[0].clientY-ty,f=$('.card .face');if(f)f.style.transform='';if(Math.abs(dx)>45&&Math.abs(dx)>Math.abs(dy)*1.4){sw=Date.now();move(dx<0?1:-1);beat()}},{passive:true});
+
+const vExam=()=>`<section class="hero"><div class="in" style="display:block;min-height:0;padding-block:28px 36px"><h1>模擬考</h1><p>正式考試沒有固定考卷，是系統從單字庫隨機抽題，每項 100 題。測驗二到六每項都要 70 分；測驗一是拼字，40 分過，可以選擇不考。</p><p>這裡照同樣的題型、題數和時間抽題，中途不會告訴你對錯。</p></div></section>
+<section class="band"><div class="in"><div class="tests" style="margin-top:0">${TO.map(t=>{const [n,d,p,s]=TEST[t],e=S.ex[t]||{},b=e.f??e.q;return`<div><h3>${n}：${d}</h3><p class="sm mut">100 題 ${s*100/60} 分鐘，${p} 分過。${b==null?'還沒考過':`最高 ${b} 分${e.f==null?'（20 題版）':''}${b>=p?'，過了':`，還差 ${p-b} 分`}`}</p><div class="bar"><b style="width:${b||0}%"></b><i style="left:${p}%"></i></div><div class="row"><button class="pri" data-a="exam" data-t="${t}" data-n="100">考 100 題</button><button data-a="exam" data-t="${t}" data-n="20">快速 20 題</button></div></div>`}).join('')}</div></div></section>`;
+
+let F={q:'',t:'',s:''};
+const found=()=>{const q=F.q.trim().toLowerCase();return W.filter(x=>(!q||x.w.toLowerCase().includes(q)||zh(x).includes(q))&&(!F.t||x.c===F.t)&&(!F.s||(F.s==='new'?!S.w[x.w]:F.s==='star'?S.star[x.w]:F.s==='bad'?isBad(x):!!x.k)))};
+const wlist=()=>{const r=found();return`<p class="sm mut" style="margin-bottom:8px">${r.length} 個字</p><ul class="wl two">${r.slice(0,shown).map(x=>wrow(x)).join('')}</ul>${r.length>shown?'<p style="margin-top:18px"><button data-a="more">再顯示 100 個</button></p>':''}`};
+const vWords=()=>`<section class="band"><div class="in"><h1 style="font-size:34px">字庫</h1><div class="filt"><input id="fq" type="search" placeholder="搜尋英文或中文" aria-label="搜尋英文或中文" value="${esc(F.q)}"><select id="ft" aria-label="主題"><option value="">全部主題</option>${TOP.map(([t,n])=>`<option value="${t}"${F.t===t?' selected':''}>${n}</option>`).join('')}</select><select id="fs" aria-label="狀態">${[['','全部狀態'],['new','還沒練過'],['star','有星號'],['bad','錯題本'],['chk','需要對書']].map(([v,n])=>`<option value="${v}"${F.s===v?' selected':''}>${n}</option>`).join('')}</select></div><div id="wlist">${wlist()}</div></div></section>`;
+
+/* ---------- 出題 ---------- */
+const bare=s=>s.replace(/（.*?）/g,''),share=(a,b)=>a.z.some(g=>b.z.some(h=>bare(g)===bare(h)));
+const free=(x,y)=>x!==y&&!x.n.includes(y.i)&&!share(x,y);
+const optZ=x=>{const same=shuf(W.filter(y=>free(x,y)&&y.c===x.c)),mix=shuf(W.filter(y=>free(x,y)&&y.c!==x.c&&y.p.split('/')[0]===x.p.split('/')[0]));return shuf([x,...same.slice(0,2),...mix.slice(0,1)]).map(y=>y.i)};
+const like=(a,b)=>{a=a.toLowerCase();b=b.toLowerCase();let p=0,s=0;while(p<a.length&&a[p]===b[p])p++;while(s<a.length-p&&s<b.length-p&&a.at(-1-s)===b.at(-1-s))s++;return p*2+s-Math.abs(a.length-b.length)*.6};
+const optE=x=>{const r=W.filter(y=>free(x,y)).map(y=>[like(x.w,y.w)+Math.random(),y]).sort((a,b)=>b[0]-a[0]).slice(0,7).map(r=>r[1]);return shuf([x,...shuf(r).slice(0,3)]).map(y=>y.i)};
+const item=(i,t)=>({i,t,o:t===1?null:t<4?optZ(W[i]):optE(W[i])});
+const solidW=W.filter(x=>!x.k);
+const start=q=>{Q={at:0,res:[],again:[],sel:null,ans:null,show:false,end:0,...q};typed='';window.scrollTo(0,0);if(Q.kind==='exam')Q.end=Date.now()+Q.sec*1000;draw();auto()};
+const doStep=(l,s)=>{const ids=shuf(l.ws);if(!s)return start({kind:'cards',l:l.no,s,items:ids.map(i=>({i})),n:ids.length});const u=ids.filter(i=>!W[i].k||s===1),T=shuf(u.map((_,j)=>[3,4,6,5][j%4]));start({kind:'level',l:l.no,s,items:u.map((i,j)=>item(i,s===1?2:s===3?1:T[j])),n:u.length})};
+const doReview=(list,name)=>start({kind:'review',name,items:shuf(list.slice(0,20)).map(x=>{const b=S.w[x.w]?.[0]||0;return item(x.i,x.k?2:b<1?2:b<2?3:Math.random()<.5?4:1)}),n:Math.min(20,list.length)});
+const doExam=(t,n)=>start({kind:'exam',t,sec:TEST[t][3]*n,items:shuf(solidW).slice(0,n).map(x=>item(x.i,t)),n});
+const cur=()=>Q.items[Q.at],auto=()=>{if(!Q||Q.done)return;const c=cur();if(Q.kind==='cards'||((c.t===3||c.t===4)&&Q.ans===null))say(W[c.i])};
+
+const answer=(good,val)=>{const c=cur(),x=W[c.i];if(Q.ans!==null)return;Q.ans={good,val};if(!c.r)Q.res.push([c.i,good]);if(Q.kind!=='exam'){mark(x,good);if(!good&&!Q.again.includes(c.i)){Q.again.push(c.i)}if(!good)Q.items.push({...item(c.i,c.t),r:1});draw();say(x);const b=$('.next');b?.focus({preventScroll:true});b?.scrollIntoView({block:'nearest'})}else{mark(x,good);step()}};
+const step=()=>{Q.at++;Q.sel=null;Q.ans=null;Q.show=false;typed='';if(Q.at>=Q.items.length)return finish();window.scrollTo(0,0);draw();auto()};
+const finish=()=>{clearInterval(tick);tick=0;syn?.cancel?.();const right=Q.res.filter(r=>r[1]).length;Q.score=Math.round(right/Q.n*100);Q.done=true;
+if(Q.kind==='level'||Q.kind==='cards'){const l=LV[Q.l-1],a=[...sc(l)];a[Q.s]=Math.max(a[Q.s],Q.kind==='cards'?100:Q.score);S.lv[l.k]=a;save();if(full(l))egg('teeth')}
+if(Q.kind==='exam'){const e=S.ex[Q.t]||{},k=Q.n===100?'f':'q';e[k]=Math.max(e[k]??0,Q.score);S.ex[Q.t]=e;save()}window.scrollTo(0,0);draw()};
+const norm=s=>s.trim().toLowerCase().replace(/[\s-]+/g,' ');
+const submitSpell=()=>{const x=W[cur().i],v=$('#sp').value;if(!norm(v)&&Q.kind!=='exam'){$('#hint').textContent='先打打看，真的不會就按「不知道」。';return}
+const good=norm(v)===norm(x.w),alt=BY.get(v.trim().toLowerCase());if(!good&&alt&&alt!==x&&share(alt,x)){if(Q.kind==='exam')return answer(true,v);$('#hint').textContent=`${alt.w} 意思也對，但這題要的是另一個字，${x.w[0]} 開頭。`;return}answer(good,v)};
+
+const left=()=>Math.max(0,Math.ceil((Q.end-Date.now())/1000)),mmss=s=>`${s/60|0}:${String(s%60).padStart(2,'0')}`;
+const bye=()=>`<button data-a="quit">離開</button>`;
+const blanks=(w,first)=>[...w].map((c,i)=>/[a-z]/i.test(c)?(first&&i===0?c:'_'):c===' '?'\u2003':c).join('');
+const vQuiz=()=>{if(Q.done)return vDone();const c=cur(),x=W[c.i],a=Q.ans,pct=Q.kind==='cards'?Q.res.length/Q.n*100:Q.at/Q.items.length*100;
+const head=`<div class="in qtop">${bye()}<div class="pg"><b style="width:${pct}%"></b></div><span>${Q.kind==='exam'?`${Q.at+1}/${Q.n}　<b id="clk">${mmss(left())}</b>`:Q.kind==='cards'?`${Q.res.length}/${Q.n}`:`${Math.min(Q.at+1,Q.items.length)}/${Q.items.length}`}</span></div>`;
+if(Q.kind==='cards')return`<section class="ask">${head}<div class="mid"><div class="w">${esc(x.w)}</div>${spk(x)}${Q.show?`<div class="z">${esc(zh(x))}</div><div>${pos(x)}</div>${x.k?`<div class="sm">請對書：${esc(x.k)}</div>`:''}`:''}</div></section><div class="in">${Q.show?'<div class="cardbtn"><button data-a="card" data-v="0">還不熟</button><button class="pri" data-a="card" data-v="1">記住了</button></div>':'<div class="cardbtn" style="grid-template-columns:1fr"><button class="go" data-a="flip">看中文</button></div>'}<p class="sm mut">按「還不熟」的字等一下會再出現。</p></div>`;
+const hear=c.t===3||c.t===4,aud=c.t>4,ask=hear?`<button class="play" data-a="say" data-i="${x.i}" aria-label="再聽一次">${SPK}</button><button class="slow" data-a="slow" data-i="${x.i}">慢一點</button>`:c.t===2||c.t===6?`<div class="w">${esc(x.w)}</div>`:`<div class="z">${esc(zh(x))}</div><div>${pos(x)}</div>${c.t===1&&a===null?`<div class="blank" aria-label="${x.w.length} 個字元">${esc(blanks(x.w,Q.kind!=='exam'))}</div>`:''}`;
+const lab={1:'拼出英文',2:'選出中文意思',3:'聽發音，選中文',4:'聽發音，選英文',5:'哪個發音是這個意思？',6:'哪個發音是這個字？'}[c.t];
+const body=c.t===1?`<form class="spell" id="spf"><label for="sp">${lab}</label><input id="sp" type="text" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" lang="en" value="${esc(a?a.val??'':typed)}" ${a?'disabled':''}>${a?'':`<p id="hint" class="sm bad" role="status"></p><div class="row"><button class="pri" style="flex:1">確定</button><button type="button" data-a="dunno">不知道</button></div>`}</form>`
+:`<p style="padding-top:18px;font-weight:600">${lab}</p><div class="opts">${c.o.map((i,j)=>{const y=W[i],k=a?(i===c.i?'right':a.val===i?'wrong':'dim'):Q.sel===i?'sel':'';return`<button class="${k}" data-a="${a&&aud?'say':'opt'}" data-i="${i}" ${a&&!aud?'disabled':''}><i>${j+1}</i><span>${aud&&!a?`${SPK.replace('<svg','<svg style="vertical-align:-4px"')} 發音 ${j+1}`:esc(c.t<4?zh(y):y.w)}</span></button>`}).join('')}</div>${aud&&!a?`<button class="pri" data-a="confirm" style="width:100%;min-height:54px" ${Q.sel===null?'disabled':''}>${Q.sel===null?'點選項聽發音':'選這個'}</button>`:''}`;
+const fb=a?`<div class="fb" aria-live="polite"><p class="${a.good?'':'bad'}" style="font-weight:600">${a.good?'答對了':c.t===1&&a.val?`答錯了，你打的是 ${esc(a.val)}`:'答錯了，等一下會再考一次'}</p><div class="ans">${spk(x)}<div><b>${esc(x.w)}</b> <span class="sm mut">${pos(x)}</span><br>${esc(zh(x))}</div>${star(x)}</div><button class="pri next" data-a="next">${Q.at+1>=Q.items.length?'看結果':'下一題'}</button></div>`:'';
+return`<section class="ask">${head}<div class="mid">${ask}</div></section><div class="in">${body}${fb}${(hear||aud)&&!a?`<p class="sm mut" style="padding-block:12px 20px">${HEAR}</p>`:''}</div>`};
+
+const vDone=()=>{const ex=Q.kind==='exam',lv=Q.kind==='level',cd=Q.kind==='cards',p=ex?TEST[Q.t][2]:PASS,good=Q.score>=p,un=Q.n-Q.res.length,bad=[...new Set([...Q.res.filter(r=>!r[1]).map(r=>r[0]),...(ex?Q.items.slice(Q.res.length).map(c=>c.i):[])])].map(i=>W[i]);
+const l=LV[(Q.l||1)-1],nx=(lv||cd)?[0,1,2,3].find(s=>!ok(l,s)):null;let main,sub='';
+if(cd||lv){main=lv&&!good?`<button class="go" data-a="step" data-l="${Q.l}" data-s="${Q.s}">再練一次「${STEP[Q.s][0]}」</button>`:nx!=null?`<button class="go" data-a="step" data-l="${Q.l}" data-s="${nx}">下一步：${STEP[nx][0]}</button>`:Q.l<LV.length?`<button class="go" data-a="level" data-l="${Q.l+1}">過關了，去第 ${Q.l+1} 關</button>`:'<button class="go" data-a="goexam">全部過關，去模擬考</button>';sub=`<button class="slow" data-a="level" data-l="${Q.l}">回這一關</button>`}
+else if(ex){const j=TO.indexOf(Q.t),t=TO[j+1];main=t?`<button class="go" data-a="exam" data-t="${t}" data-n="${Q.n}">接著考${TEST[t][0]}</button>`:'<button class="go" data-a="goexam">看全部成績</button>';sub=t?'<button class="slow" data-a="goexam">回模擬考</button>':''}
+else{main='<button class="go" data-a="goreview">回複習頁</button>'}
+return`<section class="ask"><div class="mid" style="min-height:320px">${cd?`<h1>${Q.n} 個字看完一輪了</h1><p>接著用選擇題確認是不是真的記住。</p>`:`<div class="score">${Q.score}</div><p style="font-size:20px;font-weight:600">${ex?(good?`${TEST[Q.t][0]}過了，標準是 ${p} 分`:`${TEST[Q.t][0]}要 ${p} 分，還差 ${p-Q.score} 分`):lv?(good?`「${STEP[Q.s][0]}」過了`:`要 ${p} 分才算過，再練一次就好`):`${Q.n} 個字裡一次答對 ${Q.res.filter(r=>r[1]).length} 個`}</p>${un>0&&ex?`<p>有 ${un} 題沒時間作答。</p>`:''}`}<div class="row" style="justify-content:center;margin-top:8px">${main}${sub}</div></div></section>${bad.length?`<section class="band"><div class="in"><h2 style="margin-bottom:14px">這次沒答對的 ${bad.length} 個字</h2><ul class="wl two">${bad.map(x=>wrow(x)).join('')}</ul><p class="sm mut" style="margin-top:12px">已經收進錯題本，也可以按星星標起來。</p></div></section>`:''}`};
+
+/* ---------- 畫面切換 ---------- */
+const route=()=>{const h=location.hash.slice(1);const m=h.match(/^level-(\d+)$/);return m?['level',+m[1]]:[['cards','map','review','exam','words','treasure'].includes(h)?h:'cards']};
+const draw=()=>{const [v,n]=route();document.body.classList.toggle('quiz',!!Q);document.body.classList.toggle('dk',!Q&&v==='cards');document.documentElement.classList.toggle('pir',!!S.pir&&got()===8);if(Q){stopA();C.stale=true;app.innerHTML=vQuiz();if(Q.kind==='exam'&&!Q.done&&!tick)tick=setInterval(()=>{const e=$('#clk');if(!Q||Q.done)return;if(e)e.textContent=mmss(left());if(left()<=0){Q.items.slice(Q.res.length).forEach(()=>0);finish()}},250);if(Q.done)$('.go')?.focus({preventScroll:true});else if($('#sp')&&!Q.ans)$('#sp').focus({preventScroll:true});return}
+if(v!=='cards'){stopA();C.stale=true}
+app.innerHTML=v==='treasure'?vTre():v==='cards'?vCards():v==='level'?vLevel(n):v==='review'?vReview():v==='exam'?vExam():v==='words'?vWords():vMap();document.querySelectorAll('nav a').forEach(a=>{const on=a.hash==='#'+(v==='level'?'map':v);on?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current')});if(v==='cards')back()};
+const leave=h=>{clearInterval(tick);tick=0;syn?.cancel?.();Q=null;if(location.hash!=='#'+h)location.hash=h;else draw();window.scrollTo(0,0)};
+addEventListener('hashchange',()=>{if(Q){clearInterval(tick);tick=0;Q=null}draw();window.scrollTo(0,0)});
+
+const b64=s=>btoa(String.fromCharCode(...new TextEncoder().encode(s))),un64=s=>new TextDecoder().decode(Uint8Array.from(atob(s),c=>c.charCodeAt(0)));
+const twice=(b,t)=>{if(b.dataset.sure)return true;b.dataset.sure=1;const o=b.textContent;b.textContent=t;setTimeout(()=>{if(b.isConnected){delete b.dataset.sure;b.textContent=o}},3500);return false};
+const A={
+tap:()=>{if(Date.now()-sw<500)return;tap();beat()},fwd:()=>{move(1);beat()},prev:()=>{move(-1);beat()},auto:()=>{if(C.auto){stopA();paint()}else startA()},
+star:b=>{const x=W[b.dataset.i],on=!S.star[x.w];if(on)S.star[x.w]=1;else delete S.star[x.w];save();if(Object.keys(S.star).length>=8)egg('eight');if(b.closest('.cbar'))paint();else app.querySelectorAll(`[data-a=star][data-i="${x.i}"]`).forEach(e=>e.setAttribute('aria-pressed',on))},
+hard:()=>{const x=W[C.list[C.at]];setBad(x,!isBad(x));paint()},known:()=>{const x=W[C.list[C.at]];setKnown(x,!S.known[x.w]);paint()},
+dot:b=>{const x=W[b.dataset.i],t=stOf(x);if(!t)setBad(x,true);else if(t==='bad')setKnown(x,true);else setKnown(x,false);b.outerHTML=dot(x);app.querySelector(`.dot[data-i="${x.i}"]`)?.focus({preventScroll:true})},
+ship:()=>leave('treasure'),tip:()=>{S.tip=1;save();draw()},pir:()=>{S.pir=S.pir?0:1;save();draw()},fs:()=>{S.c.fs=(S.c.fs+1)%3;save();draw();app.querySelector('[data-a=fs]')?.focus({preventScroll:true})},
+okd:b=>{setKnown(W[b.dataset.i],true);const y=scrollY;draw();scrollTo(0,y)},
+deck:b=>{if(b.dataset.d!==S.c.d){delete S.c.pos[b.dataset.d];delete S.c.lp[b.dataset.d]}S.c.d=b.dataset.d;C.stale=true;save();route()[0]==='cards'?draw():leave('cards')},
+set:b=>{S.c[b.dataset.k]=b.dataset.v;if(b.dataset.k==='view'){stopA();window.scrollTo(0,0)}C.open=false;C.peek=new Set;save();draw();beat();app.querySelector(`[data-k="${b.dataset.k}"][data-v="${b.dataset.v}"]`)?.focus({preventScroll:true})},
+mix:()=>{const w=W[C.list[C.at]]?.w;S.c.mix=S.c.mix?0:1+(Math.random()*2e9|0);delete S.c.lp[S.c.d];if(S.c.mix)delete S.c.pos[S.c.d];else if(w)S.c.pos[S.c.d]=w;C.stale=true;save();draw()},snd:()=>{S.c.snd=S.c.snd?0:1;save();paint()},
+peek:b=>{const i=+b.dataset.i,li=b.closest('li');if(S.c.dir==='both'){see(W[i]);return say(W[i])}if(C.peek.has(i))C.peek.delete(i);else{C.peek.add(i);see(W[i]);if(S.c.snd)say(W[i])}li.outerHTML=rowH(W[i],+li.dataset.n);app.querySelector(`.cell[data-i="${i}"]`)?.focus({preventScroll:true})},
+cover:()=>{C.peek=C.peek.size?new Set:new Set(C.list);paint()},
+say:b=>say(W[b.dataset.i]),slow:b=>say(W[b.dataset.i],.55),
+home:()=>leave('map'),goexam:()=>leave('exam'),goreview:()=>leave('review'),level:b=>leave('level-'+b.dataset.l),
+step:b=>doStep(LV[b.dataset.l-1],+b.dataset.s),review:()=>doReview(shuf(due()),'複習'),missed:()=>doReview(missed(),'錯題'),exam:b=>doExam(+b.dataset.t,+b.dataset.n),
+flip:()=>{Q.show=true;draw()},
+card:b=>{const c=cur();if(+b.dataset.v){if(!Q.res.some(r=>r[0]===c.i))Q.res.push([c.i,true])}else{setBad(W[c.i],true);Q.items.push({i:c.i})}step()},
+opt:b=>{const i=+b.dataset.i,c=cur();if(Q.ans)return;if(c.t>4){Q.sel=i;draw();say(W[i])}else answer(i===c.i,i)},
+confirm:()=>{if(Q.sel!==null)answer(Q.sel===cur().i,Q.sel)},dunno:()=>answer(false,''),next:()=>step(),
+quit:b=>{if(Q.res.length&&!twice(b,'確定離開？'))return;leave(Q.l?'level-'+Q.l:Q.kind==='exam'?'exam':'review')},
+more:()=>{shown+=100;$('#wlist').innerHTML=wlist()},
+copy:async()=>{const c=b64(JSON.stringify(S)),t=$('#ecode');t.value=c;try{await navigator.clipboard.writeText(c);$('#cmsg').textContent='複製好了，貼到記事本或傳給自己。'}catch{t.select();$('#cmsg').textContent='請長按上面的文字自己複製。'}},
+paste:()=>{try{const d=JSON.parse(un64($('#ecode').value.trim()));if(d.v!==1||typeof d.w!=='object'||typeof d.lv!=='object')throw 0;adopt(d);C.stale=true;save();draw();$('#cmsg').textContent='進度還原好了。'}catch{$('#cmsg').textContent='這串碼讀不出來，請確認有整段貼上。'}},
+reset:b=>{if(!twice(b,'再按一次就全部清掉'))return;S=fresh();C.stale=true;save();draw();window.scrollTo(0,0)}};
+app.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b&&!b.disabled)A[b.dataset.a](b)});
+app.addEventListener('submit',e=>{e.preventDefault();submitSpell()});
+app.addEventListener('input',e=>{const t=e.target;if(t.id==='sp')typed=t.value;if(t.id==='fq'){F.q=t.value;const v=t.value.trim().toLowerCase();if(/^(ateez|atiny|에이티즈|에이티니)$/.test(v))egg('name');if(v==='1024')egg('debut');if(v==='1117')egg('fan');shown=100;$('#wlist').innerHTML=wlist()}});
+app.addEventListener('change',e=>{const t=e.target;if(t.id==='ft'||t.id==='fs'){F[t.id[1]]=t.value;shown=100;$('#wlist').innerHTML=wlist()}if(t.id==='edate'){S.date=t.value;save();const y=scrollY;draw();scrollTo(0,y)}if(t.id==='cd'){S.c.d=t.value;C.stale=true;save();draw();beat()}if(t.id==='csec'){S.c.sec=+t.value;save();beat()}if(t.id==='erate'){S.rate=+t.value;save()}});
+addEventListener('keydown',e=>{if(!Q&&route()[0]==='cards'&&S.c.view==='card'&&C.list.length&&!/SELECT|INPUT|TEXTAREA/.test(e.target.tagName)&&!e.metaKey&&!e.ctrlKey&&!e.altKey){if(e.key==='ArrowRight'||e.key==='ArrowLeft'){move(e.key==='ArrowRight'?1:-1);beat();e.preventDefault()}else if(e.key===' '&&e.target.tagName!=='BUTTON'){tap();beat();e.preventDefault()}return}if(!Q||Q.done||e.target.id==='sp'||e.metaKey||e.ctrlKey||e.altKey)return;if(/^[1-4]$/.test(e.key)&&cur().o&&!Q.ans){app.querySelectorAll('.opts button')[e.key-1]?.click();e.preventDefault()}else if(e.key===' '&&(cur().t===3||cur().t===4||Q.kind==='cards')&&e.target.tagName!=='BUTTON'){say(W[cur().i]);e.preventDefault()}else if(e.key==='Enter'&&e.target.tagName!=='BUTTON'){(app.querySelector('[data-a=next],[data-a=confirm],[data-a=flip]'))?.click()}});
+
+const boot=d=>{load();if(d&&d.S){if(!keep)S=d.S;if(d.Q&&!d.Q.done){Q=d.Q;typed=d.typed||''}if(d.F)F=d.F}draw()};
+if(!framed){navigator.storage?.persist?.().catch(()=>{});if(location.protocol==='https:')navigator.serviceWorker?.register('sw.js').catch(()=>{})}
+window.claude?.hot?.snapshot?.(()=>({S,Q,typed,F}));
+window.claude?.hot?.ready?window.claude.hot.ready(boot):boot(window.claude?.hot?.data);
+}
+</script>
+</body>
+</html>
