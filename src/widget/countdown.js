@@ -2,12 +2,9 @@
 // Exam / deadline countdowns from the iPhone calendar (CalendarEvent.between).
 
 const T = require('../lib/time');
+const { isExam, PAPER_RE } = require('./exam-title');
 
-const EXAM_RE = /考試|期中|期末|小考|段考|測驗|隨堂考|上機考|實作考|補考|^考\s*\S|\S考$|\b(?:quiz|exam|midterm|final)s?\b/i;
 const DEADLINE_RE = /截止|繳交|報名|\b(?:deadline|due)\b/i;
-// "期末考閱卷": looking at marked papers. Worth a countdown, but it is not an exam.
-const NOT_EXAM_RE = /範圍|考古題|考慮|考完|考前|考後|備考|思考|聚餐|停考|停止|停課|取消|報告|專題|project|補考申請|說明會|講解|檢討|參考|考(?:試)?週|\bfinals\b/i;
-const REVIEW_RE = /閱卷|看考卷|看卷|領考卷|發考卷|考卷檢討|成績(?:公布|公告|查詢)/;
 const UNCERTAIN_RE = /^\s*留意公告\s*[:：]\s*/;
 // Holiday / birthday calendars are skipped entirely.
 const SKIP_CALENDAR_RE = /節日|假日|節慶|holiday|birthday|生日/i;
@@ -17,11 +14,11 @@ function classifyTitle(title) {
   const uncertain = UNCERTAIN_RE.test(raw);
   const display = raw.replace(UNCERTAIN_RE, '').trim();
   let kind = null;
-  if (REVIEW_RE.test(display)) kind = 'review';
-  else if (EXAM_RE.test(display) && !NOT_EXAM_RE.test(display)) kind = 'exam';
-  // 期末報告, 期末專題: worth counting down to, but nothing to sit an exam for.
-  else if ((/期中|期末|midterm|\bfinal\b/i.test(display) && /報告|專題|project/i.test(display)) || /\S\s(?:分組|口頭|書面|上台)?報告$/.test(display)) kind = 'review';
-  else if (DEADLINE_RE.test(display)) kind = 'deadline';
+  if (isExam(display)) kind = 'exam';
+  // "期末成績確認／作業補交截止" has a last day, whatever it is about.
+  else if (DEADLINE_RE.test(display) && !/閱卷|查閱/.test(display)) kind = 'deadline';
+  // Marked papers and results; 期末報告, 期末專題: worth counting down to, but nothing to sit an exam for.
+  else if (PAPER_RE.test(display) || (/期中|期末|midterm|\bfinal\b/i.test(display) && /報告|專題|project/i.test(display)) || /\S\s(?:分組|口頭|書面|上台)?報告$/.test(display)) kind = 'review';
   return { kind, uncertain, display };
 }
 
@@ -31,7 +28,7 @@ function isSkippedCalendar(name) {
 
 // Raw event: { title, start, end, allDay, location?, notes?, calendar? } (Date or string times)
 function normalizeEvent(ev) {
-  const start = T.parseTime(ev.start);
+  let start = T.parseTime(ev.start);
   if (!start) return null;
   const allDay = !!ev.allDay;
   let end = T.parseTime(ev.end) || start;
@@ -42,6 +39,8 @@ function normalizeEvent(ev) {
   if (allDay && T.parts(end).minutes === 0 && T.parts(end).ss === 0 && lastKey > startKey) lastKey = T.addDays(lastKey, -1);
   if (allDay) end = T.at(T.addDays(lastKey, 1));
   const c = classifyTitle(ev.title);
+  // "作業截止 23:00–23:59": the block ends when it is due. Any other end could just be the usual hour.
+  if (c.kind === 'deadline' && !allDay && end > start && end - start <= 2 * 3600000 && /:59$/.test(T.hm(end)) && T.dateKey(end) === startKey) start = end;
   return {
     title: String(ev.title || ''),
     display: c.display,
@@ -110,10 +109,8 @@ function examsInWeek(items, key) {
 }
 
 module.exports = {
-  EXAM_RE,
   examOver,
   DEADLINE_RE,
-  REVIEW_RE,
   classifyTitle,
   isSkippedCalendar,
   normalizeEvent,

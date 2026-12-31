@@ -14,12 +14,26 @@ function sameDayInTaipei(d) {
   return new Date(T.at(key, '00:00').getTime() + (d.getTime() - midnight.getTime()));
 }
 
+const NET_MS = 18000; // all downloads of one widget run together; iOS ends a run that takes much longer
+
 function createScriptableAdapter(sc) {
+  const inWidget = !!(sc.config && sc.config.runsInWidget);
+  // These answer in well under a second, but in the app the first one waits for a permission question.
+  const CALL_MS = inWidget ? 4000 : 120000;
+  const startedAt = Date.now();
+  // Seconds a download may take: what was asked for, or what is left of this run.
+  const allowed = (seconds) => {
+    if (!inWidget) return seconds;
+    const left = Math.floor((startedAt + NET_MS - Date.now()) / 1000);
+    if (left < 1) throw new Error('這次更新的時間用完了');
+    return Math.min(seconds, left);
+  };
   const fm = sc.FileManager.local();
   const dir = fm.joinPath(fm.libraryDirectory(), 'nsysu-hud-cache');
   if (!fm.fileExists(dir)) fm.createDirectory(dir, true);
   const artDir = fm.joinPath(dir, 'art');
-  // Gives up after `ms`, so one system call that never answers can't hold everything up.
+  // Gives up after `ms`: an awaited system call that never answers would hold everything up until iOS
+  // ends the run, and the widget stays blank.
   const within = (promise, ms, what) => (!sc.Timer ? promise : new Promise((resolve, reject) => {
     const timer = sc.Timer.schedule(ms, false, () => reject(new Error(`${what}太久沒有回應`)));
     const done = (fn) => (v) => { timer.invalidate(); fn(v); };
@@ -32,9 +46,9 @@ function createScriptableAdapter(sc) {
 
     async fetch(url, opts = {}) {
       const req = new sc.Request(url);
-      req.timeoutInterval = opts.timeout || 12;
+      req.timeoutInterval = allowed(opts.timeout || 12);
       req.headers = { Accept: 'application/json, text/plain, */*', ...(opts.headers || {}) };
-      const body = await req.loadString();
+      const body = await within(req.loadString(), (req.timeoutInterval + 1) * 1000, '網站'); // a slow trickle never trips timeoutInterval
       return { status: req.response ? req.response.statusCode : 200, body };
     },
 
@@ -57,9 +71,9 @@ function createScriptableAdapter(sc) {
     },
 
     async calendarEvents(start, end) {
-      const calendars = (await sc.Calendar.forEvents()).filter((c) => !isSkippedCalendar(c.title));
+      const calendars = (await within(sc.Calendar.forEvents(), CALL_MS, '行事曆')).filter((c) => !isSkippedCalendar(c.title));
       if (!calendars.length) return [];
-      const events = await sc.CalendarEvent.between(start, end, calendars);
+      const events = await within(sc.CalendarEvent.between(start, end, calendars), CALL_MS, '行事曆');
       return events.map((e) => ({
         title: e.title,
         start: e.isAllDay ? sameDayInTaipei(e.startDate) : e.startDate,
@@ -77,8 +91,8 @@ function createScriptableAdapter(sc) {
       if (!fm.fileExists(p)) {
         if (opts.cachedOnly) return null;
         const req = new sc.Request(url);
-        req.timeoutInterval = opts.timeout || 12;
-        const data = await req.load();
+        req.timeoutInterval = allowed(opts.timeout || 12);
+        const data = await within(req.load(), (req.timeoutInterval + 1) * 1000, '圖片');
         if (!req.response || req.response.statusCode !== 200) throw new Error(`HTTP ${req.response ? req.response.statusCode : '?'}`);
         if (!fm.fileExists(artDir)) fm.createDirectory(artDir, true);
         fm.write(p, data);
@@ -116,13 +130,13 @@ function createScriptableAdapter(sc) {
 
     // Unfinished iPhone reminders due from a month ago until the end of tomorrow.
     async reminders(from, to) {
-      const list = await sc.Reminder.incompleteDueBetween(from, to);
+      const list = await within(sc.Reminder.incompleteDueBetween(from, to), CALL_MS, '提醒事項');
       return list.map((r) => ({ id: r.identifier, title: r.title, due: r.dueDateIncludesTime ? r.dueDate : sameDayInTaipei(r.dueDate), hasTime: r.dueDateIncludesTime, list: r.calendar ? r.calendar.title : null }));
     },
 
     // done = true ticks a reminder off, false brings it back.
     async completeReminder(id, from, to, done = true) {
-      const list = done ? await sc.Reminder.incompleteDueBetween(from, to) : await sc.Reminder.completedDueBetween(from, to);
+      const list = await within(done ? sc.Reminder.incompleteDueBetween(from, to) : sc.Reminder.completedDueBetween(from, to), CALL_MS, '提醒事項');
       const r = list.find((x) => x.identifier === id);
       if (!r) return false;
       r.isCompleted = done;
@@ -147,11 +161,11 @@ function createScriptableAdapter(sc) {
     },
 
     async pendingIds(prefix) {
-      return (await sc.Notification.allPending()).map((n) => String(n.identifier)).filter((id) => id.startsWith(prefix));
+      return (await within(sc.Notification.allPending(), CALL_MS, '通知')).map((n) => String(n.identifier)).filter((id) => id.startsWith(prefix));
     },
 
     async cancelNotifications(ids) {
-      await sc.Notification.removePending(ids);
+      await within(sc.Notification.removePending(ids), CALL_MS, '通知');
     },
 
     // iOS asks for permission when the first notification is scheduled, and only inside the app.
@@ -174,11 +188,11 @@ function createScriptableAdapter(sc) {
       if (n.url) note.openURL = n.url;
       if (n.sound) note.sound = n.sound; // silent without it: a phone in a pocket wouldn't even buzz
       note.setTriggerDate(n.at);
-      await note.schedule();
+      await within(note.schedule(), CALL_MS, '通知');
     },
 
     async cancelNotification(id) {
-      await sc.Notification.removePending([id]);
+      await within(sc.Notification.removePending([id]), CALL_MS, '通知');
     },
 
     log(msg) {

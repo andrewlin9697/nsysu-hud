@@ -114,14 +114,13 @@ test('iPhone reminders: overdue and due by tomorrow only; a finished one disappe
   assert.ok(!shown(done).includes('繳宿舍費'));
 });
 
-test('an overdue reminder says so, takes the big spot for one day only, and stays in the list', () => {
-  const at = (when) => focus(when, [], { reminders: [{ id: 'x', title: '交作業', due: '2026-10-23T23:59:00+08:00', hasTime: true }] });
-  const sat = at('2026-10-24 09:00');
-  assert.deepEqual([sat.hero.big, sat.hero.when, sat.hero.progressLabel, sat.hero.target], ['過期', '10/23 到期', '已過期', null]);
-  const sun = at('2026-10-25 15:00');
-  assert.notEqual(sun.hero.name, '交作業');
-  const row = sun.items.find((i) => i.title === '交作業');
-  assert.deepEqual([row.when, row.note, row.color, row.overdue, row.canDone], ['已過期', '10/23 到期', 'red', true, true]);
+test('overdue reminders never show by themselves: only in their own list, newest first', () => {
+  const rem = [{ id: 'x', title: '交作業', due: '2026-10-23T23:59:00+08:00', hasTime: true }, { id: 'y', title: '還書', due: '2026-10-20T00:00:00+08:00', hasTime: false }];
+  const f = focus('2026-10-24 09:00', [], { reminders: rem });
+  assert.ok(!shown(f).includes('交作業') && !shown(f).includes('還書'));
+  assert.deepEqual(f.overdue.map((i) => [i.title, i.note, i.canDone]), [['交作業', '10/23 到期', true], ['還書', '10/20 到期', true]]);
+  assert.ok(shown(focus('2026-10-23 20:00', [], { reminders: rem })).includes('交作業')); // not due yet
+  assert.deepEqual(focus('2026-10-24 09:00', [], { reminders: rem, state: { done: { 'rem:x': '2026-10-24T00:59:00Z' } } }).overdue.map((i) => i.title), ['還書']);
 });
 
 test('a reminder with a time takes the big spot in its last hour; due today without a time reads 今天到期', () => {

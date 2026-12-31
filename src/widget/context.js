@@ -16,7 +16,7 @@ const N = require('./notice-view');
 const Q = require('./air');
 const D = require('./market');
 const { buildFocus, describe } = require('./focus');
-const { leaveInfo } = require('./leave');
+const { leaveInfo, takesOver } = require('./leave');
 const { ticketInfo } = require('./ticket');
 const { gameView } = require('./game');
 const { sunsetInfo } = require('./sunset');
@@ -134,6 +134,9 @@ function buildContext(now, cfg, data = {}) {
   const status = S.classStatus(now, courses, sem);
 
   const calendar = data.calendar || {};
+  // Today's exams, finished ones too: nobody is "上課中" in a slot where the final was.
+  const sat = safe(() => (calendar.events || []).filter((e) => e && !C.isSkippedCalendar(e.calendar)).map(C.normalizeEvent).filter((e) => e && e.kind === 'exam' && e.startKey === today).map((e) => ({ e, d: describe(e, courses) })), []);
+  for (const k of ['current', 'nextToday']) if (status[k] && sat.some((x) => takesOver(x, status[k]))) status[k] = null;
   const items = safe(() => C.countdownItems(Array.isArray(calendar.events) ? calendar.events : [], now), []);
   const alerts = C.examAlerts(items, now);
 
@@ -188,6 +191,7 @@ function buildContext(now, cfg, data = {}) {
       reminders: safe(() => G.dueReminders(data.reminders, now), []),
     },
     tomorrowBlocks,
+    sat,
     term: safe(() => termProgress(today, sem), null),
     done: (data.state && data.state.done) || {},
     settings: (data.state && data.state.settings) || {},

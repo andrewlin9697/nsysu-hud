@@ -68,7 +68,8 @@ test('重點 lists everything the widget knows, once, in the right group and by 
     const ctx = await contextAt(at, {});
     const m = appModel(ctx, {});
     const ids = m.main.groups.flatMap((g) => g.items.map((i) => i.id));
-    assert.deepEqual([...ids].sort(), ctx.focus.items.map((i) => i.id).sort(), at);
+    assert.deepEqual([...ids].sort(), [...ctx.focus.items, ...ctx.focus.overdue].map((i) => i.id).sort(), at);
+    assert.deepEqual(m.main.groups.find((g) => g.key === 'late').items.map((i) => i.id), ctx.focus.overdue.map((i) => i.id));
     assert.equal(new Set(ids).size, ids.length);
     assert.ok(m.main.groups[0].items.every((i) => ctx.focus.items.find((x) => x.id === i.id).days <= 0));
     assert.ok(m.main.groups[1].items.every((i) => ctx.focus.items.find((x) => x.id === i.id).days === 1));

@@ -34,6 +34,14 @@ function walkMinutes(building, dorm, campus, settings) {
   return Number.isFinite(n) ? n : null;
 }
 
+// Does an exam ({ e, d: describe(e) }) take the place of a class? When both start together, or when it is
+// that course's own midterm or final: 計概 期末考 at 09:45 means no class at 09:10. A quiz in the
+// middle of a class doesn't change when that class begins.
+function takesOver({ e, d }, b) {
+  if (e.kind !== 'exam' || e.allDay || e.uncertain || e.start >= b.endAt || e.end <= b.startAt) return false;
+  return e.start <= T.addMinutes(b.startAt, 10) || (/期[中末]|midterm|final/i.test(e.title) && !!d.course && d.course.id === b.course.id);
+}
+
 /**
  * Every walk from the dorm in the next `days` days, soonest first:
  * [{ id, kind: 'class' | 'exam', key, title, room, usualRoom, start: '09:10', startAt, at, minutes, to: { id, name }, from: dorm }]
@@ -50,8 +58,7 @@ function departures(ctx, exams, days = 7) {
     const sit = exams.filter(({ e }) => !e.allDay && !e.uncertain && e.startKey === key);
     const list = S.blocksForDate(key, ctx.courses, ctx.cfg.semester || {})
       .map((b) => ({ kind: 'class', title: b.course.short || b.course.name, room: b.course.room, start: b.start, startAt: T.at(key, b.startMin), endAt: T.at(key, b.endMin), course: b.course }))
-      // A quiz in the middle of a class doesn't change when that class begins.
-      .filter((b) => !sit.some(({ e }) => e.start <= T.addMinutes(b.startAt, 10) && e.end > b.startAt))
+      .filter((b) => !sit.some((x) => takesOver(x, b)))
       .concat(sit.map(({ e, d }) => ({ kind: 'exam', title: d.title, room: d.place, usualRoom: d.usualRoom, start: T.hm(e.start), startAt: e.start, endAt: e.end, course: d.course })))
       .sort((a, b) => a.startAt - b.startAt);
     let busyUntil = null;
@@ -75,4 +82,4 @@ function leaveInfo(ctx, exams) {
   return { ...next, late: ctx.now >= next.at, active: ctx.now >= T.addMinutes(next.at, -SHOW_BEFORE_MIN) };
 }
 
-module.exports = { buildingOf, dormOf, walkMinutes, departures, leaveInfo, SHOW_BEFORE_MIN };
+module.exports = { buildingOf, dormOf, walkMinutes, takesOver, departures, leaveInfo, SHOW_BEFORE_MIN };

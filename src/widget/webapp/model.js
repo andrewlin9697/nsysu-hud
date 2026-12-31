@@ -92,11 +92,11 @@ const notesOf = (e) => (e && e.notes ? String(e.notes).slice(0, 1500) : null);
 
 function itemOf(i, ctx, raw) {
   const e = raw.get(i.id);
-  const group = i.days <= 0 ? 'today' : i.days === 1 ? 'tomorrow' : 'later';
+  const group = i.overdue ? 'late' : i.days <= 0 ? 'today' : i.days === 1 ? 'tomorrow' : 'later';
   const usual = i.note === '平常教室';
   const running = i.until && i.until !== '現在';
   let main = i.time || '全天';
-  if (i.overdue) main = '過期';
+  if (i.overdue) main = String(i.note || '').replace(/ 到期$/, '') || '過期';
   else if (i.until) main = i.until;
   else if (group === 'later') main = `${i.tentative ? '約 ' : ''}${i.days} 天`;
   else if (i.tentative) main = '未定';
@@ -106,12 +106,12 @@ function itemOf(i, ctx, raw) {
   const when = group === 'later' && !running ? `${date}${i.time || ''}` : null;
   return {
     id: i.id, kind: i.kind, icon: iconOf(i.kind), tone: toneOf(i.color), title: i.title || '沒有標題', group,
-    sub: join([when, i.place, usual ? '平常教室' : i.note, i.tentative && group !== 'later' ? '日期還沒確定' : null]),
+    sub: join([when, i.place, usual ? '平常教室' : i.overdue ? null : i.note, i.tentative && group !== 'later' ? '日期還沒確定' : null]),
     main, at: !i.overdue && !i.tentative && i.time && i.at > ctx.now && i.at - ctx.now < 24 * 3600000 ? ms(i.at) : null,
     tick: !!i.canDone, url: isWeb(i.url), go: i.tab === 'class' ? 'class' : i.tab === 'stocks' ? 'stocks' : null,
     course: i.kind === 'class' ? i.id.split(':').slice(2).join(':') : null,
     rows: [
-      ['時間', e ? rangeOf(e) : running ? i.until : `${date}${i.time || ''}`],
+      ['時間', e ? rangeOf(e) : running ? i.until : i.overdue ? null : `${date}${i.time || ''}`],
       ['地點', placeText(i.place, i.note)],
       ['補充', usual ? null : i.note],
       ['行事曆', e && e.calendar],
@@ -141,8 +141,8 @@ function heroModel(ctx, raw) {
 
 function todayModel(ctx) {
   const raw = entries(ctx);
-  const all = ctx.focus.items.map((i) => ({ i, m: itemOf(i, ctx, raw) }));
-  const by = (g) => all.filter((o) => o.m.group === g).sort((a, b) => (b.i.late || 0) - (a.i.late || 0) || a.i.at - b.i.at).slice(0, 60).map((o) => o.m);
+  const all = [...ctx.focus.items, ...(ctx.focus.overdue || [])].map((i) => ({ i, m: itemOf(i, ctx, raw) }));
+  const by = (g) => all.filter((o) => o.m.group === g).sort((a, b) => (a.i.late || 0) - (b.i.late || 0) || a.i.at - b.i.at).slice(0, 60).map((o) => o.m);
   const w = ctx.focus.weather;
   return {
     hero: heroModel(ctx, raw),
@@ -153,6 +153,7 @@ function todayModel(ctx) {
       { key: 'today', name: '今天', date: T.mdw(ctx.today), items: by('today') },
       { key: 'tomorrow', name: '明天', date: T.mdw(ctx.tomorrow), items: by('tomorrow') },
       { key: 'later', name: '接下來', date: null, items: by('later') },
+      { key: 'late', name: '過期', date: null, items: by('late') },
     ],
   };
 }

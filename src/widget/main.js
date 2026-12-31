@@ -404,8 +404,7 @@ async function run(opts = {}) {
     }
     const said = !inWidget && [args.shortcutParameter, ...(Array.isArray(args.plainTexts) ? args.plainTexts : [])].find((x) => typeof x === 'string' && x.trim());
     if (said) return await runShortcut(sc, adapter, said, config);
-    const applyAll = async (s) => {
-      await settleGame(adapter, s);
+    const notifyAll = async (s) => {
       await applyNotification(adapter, s.ctx);
       await applyReminders(adapter, s.ctx, linkMaker(sc));
       await sendCloseCard(adapter, s.ctx, linkMaker(sc));
@@ -415,7 +414,7 @@ async function run(opts = {}) {
     let state = await load(adapter, inWidget ? { quick: true, cacheOnly: !!readState(adapter).tappedAt } : { cacheOnly: true });
 
     if (inWidget) {
-      await applyAll(state);
+      await settleGame(adapter, state);
       const family = familyOf(config);
       let style = null;
       if (family === 'large') {
@@ -427,6 +426,7 @@ async function run(opts = {}) {
       } else {
         sc.Script.setWidget(drawOther(sc, adapter, state.ctx, family, args.widgetParameter));
       }
+      await notifyAll(state); // after the picture, so trouble with notifications can't cost the widget
       sc.Script.complete();
       return { mode: state.ctx.mode.mode, family, style };
     }
@@ -532,8 +532,9 @@ async function run(opts = {}) {
     }
     try {
       state = await load(adapter, { forceRefresh: true });
+      await settleGame(adapter, state);
       app.render();
-      await applyAll(state);
+      await notifyAll(state);
       if (await firstRunPermissions(adapter, state)) await save({});
     } catch (e) {
       if (adapter.log) adapter.log(`更新資料時出錯：${e.message}`);
