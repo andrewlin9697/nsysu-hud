@@ -85,7 +85,8 @@ function heroPanel(ui, w, f, env, s) {
     ui.text(q, h.verb, 12, c(look.sec), { weight: 'medium' });
   };
   const title = (row, size, room, weight) => {
-    const name = brief(h.title, room / size, courses, weight);
+    // The picture says which day it is already.
+    const name = brief(h.rest && h.name.includes(s.words) ? '好好過年' : h.title, room / size, courses, weight);
     ui.text(estimate(name, size, weight) > room ? ui.row(row, { w: room }) : row, name, size, c(look.fg), { weight, scale: 0.6 });
   };
   if (!strong && one >= 72) {

@@ -53,7 +53,13 @@ test('reminder for the next 07:30: schedule when rain, cancel when dry', () => {
   const rainToday = wx('2026-10-22', { rain: { '2026-10-22': { from: 16, to: 16, pop: 60, mm: 0.2 } } });
   assert.equal(W.notificationPlan(rainToday, tp('2026-10-22 01:00')).at.toISOString(), tp('2026-10-22 07:30').toISOString());
   const dry = wx('2026-10-22', { rain: {} });
-  assert.deepEqual(W.notificationPlan(dry, tp('2026-10-22 21:00')), { action: 'cancel', id: 'nsysu-hud-umbrella' });
+  assert.deepEqual(W.notificationPlan(dry, tp('2026-10-22 21:00')), { action: 'cancel', id: 'nsysu-hud-umbrella', dayWord: '明天' });
+  // The line under the forecast says when it really rings.
+  assert.equal(W.umbrellaNote(plan), '明天 07:30 會提醒你帶傘');
+  assert.equal(W.umbrellaNote(W.notificationPlan(rainTomorrow, tp('2026-10-22 21:00'), () => '09:30')), '明天 09:30 會提醒你帶傘');
+  assert.equal(W.umbrellaNote(W.notificationPlan(dry, tp('2026-10-22 21:00'))), '明天不用帶傘，不會提醒');
+  assert.equal(W.umbrellaNote(W.notificationPlan(rainTomorrow, tp('2026-10-22 21:00'), () => null)), '明天沒有行程，下雨也不吵你');
+  assert.equal(W.umbrellaNote(null), null);
 });
 
 test('sunshine window prefers free time with UV 3–7', () => {

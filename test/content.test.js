@@ -60,7 +60,7 @@ test('timed things go by the clock; what is going on says until when', () => {
   const paper = ev('計概 期末考卷查閱', '2026-12-31 15:00', '2026-12-31 16:00', '電資大樓 EC7018');
   assert.deepEqual(heroAt('2026-12-31 14:30', [paper]), ['今天行程', '計概 期末考卷查閱', '15:00']);
   assert.deepEqual(heroAt('2026-12-31 15:20', [paper]), ['進行中', '計概 期末考卷查閱', '16:00']);
-  assert.deepEqual(heroAt('2026-12-31 16:01', [paper]), ['寒假還有', '今天沒事', '53']);
+  assert.deepEqual(heroAt('2026-12-31 16:01', [paper]), ['寒假還有', '做點喜歡的事', '53']);
   const day = planAt('2026-12-24 12:30', [ev('數位系統設計 期末考閱卷', '2026-12-24 14:00', '2026-12-24 15:00'), ev('寄包裹', '2026-12-24 16:00', '2026-12-24 16:30'), ev('去書店', '2026-12-24 17:00', '2026-12-24 18:00')]).ctx.focus;
   assert.deepEqual([day.hero.title, ...day.items.filter((i) => i.days === 0 && i.time).map((i) => i.title)], ['數位系統設計 期末考閱卷', '寄包裹', '去書店']);
 });

@@ -36,10 +36,17 @@ const toneOf = (color) => (['red', 'orange', 'blue', 'gray'].includes(color) ? c
 // ---------------------------------------------------------------- today's style and its picture
 
 // How a style's picture sits behind the big card: turn = upside down (the star of 星球軌道 goes to the
-// top right), pixel = keep hard edges, y / zoom = which part is shown, fit = smaller, so that the lettering in
-// the festival pictures stays above the big number.
+// top right), pixel = keep hard edges, x = which part of it across (%), up = moved up by so many points,
+// fit = smaller, so that the lettering in the festival pictures stays above the big number.
 const FEST = { fit: true };
-const SET = { orbit: { turn: true }, rpg: { pixel: true, y: 60 }, neon: { zoom: 2.7, y: 100 }, xmas: FEST, fire: FEST, spring: FEST, school: FEST };
+const SET = { orbit: { turn: true }, rpg: { pixel: true, x: 100, up: 56 }, xmas: FEST, fire: FEST, spring: FEST, school: FEST };
+// 雨夜霓虹: so large that the one with the umbrella walks on the right, between the title and the number.
+// Two are mirrored, or their signs, empty here, would hang behind the title.
+const WALK = {
+  'neon-alley-1.jpg': { tall: 1000, left: -150, up: 517 },
+  'neon-harbour-1.jpg': { tall: 1000, left: -205, up: 520, flip: true },
+  'neon-roof-1.jpg': { tall: 1000, left: -209, up: 545, flip: true },
+};
 
 // The variant counter isn't passed on by main.js, but rotation.js tells which tap gives this style.
 function dayOf(name, ctx) {
@@ -55,7 +62,7 @@ function artOf(name, ctx) {
   const files = safe(() => neededArt(ctx, { name, day: dayOf(name, ctx) }, 'main', { done: {} })) || [];
   const back = files.find((f) => /-(?:bg|sky)-/.test(f)) || files.find((f) => /\.jpg$/.test(f)) || null;
   const front = name === 'play' ? files.find((f) => f !== back && /\.jpg$/.test(f)) : name === 'rpg' ? files.find((f) => f !== back && /\.png$/.test(f)) : null;
-  return { back, front: front || null, ...(SET[name] || {}) };
+  return { back, front: front || null, ...(SET[name] || {}), ...(WALK[back] || {}) };
 }
 
 function styleModel(ctx, x) {
@@ -361,7 +368,6 @@ function weatherModel(ctx) {
   const a = ctx.airNow;
   const s = ctx.sun;
   const t = w.tomorrow;
-  const plan = w.notification;
   return {
     ok: w.ok, error: w.error ? String(w.error) : null, place: ctx.place && ctx.place.name ? ctx.place.name : '西子灣', here: !!(ctx.place && ctx.place.name),
     updated: w.fetchedAt ? `${T.dateKey(w.fetchedAt) === ctx.today ? '' : `${T.md(T.dateKey(w.fetchedAt))} `}${T.hm(w.fetchedAt)} 更新` : '', stale: !!w.stale,
@@ -371,7 +377,7 @@ function weatherModel(ctx) {
     sun: s ? { rise: T.hm(s.sunrise), set: T.hm(s.sunset), up: s.isUp, from: ms(s.sunrise), to: ms(s.sunset), next: s.next === 'sunset' ? '日落' : '日出', nextAt: ms(s.nextAt), cloud: s.cloud } : null,
     sunset: safe(() => sunsetModel(ctx)),
     days: safe(() => w.wx.days.filter((d) => d.key >= ctx.today).map((d) => ({ d: W.daySummary(w.wx, d.key), key: d.key })).filter(({ d }) => span(d)).slice(0, 6).map(({ d, key }) => ({ name: key === ctx.today ? '今天' : key === ctx.tomorrow ? '明天' : `週${T.weekdayName(key)}`, ...span(d), icon: d.symbol, pop: Math.round(d.popMax || 0) }))) || [],
-    plan: plan ? (plan.action === 'schedule' ? `${plan.dayWord} 07:30 會提醒你帶傘` : '明早不用帶傘，不會提醒') : null,
+    plan: W.umbrellaNote(w.notification),
   };
 }
 
@@ -397,7 +403,7 @@ function activityModel(ctx) {
     ok: !!a.feed, url: isWeb(a.booking), opening: o ? { name: o.name, at: ms(o.openAt), when: `${T.mdw(T.dateKey(o.openAt))}${T.hm(o.openAt)}`, slot: `${T.mdw(o.dateKey)}${o.start}` } : null,
     list: (a.upcoming || []).slice(0, 60).map((s) => {
       const opened = !s.openAt || s.openAt <= ctx.now;
-      return { name: s.name, no: !!s.declined, md: T.md(s.dateKey), wd: T.weekdayName(s.dateKey), time: `${s.start}${s.end ? `–${s.end}` : ''}`, place: s.location || '', clash: s.conflict || null, spots: opened ? A.spotsText(s) || null : null, full: s.avail === 0, few: s.avail != null && s.avail > 0 && s.avail <= 3, opens: opened ? null : `${T.mdw(T.dateKey(s.openAt))}${T.hm(s.openAt)} 開放預約` };
+      return { name: s.name, no: !!s.declined, key: s.dateKey, day: s.dateKey === ctx.today ? '今天' : s.dateKey === ctx.tomorrow ? '明天' : null, md: T.md(s.dateKey), wd: T.weekdayName(s.dateKey), start: s.start, end: s.end || '', place: s.location || '', clash: s.conflict || null, spots: opened ? A.spotsText(s) || null : null, full: s.avail === 0, few: s.avail != null && s.avail > 0 && s.avail <= 3, opens: opened ? null : `${T.mdw(T.dateKey(s.openAt))}${T.hm(s.openAt)} 開放預約` };
     }),
   };
 }
@@ -411,7 +417,7 @@ function bikeModel(live, now) {
     error: live && live.error ? String(live.error) : null, updated: at ? `${T.hm(at)} 更新` : '',
     list: list.slice().sort((a, b) => Number(!!b.favorite) - Number(!!a.favorite)).map((s) => {
       const upd = F.stationUpdatedAt(s, live);
-      return { name: F.shortStationName(s.name), star: !!s.favorite, bikes: num(s.bikes), docks: num(s.docks), total: num(s.total), stale: F.isStationStale(s, live, now), closed: s.status != null && s.status !== 1, time: upd ? T.hm(upd) : '' };
+      return { name: F.shortStationName(s.name), star: !!s.favorite, bikes: num(s.bikes), docks: num(s.docks), total: num(s.total), stale: F.isStationStale(s, live, now), closed: s.status != null && s.status !== 1, time: upd && !(at && T.hm(upd) === T.hm(at)) ? `${T.hm(upd)} 的資料` : '' }; // the page says when, once
     }),
   };
 }
@@ -433,7 +439,7 @@ function toolsModel(ctx, settings) {
 
 const SWITCHES = [
   ['leave', '該出門了', '每天第一堂或考試，算好走路時間'], ['sunset', '夕陽', '70 分以上，日落前 40 分鐘'], ['close', '收盤小卡', '收盤後第一次更新時傳一則'],
-  ['word', '天氣一句話', '前一晚 20:30，明天特別不一樣才傳'], ['select', '選課提醒', '開始前 10 分鐘、截止前 1 小時'],
+  ['word', '天氣一句話', '前一晚 20:30，會變天才說'], ['select', '選課、搶票、繳費', '開始前 10 分鐘，快截止時再一次'],
 ];
 
 function statusOf(ctx, last) {

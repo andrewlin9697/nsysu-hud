@@ -126,7 +126,7 @@ test('class and exam reminders are scheduled once and replaced when the calendar
   const first = await p.run('2026-12-21 08:00');
   const mine = (r) => r.record.scheduled.filter((n) => n.id.startsWith('nsysu-hud-r-'));
   assert.ok(mine(first).some((n) => n.title === '明天考：計算機程式 期末考' && n.at.getTime() === tp('2026-12-23 21:00').getTime()));
-  assert.ok(mine(first).every((n) => /^scriptable:|^https:\/\/selcrs\.nsysu\.edu\.tw\//.test(n.url)));
+  assert.ok(mine(first).every((n) => /^scriptable:|^https:\/\/(?:selcrs\.nsysu\.edu\.tw|irs\.thsrc\.com\.tw|tfstu\.nsysu\.edu\.tw)\//.test(n.url)));
   assert.equal(mine(await p.run('2026-12-21 08:15')).length, 0); // nothing changed
   events[0] = { ...events[0], start: tp('2026-12-23 14:10'), end: tp('2026-12-23 16:00') };
   await p.run('2026-12-21 08:30');

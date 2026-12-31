@@ -87,6 +87,7 @@ function createWebApp(deps) {
     undo: () => deps.undo(),
     clear: () => deps.clearDone(),
     style: () => deps.nextStyle(),
+    wear: (e) => deps.wearStyle(String(e.name)),
     act: (e) => (/^(?:study:(?:\d{1,3}|stop)|food:next)$/.test(e.id) ? deps.act(e.id) : null),
     flag: (e) => deps.toggleFlag(String(e.key)),
     save: (e) => deps.saveSettings(e.patch),

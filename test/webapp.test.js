@@ -414,3 +414,84 @@ test('main.js: the page opens, gets fresh data, and closes cleanly', async () =>
   assert.equal(record.table, undefined); // the old list was not needed
   assert.equal(record.completed, true);
 });
+
+// ---------------------------------------------------------------- movement
+
+test('a movement that is interrupted goes on from where it is, at the speed it has', () => {
+  let t = 0;
+  let next = null;
+  const win = { performance: { now: () => t }, requestAnimationFrame: (f) => { next = f; return 1; }, cancelAnimationFrame: () => { next = null; } };
+  const frames = (n) => { for (let i = 0; i < n && next; i++) { t += 1000 / 60; const f = next; next = null; f(t); } };
+  const { spring, still } = K.springs(win, false);
+  let y = 550;
+  const seen = [];
+  const set = (v) => { y = v; seen.push(v); };
+  assert.equal(still().speed, 0);
+  let stop = spring(550, 0, 0, set, null, { response: 0.42 }); // a sheet on its way up
+  frames(8);
+  const [at, speed] = [y, stop.speed];
+  assert.ok(at > 100 && at < 450 && speed < -1000, `${at} ${speed}`);
+  stop();
+  let closed = 0;
+  stop = spring(y, 550, stop.speed, set, () => { closed += 1; }, { response: 0.34 }); // closed again half way
+  frames(1);
+  assert.ok(y < at, 'it still rises a little before it turns round'); // no brick wall
+  assert.ok(Math.abs(y - at) < Math.abs(speed) / 60 + 1, `${at} → ${y}`);
+  frames(120);
+  assert.deepEqual([y, closed, stop.speed, next], [550, 1, 0, null]);
+  const steps = seen.slice(1).map((v, i) => Math.abs(v - seen[i]));
+  assert.ok(Math.max(...steps) < 60, `${Math.max(...steps)}`);
+  // Reduced motion: there at once, no frames.
+  let end = 0;
+  K.springs(win, true).spring(100, 0, 0, set, () => { end = 1; });
+  assert.deepEqual([y, end, next], [0, 1, null]);
+});
+
+test('活動: one card a day with the times on the left; what can’t be done is grey', () => {
+  const slot = (o) => ({ name: 'English Table', no: false, key: '2026-11-02', day: null, md: '11/2', wd: '一', start: '12:10', end: '12:55', place: '圖資 10 樓', clash: null, spots: null, full: false, few: false, opens: null, ...o });
+  const list = [slot({ key: '2026-11-01', day: '明天', md: '11/1', wd: '日', spots: '剩 2 位', few: true }), slot({ opens: '11/1（日）12:00 開放預約' }), slot({ start: '16:10', end: '16:55', clash: '普物' }), slot({ start: '17:00', end: '18:00', name: 'Job Talk', full: true, spots: '額滿' })];
+  const html = V.panels.acts({ activities: { ok: true, url: 'https://x.tw/', opening: null, list } }).map(([, x]) => x.html).join('');
+  const text = textOf(html).replace(/\s+/g, ' ');
+  assert.match(text, /明天 11\/1（日） .*剩 2 位.* 11\/2（一） 12:10 12:55 English Table 圖資 10 樓 11\/1（日）12:00 開放預約 16:10 16:55 English Table 圖資 10 樓 跟「普物」衝堂 17:00 18:00 Job Talk 圖資 10 樓 額滿/);
+  assert.equal(text.match(/11\/2（一）/g).length, 1); // said once, not on every line
+  assert.deepEqual(html.match(/--c:(#[0-9a-f]+)/g), ['--c:#30d158', '--c:#ff9f0a', '--c:#8e8e93', '--c:#8e8e93']);
+  assert.equal((html.match(/data-a="open"/g) || []).length, 4);
+  assert.match(textOf(V.panels.acts({ activities: { ok: true, url: null, opening: null, list: [] } }).map(([, x]) => x.html).join('')), /這兩週沒有場次/);
+});
+
+test('公告: new ones have their own heading; in a search they say so themselves', async () => {
+  const m = appModel(await contextAt('2026-10-23T10:35', {}), {});
+  const draw = (q) => textOf(V.panels.notices(m, ui({ q, hidden: false })).map(([, x]) => x.html).join(''));
+  const n = m.notices.list.filter((x) => x.fresh).length;
+  assert.ok(n > 0 && n < m.notices.list.length);
+  assert.match(draw(''), new RegExp(`新的\\s+${n} 則`));
+  assert.equal(draw('').match(/新的/g).length, 1);
+  const one = m.notices.list.find((x) => x.fresh);
+  assert.match(draw(one.full.slice(0, 6)), /找到的公告[\s\S]*新的/);
+  assert.match(draw('絕對找不到的字'), /找不到這個詞/);
+});
+
+test('settings: a tap on a style wears it today, whatever is on', async () => {
+  const { currentStyle, wearing } = require('../src/widget/large');
+  const { rotationOf } = require('../src/widget/rotation');
+  const { cleanState } = require('../src/widget/state');
+  for (const when of ['2026-10-23T10:35', '2026-10-23T02:00', '2026-10-23T12:58', '2026-12-25T10:00', '2027-01-02T10:00']) {
+    const ctx = await contextAt(when, {});
+    const s = cleanState({}, ctx.now);
+    for (const name of rotationOf(ctx.cfg.styles)) {
+      const p = wearing(ctx, s, name);
+      assert.ok(p, `${when} ${name}`);
+      assert.equal(currentStyle(ctx, { ...s, ...p }).name, name, when);
+    }
+    assert.equal(wearing(ctx, s, 'xx'), null);
+    assert.equal(wearing(ctx, { ...s, classicLarge: true }, 'orbit'), null);
+  }
+  const x = await launch({ tab: 'settings' });
+  await x.app.loaded;
+  const v = x.view();
+  v.tap({ a: 'wear', id: 'orbit' });
+  await until(() => x.deps.styleName() === 'orbit', 'worn');
+  await until(() => /換成「星球軌道」/.test(v.dom.document.getElementById('toast').firstElementChild.innerHTML), 'said so');
+  v.close();
+  await x.done;
+});

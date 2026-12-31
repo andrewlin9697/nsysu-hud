@@ -2,43 +2,8 @@
 // Draws the layout model with Scriptable's ListWidget. All Scriptable classes come in through `sc`
 // (the real globals on the phone, fakes in Node tests).
 
-// [light, dark] — iOS system colours
-const PALETTE = {
-  bg: ['#FFFFFF', '#1C1C1E'],
-  card: ['#F2F2F7', '#2C2C2E'],
-  alertCard: ['#FFECEB', '#3A1F1D'],
-  primary: ['#000000', '#FFFFFF'],
-  secondary: ['#3C3C43', '#EBEBF5', 0.6],
-  tertiary: ['#3C3C43', '#EBEBF5', 0.35],
-  gray: ['#8E8E93', '#8E8E93'],
-  red: ['#FF3B30', '#FF453A'],
-  orange: ['#FF9500', '#FF9F0A'],
-  yellow: ['#FFCC00', '#FFD60A'],
-  green: ['#34C759', '#30D158'],
-  blue: ['#007AFF', '#0A84FF'],
-  track: ['#E5E5EA', '#3A3A3C'],
-};
-const ALIASES = { up: 'red', down: 'green' };
-
-function makeTheme(sc) {
-  const cache = {};
-  return (token) => {
-    // "tint:red" → the same hue, translucent, for capsule and bar backgrounds.
-    const tint = /^tint:(.+)$/.exec(String(token || ''));
-    if (tint) {
-      const base = ALIASES[tint[1]] || (PALETTE[tint[1]] ? tint[1] : 'gray');
-      const k = `tint:${base}`;
-      if (!cache[k]) cache[k] = sc.Color.dynamic(new sc.Color(PALETTE[base][0], 0.16), new sc.Color(PALETTE[base][1], 0.3));
-      return cache[k];
-    }
-    const key = ALIASES[token] || (PALETTE[token] ? token : 'primary');
-    if (!cache[key]) {
-      const [light, dark, alpha] = PALETTE[key];
-      cache[key] = sc.Color.dynamic(new sc.Color(light, alpha == null ? 1 : alpha), new sc.Color(dark, alpha == null ? 1 : alpha));
-    }
-    return cache[key];
-  };
-}
+const { PALETTE, makeTheme } = require('./theme');
+const { drawCompact } = require('./compact');
 
 const SIZES = {
   large: { pad: [12, 14, 10, 14], title: 15, sub: 12, header: 11, row: 13, big: 18, foot: 9, cardPad: [5, 9, 5, 9], gap: 5, rowGap: 2 },
@@ -244,6 +209,11 @@ function renderAccessory(layout, sc) {
 
 function renderWidget(layout, sc) {
   if (/^accessory/.test(layout.family)) return renderAccessory(layout, sc);
+  if (layout.compact) {
+    const w = drawCompact(sc, layout.compact);
+    if (layout.refreshAt) w.refreshAfterDate = layout.refreshAt;
+    return w;
+  }
   const theme = makeTheme(sc);
   const family = layout.family;
   const z = SIZES[family] || SIZES.small;

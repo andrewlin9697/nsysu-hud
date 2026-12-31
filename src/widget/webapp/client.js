@@ -16,7 +16,7 @@ module.exports = function client(win, K, D, V, boot) {
   const LINKS = { agenda: 'main', schedule: 'class', activities: 'acts', youbike: 'bikes' }; // old names
 
   let M = boot.model;
-  const S = { tab: 'main', page: null, week: null, q: '', all: false, hidden: false, late: false, moreWalk: false, len: 25, gone: {}, sw: {}, off: null, walk: {}, dorm: null, foods: null, bikes: null, busy: {}, sheet: null, form: null, hold: 0, asked: 0, w: Math.min(win.innerWidth || 390, 640) };
+  const S = { tab: 'main', page: null, week: null, q: '', all: false, hidden: false, late: false, moreWalk: false, len: 25, gone: {}, sw: {}, off: null, walk: {}, dorm: null, wear: null, foods: null, bikes: null, busy: {}, sheet: null, form: null, hold: 0, asked: 0, w: Math.min(win.innerWidth || 390, 640) };
 
   // ------------------------------------------------------------ bridge: page → script
 
@@ -82,26 +82,7 @@ module.exports = function client(win, K, D, V, boot) {
 
   // ------------------------------------------------------------ springs
 
-  // From x to `to`, starting at v points per second. → stop(). Critically damped unless a flick started it.
-  function spring(x, to, v, set, done, o = {}) {
-    if (calm || !win.requestAnimationFrame) { set(to); if (done) done(); return () => {}; }
-    const w = (2 * Math.PI) / (o.response || 0.38);
-    const z = o.damping || 1;
-    const d0 = x - to;
-    const wd = w * Math.sqrt(Math.max(0, 1 - z * z));
-    const from = win.performance.now();
-    let id = 0;
-    const step = (t) => {
-      const s = Math.max(0, (t - from) / 1000);
-      const e = Math.exp(-z * w * s);
-      const d = z < 1 ? e * (d0 * Math.cos(wd * s) + ((v + z * w * d0) / wd) * Math.sin(wd * s)) : e * (d0 + (v + w * d0) * s);
-      if (s > 0.12 && Math.abs(d) < 0.5 && e < 0.02) { set(to); if (done) done(); return; }
-      set(to + d);
-      id = win.requestAnimationFrame(step);
-    };
-    id = win.requestAnimationFrame(step);
-    return () => win.cancelAnimationFrame(id);
-  }
+  const { spring, still } = K.springs(win, calm);
 
   // A drag along one axis that hands over its speed. o: { axis, ok(e), start(), move(d), end(d, v), hold: nothing
   // in it can be tapped }
@@ -154,21 +135,24 @@ module.exports = function client(win, K, D, V, boot) {
     frame();
   }
 
-  let slide = () => {};
-  const shift = (x, w) => { $(`p-${S.page}`).style.transform = `translateX(${x}px)`; $('p-more').style.transform = `translateX(${(-0.28 * (w - x)).toFixed(1)}px)`; };
+  let slide = still();
+  let X = 0; // how far the open page is to the right
+  const shift = (x, w) => { X = x; $(`p-${S.page}`).style.transform = `translateX(${x}px)`; $('p-more').style.transform = `translateX(${(-0.28 * (w - x)).toFixed(1)}px)`; };
   function push(id) {
+    const back = S.tab === 'more' && S.page === id; // on its way out: turn round where it is
+    const w = win.innerWidth;
+    const [x, v] = back ? [X, slide.speed] : [w, 0];
     S.page = id;
     S.tab = 'more';
     if (id === 'bikes' && !S.bikes) bikes(false);
     render();
     frame();
-    $(`p-${id}`).scrollTop = 0;
-    const w = win.innerWidth;
+    if (!back) $(`p-${id}`).scrollTop = 0;
     slide();
-    shift(w, w);
-    slide = spring(w, 0, 0, (x) => S.page && shift(x, w), () => { $('p-more').style.transform = ''; });
+    shift(x, w);
+    slide = spring(x, 0, v, (n) => S.page && shift(n, w), () => { $('p-more').style.transform = ''; });
   }
-  function pop(x = 0, v = 0) {
+  function pop(x = X, v = slide.speed) {
     if (!S.page) return;
     const w = win.innerWidth;
     slide();
@@ -190,8 +174,8 @@ module.exports = function client(win, K, D, V, boot) {
 
   let Y = 0; // how far the open sheet is pulled down
   let H = 1;
-  let stop = () => {};
-  let glide = () => {};
+  let stop = still();
+  let glide = still();
   function setY(y) {
     Y = y;
     const p = clamp(1 - y / H, 0, 1);
@@ -237,15 +221,15 @@ module.exports = function client(win, K, D, V, boot) {
     paintSheet();
     $('body').scrollTop = 0;
     const el = $('sheet');
+    const seen = el.style.visibility === 'visible'; // open, or still on its way down
     el.style.visibility = 'visible';
     $('dim').style.pointerEvents = 'auto';
-    const from0 = was ? Y : 1e4;
     H = el.offsetHeight || 600;
     stop();
-    stop = spring(Math.min(from0, H), 0, 0, setY, null, { response: 0.42 });
+    stop = spring(seen ? Math.min(Y, H) : H, 0, seen ? stop.speed : 0, setY, null, { response: 0.42 });
     sky();
   }
-  function close(v = 0) {
+  function close(v = stop.speed) {
     if (!S.sheet) return;
     if (doc.activeElement && doc.activeElement.blur) doc.activeElement.blur();
     $('dim').style.pointerEvents = 'none';
@@ -427,6 +411,7 @@ module.exports = function client(win, K, D, V, boot) {
     fooddel: (d) => foods((S.foods || M.tools.food.list).filter((x) => x !== d.id)),
     foodreset: () => patch({ foods: null }, () => { S.foods = null; }),
     style: async () => { haptic(); await call('style'); toast(`換成「${M.style.name}」`, { kind: 'ok', ms: 2000 }); },
+    wear: async (d) => { const id = d.id; if (id === M.style.id) return; haptic(); S.wear = id; render(); const r = await call('wear', { name: id }); if (S.wear === id) S.wear = null; render(); if (r && r.ok === false) toast(r.message, { kind: 'bad', ms: 5000 }); else toast(`換成「${M.style.name}」`, { kind: 'ok', ms: 2000 }); },
     preview: (d) => { toast('正在畫…', { ms: 1600 }); send('preview', { name: d.id }); },
     flag: async (d) => { const k = d.k; S.sw[k] = !(k in S.sw ? S.sw[k] : M.settings.flags[k]); haptic(); render(); const r = await call('flag', { key: k }); delete S.sw[k]; render(); if (r && r.ok === false) toast(r.message, { kind: 'bad', ms: 6000 }); },
     sw: (d) => {
@@ -494,17 +479,18 @@ module.exports = function client(win, K, D, V, boot) {
   TABS.concat(['notices', 'acts', 'bikes', 'tools', 'settings']).forEach((id) => { const el = $(`p-${id}`); el.addEventListener('scroll', () => { if (here() === id) scrolled(el); }, { passive: true }); });
   doc.addEventListener('touchend', () => { if (S.pull && !S.busy.refresh) { S.pull = 0; haptic(); refresh(); } }, { passive: true });
 
+  let held = 0;
   pan($('grab'), {
     axis: 'y', ok: (e) => !!S.sheet && !e.target.closest('button'),
-    start: () => { stop(); H = $('sheet').offsetHeight || H; },
-    move: (d) => setY(d > 0 ? d : (d * 60) / (60 + Math.abs(d))),
-    end: (d, v) => { if (d + v * 0.18 > H * 0.42 || v > 900) close(Math.max(v, 0)); else stop = spring(Y, 0, v, setY, null, { response: 0.36, damping: 0.86 }); },
+    start: () => { stop(); held = Y; H = $('sheet').offsetHeight || H; }, // caught where it is, also on its way up
+    move: (d) => { const y = held + d; setY(y > 0 ? y : (y * 60) / (60 + Math.abs(y))); },
+    end: (d, v) => { if (held + d + v * 0.18 > H * 0.42 || v > 900) close(Math.max(v, 0)); else stop = spring(Y, 0, v, setY, null, { response: 0.36, damping: 0.86 }); },
   });
   pan($('edge'), {
     axis: 'x', hold: true, ok: () => !!S.page && S.tab === 'more',
-    start: () => { slide(); paint('more'); },
-    move: (d) => shift(Math.max(0, d), win.innerWidth),
-    end: (d, v) => { const w = win.innerWidth; if (d + v * 0.18 > w * 0.42) pop(Math.max(0, d), v); else slide = spring(Math.max(0, d), 0, v, (x) => S.page && shift(x, w), () => { $('p-more').style.transform = ''; }); },
+    start: () => { slide(); held = X; paint('more'); },
+    move: (d) => shift(Math.max(0, held + d), win.innerWidth),
+    end: (d, v) => { const w = win.innerWidth; if (held + d + v * 0.18 > w * 0.42) pop(X, v); else slide = spring(X, 0, v, (x) => S.page && shift(x, w), () => { $('p-more').style.transform = ''; }); },
   });
   $('dim').addEventListener('click', () => close());
 

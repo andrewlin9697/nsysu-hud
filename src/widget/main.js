@@ -9,7 +9,7 @@ const { buildLayout } = require('./layout');
 const { renderWidget, renderError, makeTheme } = require('./render-widget');
 const { createApp } = require('./app');
 const { createScriptableAdapter } = require('./adapter-scriptable');
-const { currentStyle, neededArt, renderLarge } = require('./large');
+const { currentStyle, neededArt, renderLarge, wearing } = require('./large');
 const { loadArt } = require('./art');
 const { renderLock } = require('./lock');
 const { cleanState, applyAction } = require('./state');
@@ -360,7 +360,12 @@ function drawOther(sc, adapter, ctx, family, param) {
       if (adapter.log) adapter.log(`鎖定畫面畫不出來，先用原本的版面：${e.message}`);
     }
   }
-  return renderWidget(buildLayout(ctx, family), sc);
+  try {
+    return renderWidget(buildLayout(ctx, family), sc);
+  } catch (e) {
+    if (adapter.log) adapter.log(`${family} 畫不出來，先用文字版：${e.message}`);
+    return renderWidget(buildLayout(ctx, family, { plain: true }), sc);
+  }
 }
 
 async function downloadBundle(sc, adapter, path) {
@@ -462,6 +467,13 @@ async function run(opts = {}) {
       styleName: () => currentStyle(state.ctx, state.state).name,
       styleReason: () => currentStyle(state.ctx, state.state).reason || null,
       nextStyle: () => after('style:next'),
+      wearStyle: async (name) => {
+        const s = readState(adapter);
+        const patch = wearing(state.ctx, s, name);
+        if (!patch) return { ok: false, message: s.classicLarge ? '先關掉下面的「大尺寸改回原本的版面」' : '這一套今天畫不出來，明天再試' };
+        await save(patch);
+        return { ok: true };
+      },
       previewWidget: async (family) => {
         const w = STYLE_NAMES[family] || family === 'large' ? (await drawLarge(sc, adapter, state, { forced: STYLE_NAMES[family] ? family : null })).widget : renderWidget(buildLayout(state.ctx, family), sc);
         if (family === 'large' || STYLE_NAMES[family]) await w.presentLarge();

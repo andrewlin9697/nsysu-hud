@@ -24,5 +24,36 @@ module.exports = function kit() {
   const slug = (file) => String(file || '').replace(/[^a-z0-9]+/gi, '-');
   // Is dark text easier to read on this colour?
   const light = (hex) => { const n = parseInt(String(hex).slice(1), 16); return 0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255) > 145; };
-  return { h, raw, esc, show, ic, clock, wd, md, left, rel, clamp, ratio, slug, light, p2 };
+  // From x to `to`, starting at v points per second. → stop(), with the speed it has right now in .speed, so
+  // that whatever takes over can go on from there. Critically damped unless a flick started it.
+  function springs(win, calm) {
+    const still = () => Object.assign(() => {}, { speed: 0 });
+    function spring(x, to, v, set, done, o = {}) {
+      if (calm || !win.requestAnimationFrame) { set(to); if (done) done(); return still(); }
+      const w = (2 * Math.PI) / (o.response || 0.38);
+      const z = o.damping || 1;
+      const d0 = x - to;
+      const wd = w * Math.sqrt(Math.max(0, 1 - z * z));
+      const from = win.performance.now();
+      let id = 0;
+      let was = [0, d0];
+      const stop = () => win.cancelAnimationFrame(id);
+      stop.speed = v;
+      const step = (t) => {
+        const s = Math.max(0, (t - from) / 1000);
+        const e = Math.exp(-z * w * s);
+        const d = z < 1 ? e * (d0 * Math.cos(wd * s) + ((v + z * w * d0) / wd) * Math.sin(wd * s)) : e * (d0 + (v + w * d0) * s);
+        if (s > was[0]) stop.speed = (d - was[1]) / (s - was[0]);
+        was = [s, d];
+        if (s > 0.12 && Math.abs(d) < 0.5 && e < 0.02) { stop.speed = 0; set(to); if (done) done(); return; }
+        set(to + d);
+        id = win.requestAnimationFrame(step);
+      };
+      id = win.requestAnimationFrame(step);
+      return stop;
+    }
+    return { spring, still };
+  }
+
+  return { h, raw, esc, show, ic, clock, wd, md, left, rel, clamp, ratio, slug, light, p2, springs };
 };

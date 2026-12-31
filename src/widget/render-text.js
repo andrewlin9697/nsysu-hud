@@ -81,6 +81,14 @@ function renderRow(r, opts, cols, indent) {
 function renderText(layout, opts = {}) {
   const cols = opts.cols || 72;
   const out = [];
+  if (layout.compact) {
+    const m = layout.compact;
+    out.push(line(`${symbolText(m.icon)} ${m.label}`, [m.date, m.tempIcon ? symbolText(m.tempIcon) : '', m.temp, m.rain].filter(Boolean).join(' '), cols));
+    out.push(`  【${m.big}${m.unit ? ` ${m.unit}` : ''}】 ${m.name}${m.sub ? `  ${m.sub}` : ''}${m.tone === 'gray' ? '' : `  〔${COLOR_TAG[m.tone]}〕`}`);
+    if (m.target || m.after || m.note) out.push(`  ${m.target ? `（跳秒）${m.verb}` : m.after ? `${m.after.title} ${m.after.when}` : m.note}`);
+    for (const i of m.items) out.push(line(`  ▎${i.title}`, `${i.when}${COLOR_TAG[i.tone] && i.tone !== 'gray' ? `  〔${COLOR_TAG[i.tone]}〕` : ''}`, cols));
+    return out.join('\n');
+  }
   const head = `${symbolText(layout.symbol)} ${layout.title}  ${layout.subtitle}`;
   const hr = layout.headerRight ? `${symbolText(layout.headerRight.icon)} ${layout.headerRight.text}` : '';
   out.push(line(head, hr, cols));

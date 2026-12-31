@@ -49,6 +49,17 @@ function currentStyle(ctx, state, forced) {
   return s;
 }
 
+// What to save so that the large widget wears `name` today: as many taps on 換風格 as it takes to get there,
+// with the dim night view or a special view put away. null: that one can't be shown today.
+function wearing(ctx, state, name) {
+  const patch = { awake: ctx.focus.night ? ctx.today : state.awake, hidden: currentStyle(ctx, state).view || state.hidden, play: null, tab: 'main', tabAt: null };
+  for (let n = 0; n < 40; n++) {
+    const p = { ...patch, style: { date: ctx.today, n } };
+    if (currentStyle(ctx, { ...state, ...p }).name === name) return p;
+  }
+  return null;
+}
+
 /**
  * opts: { state, style: { name, day }, art: { file: Image }, link(tab) → url }
  * env, as styles and pages see it: { ctx, now, day, tab, art, state, link, bar(widget, look) }
@@ -82,4 +93,4 @@ function renderLarge(sc, ctx, opts = {}) {
   return pages.render(ui, env, m.skin(ui, env));
 }
 
-module.exports = { STYLES, currentStyle, makeEnv, neededArt, renderLarge };
+module.exports = { STYLES, currentStyle, wearing, makeEnv, neededArt, renderLarge };

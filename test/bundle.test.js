@@ -52,9 +52,8 @@ for (const family of ['medium', 'small']) {
     assert.equal(r.result.mode, 'classday');
     assert.equal(r.record.completed, true);
     const t = widgetTexts(r.record.widget);
-    assert.ok(t.includes('上課日'));
-    assert.ok(t.some((x) => x.includes('BESTEP')));
-    assert.ok(t.some((x) => x.startsWith('更新 12:20')));
+    for (const x of ['下一堂', '13:10', '普通物理', '工EC 3013']) assert.ok(t.includes(x), `${x}: ${t}`);
+    assert.equal(t.some((x) => x.includes('BESTEP')), family === 'medium'); // tomorrow's exam, in the list beside it
     assert.ok(r.record.widget.refreshAfterDate);
   });
 }
@@ -95,7 +94,8 @@ test('completely offline with no cache still renders a widget', async () => {
   const t = widgetTexts(r.record.widget).join('|');
   assert.ok(t.includes('09:10') && /C\+\+|計算機程式/.test(t), t); // built-in config copy
   const m = await runBundle({ code, now, runsInWidget: true, family: 'medium', events: calendarEvents(), fetch: async () => { throw new Error('offline'); } });
-  assert.ok(widgetTexts(m.record.widget).some((x) => x.includes('天氣暫時抓不到')));
+  const n = widgetTexts(m.record.widget).join('|');
+  assert.ok(n.includes('09:10') && !n.includes('°'), n); // the class is there, no made-up weather
 });
 
 test('in the app: dashboard tabs, notices open in Safari, live YouBike', async () => {
