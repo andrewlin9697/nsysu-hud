@@ -175,10 +175,11 @@ test('行程 during class: tomorrow\'s exam keeps the big card, classes are one 
 
 test('行程 in the winter break: days until term and key dates first, today and tomorrow complete', async () => {
   const m = agendaModel(await ctxAt('2026-12-28T10:00'));
-  assert.deepEqual([m.top.term, m.top.days], [true, 56]);
-  assert.deepEqual(m.groups.map((g) => g.label), ['寒假', '今天', '明天']);
-  assert.deepEqual(rowsOf(m, 'dates'), ['高鐵春節車票開賣', '第一次初選']);
-  assert.deepEqual(rowsOf(m, 'today'), ['跟同學吃飯']);
+  assert.equal(m.top.title, '跟同學吃飯'); // today's lunch is the card on top
+  assert.deepEqual(m.groups.map((g) => g.label), ['寒假', '明天']);
+  assert.ok(rowsOf(m, 'dates').includes('高鐵春節車票開賣'));
+  const free = agendaModel(await ctxAt('2027-01-13T10:00'));
+  assert.deepEqual([free.top.term, free.top.rest, free.top.days, free.top.label], [true, true, 40, '寒假還早得很']);
   assert.equal(rowsOf(m, 'tomorrow').length, 2);
 });
 
@@ -208,7 +209,7 @@ test('行程 says so when the calendar can\'t be read or nothing is planned', as
 test('every kind of hero turns back into a list item, except classes and the term countdown', async () => {
   const at = async (when, o) => { const ctx = await ctxAt(when, o); return heroItem(ctx.focus.hero, ctx); };
   assert.equal(await at('2026-10-23T10:35'), null);
-  assert.equal(await at('2026-12-28T10:00'), null);
+  assert.equal(await at('2027-01-13T10:00'), null);
   assert.notEqual((await at('2026-12-24T13:00')).id, 'rem:r1'); // overdue since yesterday
   const setup = await at('2027-02-23T09:30');
   assert.deepEqual([setup.pill, setup.canDone], ['新學期', false]);

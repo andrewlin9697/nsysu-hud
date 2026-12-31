@@ -7,6 +7,7 @@ const { createCanvas, estimate, clip } = require('../draw');
 const T = require('../../lib/time');
 const { xpFor, EXAM_XP } = require('../game');
 const { shelf } = require('../pages/tools-model');
+const { dayOf } = require('./shorten');
 const loot = require('./rpg-loot');
 const MINI = require('./rpg-mini.json');
 
@@ -274,6 +275,7 @@ function order(h) {
   if (h.kind === 'class') return [`${h.when}　${at ? `前往 ${at}` : ''}`, note];
   if (h.kind === 'opening') return [`${h.when} 開搶`, at];
   if (h.kind === 'review') return [`${h.when}　看考卷去`, at];
+  if (h.rest) return [h.name, h.when];
   if (h.kind === 'term') return [`${h.when} ${h.name}`, h.progressLabel];
   if (h.kind === 'free') return [`${h.when}　${h.name}`, ''];
   if (h.id === 'setup:term') return [h.when || h.label, ''];
@@ -303,7 +305,7 @@ const isTime = (s) => /^\d{1,2}:\d{2}$/.test(s);
 // What stands in the countdown's place when there is nothing to count by the second. → [big, unit, label]
 function still(h) {
   const verb = { exam: '後開戰', term: '後開學', deadline: '後截止', event: '後出發', review: '後開獎', opening: '後開搶' }[h.kind] || '後到';
-  if (h.unit) return [h.big, h.unit, verb];
+  if (h.unit) return [h.big, h.unit, h.rest ? '剩餘假期' : verb];
   if (isTime(h.big)) return [h.big, '', h.day === '今天' ? h.label : h.day];
   return [h.big, '', h.kind === 'exam' ? (/全天/.test(h.when) ? '全天考試' : '就要開戰') : h.kind === 'free' ? '和平的一天' : h.label];
 }
@@ -315,7 +317,7 @@ const gainOf = (i) => (i.kind === 'exam' ? (i.tentative || /暫定/.test(i.type 
 function quest(i) {
   const late = i.overdue;
   const rest = i.id === 'date:break';
-  const when = late ? '過期' : i.until ? i.until : i.days >= 2 ? `${i.tentative ? '約 ' : ''}${i.days} 天` : `${i.tentative ? '可能' : ''}${i.days === 1 ? '明天' : '今天'}${i.time ? ` ${i.time}` : ''}`;
+  const when = late ? '過期' : i.until ? i.until : i.days >= 2 ? `${i.tentative ? '約 ' : ''}${i.days} 天` : `${i.tentative ? '可能' : ''}${dayOf(i)}${i.time ? ` ${i.time}` : ''}`;
   return {
     tag: rest ? '補給' : i.id === 'date:term' ? '新章' : i.id === 'setup:term' ? '新章' : TAG[i.kind] || '任務',
     title: rest ? '寒假回血' : i.title, when,
@@ -346,7 +348,7 @@ function header(ui, f, env, w, corner, plate) {
       ui.text(a, HEAD[h.kind] || '任務', 13, c(rest ? C.green : C.yellow), { weight: 'heavy' });
       ui.space(a, 8);
     }
-    ui.text(a, fitted(h.kind === 'exam' || h.kind === 'opening' ? h.title : rest ? h.label : h.name, INNER - 105 - (plate ? 20 : 0), 15, 0.62), 15, c(C.white), { weight: 'bold', scale: 0.6 });
+    ui.text(a, fitted(h.kind === 'exam' || h.kind === 'opening' ? h.title : h.rest ? `${env.ctx.breakName}第 ${h.nth} 天` : rest ? h.label : h.name, INNER - 105 - (plate ? 20 : 0), 15, 0.62), 15, c(C.white), { weight: 'bold', scale: 0.6 });
     ui.space(a, 8);
     ui.fill(a);
     const gain = gainOf(h);

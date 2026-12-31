@@ -43,6 +43,7 @@ function printed(f, ctx) {
 
 // The hero as one of the things below the ticket, when it isn't the ride itself.
 function heroThing(h, courses) {
+  if (h.rest) return { name: h.label, when: `${h.big} ${h.unit}`, url: h.url, tab: h.tab, title: `${h.label} ${h.big} ${h.unit}`, hot: false };
   const clock = /^\d{1,2}:\d{2}$/.test(h.big);
   const when = h.kind === 'now' || h.verb === '後結束' ? `到 ${h.big}` : clock ? `${h.day && h.day !== '今天' ? `${h.day} ` : ''}${h.big}` : h.unit ? `${h.big} ${h.unit}` : h.big;
   return { name: brief(h.title, 7, courses), when, url: h.url, tab: h.tab, title: h.title, hot: h.color === 'red', target: h.target, verb: h.verb };

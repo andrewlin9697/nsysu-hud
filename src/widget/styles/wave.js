@@ -366,6 +366,7 @@ const falls = (h) => h.kind === 'now' || h.verb === '後結束';
 // The line above the big time. null = no edge to wait for, so no little step in front of it either.
 function edgeWord(h) {
   if (h.kind === 'free') return ['整天低電位', null];
+  if (h.rest) return ['維持高電位', null];
   if (h.id === 'setup:term') return ['沒有訊號', null];
   if (h.big === '過期') return ['已經逾時', null];
   return falls(h) ? ['下一個下降緣', 'fall'] : ['下一個上升緣', 'rise'];

@@ -4,7 +4,7 @@
 // All text is native; the pictures are dark where it sits, and a gradient stands in without them.
 
 const { estimate, clip } = require('../draw');
-const { brief, itemName, CJK_RE } = require('./shorten');
+const { brief, itemName, dayOf, CJK_RE } = require('./shorten');
 
 // accent: the timer and small marks; glow: the light around the number; sky: the stand-in for the
 // picture, top to bottom; page: background of the opened pages.
@@ -58,7 +58,7 @@ function whenOf(i) {
   if (i.overdue) return '已過期';
   if (i.until) return i.until;
   if (i.days >= 2) return `${i.tentative ? '約 ' : ''}${i.days} 天後`;
-  return `${i.tentative ? '可能' : ''}${i.days ? '明天' : '今天'}${i.time ? ` ${i.time}` : ''}`;
+  return `${i.tentative ? '可能' : ''}${dayOf(i)}${i.time ? ` ${i.time}` : ''}`;
 }
 
 const wxColor = (icon) => (/rain|drizzle|bolt|snow/.test(icon) ? '#9FD8FF' : /sun|moon/.test(icon) ? '#FFE08A' : '#E3EAF2');

@@ -1,9 +1,9 @@
-// NSYSU-HUD 主程式 v1.0.0（build 1a5c3b5bc5）
+// NSYSU-HUD 主程式 v1.0.0（build 541579a4a2）
 // 這個檔案是 `npm run build` 自動產生的，請不要直接修改；原始碼在 src/。
 // 安裝：只要把 install/HUD-Loader.js 貼到 Scriptable，它會自動下載並每天更新這個檔案。
 // https://github.com/andrewlin9697/nsysu-hud
 'use strict';
-const __HUD_BUILD__ = {"version":"1.0.0","hash":"1a5c3b5bc5"};
+const __HUD_BUILD__ = {"version":"1.0.0","hash":"541579a4a2"};
 const __HUD_MODULES__ = {
 "config/campus.json": [function (module, exports, require) {
 module.exports = {"_source":"大樓代號：教務處「各學院教室平面圖」https://oaa.nsysu.edu.tw/p/412-1003-27076.php（2026-12-25 查證：西SW 在圖資 10 樓、醫IL 在圖資 3 樓和 9 樓）。走路距離：Overture Maps 2026-12-16 的校園人行道與階梯（內含 OpenStreetMap，ODbL），以每分鐘 75 公尺、階梯加倍計算，再加進出大樓的時間。例如武嶺到電資大樓約 620 公尺，其中階梯 106 公尺。","_note":"walk 是走路分鐘數的預設值，在 App 的「設定」可以選宿舍、逐棟調整。spareMinutes 是提早多久叫你出門。翠亨各棟離電資大樓從 200 到 780 公尺都有，先取中間值。","dorms":{"wuling":"武嶺山莊","cuiheng":"翠亨山莊"},"defaultDorm":"wuling","spareMinutes":3,"buildings":{"EC":{"name":"電資大樓","codes":["工EC"],"walk":{"wuling":9,"cuiheng":6}},"CM":{"name":"管理學院","codes":["管CM"],"walk":{"wuling":8,"cuiheng":9}},"SS":{"name":"社科院","codes":["社SS"],"walk":{"wuling":8,"cuiheng":9}},"IL":{"name":"圖資大樓","codes":["醫IL","圖IL","圖資"],"walk":{"wuling":7,"cuiheng":8}},"SW":{"name":"圖資 10 樓","codes":["西SW"],"walk":{"wuling":10,"cuiheng":11}},"SC":{"name":"理學院","codes":["理SC","理PH","理CH","理BI","工MS"],"walk":{"wuling":9,"cuiheng":7}},"EN":{"name":"機電大樓","codes":["工EN","工EV"],"walk":{"wuling":8,"cuiheng":8}},"GE":{"name":"通識中心","codes":["通GE"],"walk":{"wuling":5,"cuiheng":11}},"MA":{"name":"海科院","codes":["海MA","海MB","海ME"],"walk":{"wuling":7,"cuiheng":14}},"IR":{"name":"國研大樓","codes":["國IR"],"walk":{"wuling":12,"cuiheng":10}},"LA":{"name":"文學院","codes":["文LA"],"walk":{"wuling":13,"cuiheng":19}},"FA":{"name":"藝術大樓","codes":["文FA"],"walk":{"wuling":10,"cuiheng":18}},"GM":{"name":"體育館","codes":["體GM","體育館"],"walk":{"wuling":11,"cuiheng":10}}}};
@@ -2259,6 +2259,7 @@ const W = require('./weather');
 const { keyDates } = require('./semester');
 const C = require('./countdown');
 const { takesOver } = require('./leave');
+const { breakInfo, daySaid } = require('./rest');
 
 const HOUR = 3600000;
 const EXAM_HOURS = 48;
@@ -2347,12 +2348,15 @@ function describe(item, coursesCfg) {
 
 // ---------------------------------------------------------------- labels
 
-// "今天 14:00" / "明天" / "5 天後"
+// Midnight to 05:00 still belongs to the evening before: tickets go on sale 今晚 00:00, not 明天 00:00.
+const isTonight = (days, time) => days === 1 && /^0[0-4]:/.test(time || '');
+
+// "今天 14:00" / "明天" / "今晚 00:00" / "5 天後"
 function whenText(key, time, today, tentative) {
   const days = T.diffDays(today, key);
   const pre = tentative ? '約 ' : '';
   if (days <= 0) return `${pre}今天${time ? ` ${time}` : ''}`;
-  if (days === 1) return `${pre}明天${time ? ` ${time}` : ''}`;
+  if (days === 1) return `${pre}${isTonight(days, time) ? '今晚' : '明天'}${time ? ` ${time}` : ''}`;
   return `${pre}${days} 天後`;
 }
 
@@ -2374,7 +2378,7 @@ function makeItem(o, ctx) {
   return {
     id: o.id, kind: o.kind, icon: o.icon || ICONS[o.kind] || 'circle.fill', title: o.title, short: o.short || o.title, key: o.key, time: o.time || null, at, days,
     when: o.late ? '已過期' : o.until ? o.until : whenText(o.key, o.time, ctx.today, o.tentative), dateText: T.mdw(o.key), md: T.md(o.key), place: o.place || null, note: o.note || null,
-    color, url: o.url || null, tab: o.tab || 'agenda', tentative: !!o.tentative, canDone: !!o.done, overdue: !!o.late, late: o.late || 0, opened: o.opened || null, end: o.end || null, until: o.until || null, // "到 2/1", "現在": instead of a day
+    color, url: o.url || null, tab: o.tab || 'agenda', tentative: !!o.tentative, canDone: !!o.done, overdue: !!o.late, late: o.late || 0, opened: o.opened || null, end: o.end || null, tonight: isTonight(days, o.time), until: o.until || null, // "到 2/1", "現在": instead of a day
     // An exam within 48 hours always comes first, whatever else is on today.
     rank: o.kind === 'exam' && !o.tentative && at - ctx.now <= 72 * HOUR && days <= 2 ? -10 + days : (at - ctx.now) / T.DAY_MS + (RANK[o.kind] || 0),
   };
@@ -2487,6 +2491,7 @@ function hero(o, ctx) {
     kind: o.kind, id: o.id || null, label: o.label, name: o.name, type: o.type || '', title: o.title || (o.type ? `${o.name} ${o.type}` : o.name), place: o.place || null, placeNote: o.placeNote || null,
     big: o.big, unit: o.unit || '', day: o.day || '', when: o.when || '', target: o.target || null, verb: o.verb || '', color: o.color || 'blue', icon: o.icon || ICONS[o.kind] || 'calendar', url: o.url || null, tab: o.tab || 'agenda',
     course: o.course || null, progress: o.progress != null ? o.progress : from && o.target ? ratio(ctx.now, from, o.target) : 0, progressLabel: o.progressLabel || '', days: o.days == null ? 0 : o.days,
+    rest: !!o.rest, nth: o.nth || 0, // the long break: still enjoying it (not its last week), and which day of it
   };
 }
 
@@ -2518,27 +2523,28 @@ function examHero(entry, ctx) {
 function itemHero(i, ctx, label) {
   if (i.id === 'date:term' && i.days === 0) label = '新學期第一天';
   const soon = i.time && i.at - ctx.now < 36 * HOUR && i.at > ctx.now;
+  const day = i.tonight ? '今晚' : dayWord(i.days);
   if (i.id === 'setup:term') return hero({ kind: 'todo', id: i.id, label: '新學期', name: '課表還沒設定', title: i.title, big: T.md(ctx.today), day: '今天', when: i.note, color: 'orange', icon: i.icon, tab: 'class', progress: 1 }, ctx);
   if (i.opened) return hero({ kind: i.kind, id: i.id, label: '開始了', name: compact(i.title), title: i.title, big: '現在', day: '現在', when: `今天 ${i.opened} 開始`, color: 'orange', icon: i.icon, url: i.url, tab: i.tab, progress: 1, progressLabel: '已經開始' }, ctx);
   if (i.time && i.end && i.at <= ctx.now && ctx.now < i.end) return hero({ kind: i.kind, id: i.id, label: '進行中', name: compact(i.title), title: i.title, place: i.place, big: T.dateKey(i.end) === ctx.today ? T.hm(i.end) : T.md(T.dateKey(i.end)), day: '今天', when: `${i.time} 開始`, target: i.end, verb: '後結束', from: i.at, color: 'blue', icon: i.icon, url: i.url, tab: i.tab, days: 0, progressLabel: '進行中' }, ctx);
   return hero({
-    kind: i.kind, id: i.id, label: label || (i.kind === 'opening' ? `${i.when.replace(` ${i.time}`, '')}開放預約` : i.kind === 'ride' ? `${dayWord(i.days)}的高鐵` : i.kind === 'event' || (i.kind === 'review' && i.time) ? (i.until ? '進行中' : `${dayWord(i.days)}行程`) : i.kind === 'deadline' ? '快截止了' : '接下來'),
+    kind: i.kind, id: i.id, label: label || (i.kind === 'opening' ? `${i.when.replace(` ${i.time}`, '')}開放預約` : i.kind === 'ride' ? `${day}的高鐵` : i.kind === 'event' || (i.kind === 'review' && i.time) ? (i.until ? '進行中' : `${day}行程`) : i.kind === 'deadline' ? '快截止了' : i.kind === 'date' && i.time && i.days <= 1 ? `${day}${i.time === '00:00' ? ' 12 點' : ''}` : '接下來'),
     name: i.kind === 'opening' ? i.title.replace(/ 開放預約$/, '') : compact(i.title), title: i.title, place: i.place || (i.kind === 'opening' ? `${i.note} 場次` : null), big: i.time || (i.days <= 2 ? dayWord(i.days) : String(i.days)), unit: i.time || i.days <= 2 ? '' : '天',
-    day: dayWord(i.days), when: i.time ? `${dayWord(i.days)} ${i.time}` : i.until || i.dateText, target: soon ? i.at : null, verb: i.kind === 'opening' ? '後開放' : i.kind === 'ride' ? '後開車' : i.kind === 'deadline' || i.kind === 'todo' ? '後到' : '後開始',
+    day, when: i.time ? `${day} ${i.time}` : i.until || i.dateText, target: soon ? i.at : null, verb: i.kind === 'opening' ? '後開放' : i.kind === 'ride' ? '後開車' : i.kind === 'deadline' || i.kind === 'todo' ? '後到' : /開賣$/.test(i.title) ? '後開賣' : '後開始',
     color: i.color === 'secondary' ? 'blue' : i.color, icon: i.icon, url: i.url, tab: i.tab, days: i.days, progress: soon ? null : Math.max(0, 1 - i.days / 30), progressLabel: soon ? '倒數' : i.days ? `還有 ${i.days} 天` : i.kind === 'todo' || i.kind === 'deadline' ? '今天到期' : '就是今天',
   }, ctx);
 }
 
-function termHero(ctx) {
-  const sem = ctx.cfg.semester || {};
-  if (!sem.nextSemesterStart || ctx.today >= sem.nextSemesterStart) return null;
-  const days = T.diffDays(ctx.today, sem.nextSemesterStart);
-  const day1 = sem.winterBreakStart ? T.diffDays(sem.winterBreakStart, ctx.today) + 1 : 1;
-  const total = sem.winterBreakStart ? T.diffDays(sem.winterBreakStart, sem.nextSemesterStart) : 56;
-  return hero({
-    kind: 'term', id: 'date:term', label: `${ctx.breakName}第 ${day1} 天`, name: days === 1 ? '明天開學' : '開學', big: String(days), unit: '天', day: dayWord(days), when: T.mdw(sem.nextSemesterStart), color: 'blue', icon: 'flag.fill', days, tab: 'agenda',
-    progress: Math.min(1, Math.max(0, (day1 - 1) / total)), progressLabel: `${ctx.breakName}過了 ${Math.round(Math.min(1, Math.max(0, (day1 - 1) / total)) * 100)}%`,
-  }, ctx);
+// The long break. Until its last week it says how much holiday is left; then school comes into view.
+function termHero(ctx, items) {
+  const b = breakInfo(ctx.today, ctx.cfg.semester);
+  if (!b) return null;
+  const base = { kind: 'term', id: 'date:term', color: 'blue', icon: 'flag.fill', days: b.days, tab: 'agenda', progress: b.progress, progressLabel: b.stage, nth: b.gone + 1 };
+  if (b.last) {
+    const one = b.days === 1;
+    return hero({ ...base, label: `${ctx.breakName}最後${one ? '一天' : '一週'}`, name: '開學', big: one ? '明天' : String(b.days), unit: one ? '' : '天', day: dayWord(b.days), when: T.mdw(T.addDays(b.lastDay, 1)) }, ctx);
+  }
+  return hero({ ...base, label: `${ctx.breakName}還有`, name: daySaid(ctx, items), big: String(b.days), unit: '天', day: '放假中', when: `放到 ${T.mdw(b.lastDay)}`, icon: 'sun.max.fill', rest: true }, ctx);
 }
 
 function pickHero(ctx, counted, items) {
@@ -2573,8 +2579,12 @@ function pickHero(ctx, counted, items) {
   const next = status.next;
   const nextDays = next ? T.diffDays(ctx.today, next.dateKey) : 99;
   if (info.winterBreak) {
-    const now3 = first((i) => i.kind !== 'opening' && i.kind !== 'todo' && (i.at - now <= 3 * HOUR || (i.kind === 'deadline' && i.days === 0)));
-    const t = now3 ? itemHero(now3, ctx) : termHero(ctx);
+    // Nothing else competes on a day off, so what is planned shows early: anything today, from 18:00
+    // anything tomorrow, and a sale at midnight all day long.
+    const evening = T.parts(now).minutes >= 18 * 60;
+    const near = (i) => i.days === 0 || (i.days === 1 && (evening || i.tonight));
+    const plan = first(near) || items.find((i) => !i.time && !i.until && !i.tentative && near(i) && ['event', 'review', 'deadline', 'todo'].includes(i.kind));
+    const t = plan ? itemHero(plan, ctx) : termHero(ctx, items);
     if (t) return t;
   }
   const event = first((i) => i.kind !== 'todo' && (i.days === 0 || (i.days === 1 && nextDays > 1)));
@@ -2592,7 +2602,7 @@ function pickHero(ctx, counted, items) {
   if (next && nextDays <= 14) return classHero(next, ctx);
   const any = items.find((i) => i.days <= 45 && i.kind !== 'macro' && i.kind !== 'market');
   if (any) return itemHero(any, ctx);
-  return termHero(ctx) || hero({ kind: 'free', icon: 'sun.max.fill', label: info.offLabel || '今天', name: '沒有安排', big: T.md(ctx.today), when: T.mdw(ctx.today), color: 'blue', progress: 0 }, ctx);
+  return termHero(ctx, items) || hero({ kind: 'free', icon: 'sun.max.fill', label: info.offLabel || '今天', name: '沒有安排', big: T.md(ctx.today), when: T.mdw(ctx.today), color: 'blue', progress: 0 }, ctx);
 }
 
 // ---------------------------------------------------------------- weather in one line
@@ -2635,7 +2645,7 @@ function buildFocus(ctx) {
 }
 
 module.exports = { buildFocus, describe, matchCourses, baseName, tidy, compact, whenText, dayWord, ICONS };
-}, {"../lib/time":"src/lib/time.js","../lib/macro":"src/lib/macro.js","./schedule":"src/widget/schedule.js","./activities-view":"src/widget/activities-view.js","./weather":"src/widget/weather.js","./semester":"src/widget/semester.js","./countdown":"src/widget/countdown.js","./leave":"src/widget/leave.js"}],
+}, {"../lib/time":"src/lib/time.js","../lib/macro":"src/lib/macro.js","./schedule":"src/widget/schedule.js","./activities-view":"src/widget/activities-view.js","./weather":"src/widget/weather.js","./semester":"src/widget/semester.js","./countdown":"src/widget/countdown.js","./leave":"src/widget/leave.js","./rest":"src/widget/rest.js"}],
 
 "src/widget/game.js": [function (module, exports, require) {
 'use strict';
@@ -2781,7 +2791,7 @@ const T = require('../lib/time');
 const { createUi } = require('./ui');
 const { addBar } = require('./bar');
 const { styleFor } = require('./rotation');
-const { autoStyle, specialView } = require('./special');
+const { autoStyle, specialView, newYearNight } = require('./special');
 const pages = require('./pages');
 
 const STYLES = {
@@ -2817,7 +2827,8 @@ function currentStyle(ctx, state, forced) {
   if (s.name === 'classic') return s;
   const fine = (name) => !(state && ((state.badStyles || {})[name] || '') >= ctx.today);
   const day = Math.abs(T.diffDays('2026-12-23', ctx.today)); // another tint every night
-  if (ctx.focus.night && !(state && state.awake === ctx.today) && fine('night')) return { ...s, name: 'night', base: s.name, day };
+  const party = s.first && s.name === 'fire' && newYearNight(ctx.now);
+  if (ctx.focus.night && !party && !(state && state.awake === ctx.today) && fine('night')) return { ...s, name: 'night', base: s.name, day };
   const v = specialView(ctx, state);
   if (v && fine(v.name)) return { ...s, name: v.name, base: s.name, view: v.id, day };
   return s;
@@ -3676,7 +3687,7 @@ function shortWhen(h) {
   return h.when || h.label;
 }
 
-const SHORT_VERB = { 後上課: '上課', 後下課: '下課', 後開始: '開始', 後結束: '結束', 後開放: '開放', 後到: '到期', 後開車: '開車' };
+const SHORT_VERB = { 後上課: '上課', 後下課: '下課', 後開始: '開始', 後結束: '結束', 後開放: '開放', 後到: '到期', 後開車: '開車', 後開賣: '開賣' };
 
 // → { value 0–1, big, small, target? } for the circular widget.
 function circleContent(ctx, param) {
@@ -3702,7 +3713,7 @@ function circleContent(ctx, param) {
     return { value: 0, big: '—', small: '沒有考試', name: '下一場考試' };
   }
   if (h.target) return { value: h.progress, target: h.target, big: h.big, small: SHORT_VERB[h.verb] || '', name: h.title };
-  return { value: h.progress, big: h.big, small: h.unit === '天' ? `天${h.kind === 'term' ? '開學' : '後'}` : h.name.slice(0, 4), name: h.title };
+  return { value: h.progress, big: h.big, small: h.unit === '天' ? `天${h.rest ? '假期' : h.kind === 'term' ? '開學' : '後'}` : h.name.slice(0, 4), name: h.rest ? h.label : h.title };
 }
 
 function circular(ui, w, ctx, param) {
@@ -3730,7 +3741,7 @@ function rectangular(ui, w, ctx) {
   w.setPadding(0, 2, 0, 2);
   const head = ui.row(w, { gap: 4 });
   ui.icon(head, h.icon, 14, c('#FFFFFF'));
-  ui.text(head, h.title, 14.5, c('#FFFFFF'), { weight: 'semibold', scale: 0.7 });
+  ui.text(head, h.rest ? `${h.label} ${h.big} ${h.unit}` : h.title, 14.5, c('#FFFFFF'), { weight: 'semibold', scale: 0.7 });
   ui.fill(head);
   ui.space(w, 1);
   const place = h.place ? ` · ${h.place}` : '';
@@ -3750,7 +3761,8 @@ function rectangular(ui, w, ctx) {
 function inlineText(ctx) {
   const h = ctx.focus.hero;
   if (h.kind === 'now') return `${h.big} 下課 · ${h.name}`;
-  if (h.kind === 'term') return `${h.name}還有 ${h.big} 天`;
+  if (h.rest) return `${h.label} ${h.big} 天`;
+  if (h.kind === 'term') return h.unit ? `${h.big} 天後${h.name}` : `${h.big}${h.name}`; // "5 天後開學", "明天開學"
   const room = h.kind === 'class' && h.day === '今天' && h.place ? ` ${h.place}` : '';
   return `${shortWhen(h)} ${h.name}${room}`.trim();
 }
@@ -4770,7 +4782,7 @@ function heroItem(h, ctx) {
 // An exam in the next two days that isn't the hero right now (you're in class) still gets the big card.
 function topOf(ctx) {
   const f = ctx.focus;
-  if (f.hero.kind === 'term') return { term: true, days: f.hero.days, when: f.hero.when, label: f.hero.label, progress: f.hero.progress, height: DIM.term };
+  if (f.hero.kind === 'term') return { term: true, rest: f.hero.rest, days: f.hero.days, when: f.hero.when, label: f.hero.rest ? `${ctx.breakName}${f.hero.progressLabel}` : f.hero.label, progress: f.hero.progress, height: DIM.term };
   const own = heroItem(f.hero, ctx);
   if (own) return { ...own, height: DIM.top };
   const e = f.items.find((i) => i.kind === 'exam' && !i.tentative && i.days <= 2);
@@ -4948,11 +4960,11 @@ function drawTop(ui, env, L, w, t) {
 function drawTerm(ui, env, L, w, t) {
   const p = L.card;
   const c = L.box(w, p, { v: false, pad: [0, DIM.side + 2, 0, DIM.side + 2], h: t.height });
-  ui.tap(c, { url: env.link('agenda') }, '開學倒數');
+  ui.tap(c, { url: env.link('agenda') }, t.rest ? `${env.ctx.breakName}還有 ${t.days} 天` : '開學倒數');
   ui.text(c, t.days === 1 ? '明天' : String(t.days), t.days === 1 ? 27 : 38, p.text, { weight: 'bold', design: 'Rounded' });
   ui.space(c, 7);
   const a = ui.col(c, { gap: 1 });
-  ui.text(a, t.days === 1 ? '開學' : '天後開學', 14.5, p.text, { weight: 'semibold' });
+  ui.text(a, t.rest ? '天可以放' : t.days === 1 ? '開學' : '天後開學', 14.5, p.text, { weight: 'semibold' });
   ui.text(a, t.when, 12, p.sec);
   ui.fill(c);
   const b = ui.col(c, { gap: 6, w: 112 });
@@ -7503,6 +7515,54 @@ function renderError(sc, message, now) {
 module.exports = { renderWidget, renderError, makeTheme, PALETTE };
 }, {}],
 
+"src/widget/rest.js": [function (module, exports, require) {
+'use strict';
+// The long break, the way a person would put it: how much holiday is left, whether anything is planned,
+// and roughly how far along it is. Not a countdown to school every single day; that starts in its last
+// week. Pure.
+
+const T = require('../lib/time');
+
+const LAST_WEEK = 7;
+
+// 0-based days gone, days of the whole break, days left (today included) → a few words.
+function stageOf(gone, total, left) {
+  if (left <= LAST_WEEK) return '最後一週';
+  if (gone < 1) return '開始放假了';
+  const r = gone / Math.max(1, total);
+  if (r < 0.2) return '才剛開始';
+  if (r < 0.43) return '還早得很';
+  if (r < 0.5) return '快放一半了';
+  if (r < 0.58) return '放一半了';
+  if (left > 14) return '過一半了';
+  return left === 14 ? '剩兩個禮拜' : '剩不到兩個禮拜';
+}
+
+/** → { days, gone, total, progress, stage, lastDay, last: the final week } of the break `key` is in, or null. */
+function breakInfo(key, sem) {
+  const s = sem || {};
+  if (!s.nextSemesterStart || key >= s.nextSemesterStart) return null;
+  const days = T.diffDays(key, s.nextSemesterStart);
+  const gone = s.winterBreakStart ? Math.max(0, T.diffDays(s.winterBreakStart, key)) : 0;
+  const total = s.winterBreakStart ? T.diffDays(s.winterBreakStart, s.nextSemesterStart) : 56;
+  return { days, gone, total, progress: Math.min(1, gone / Math.max(1, total)), stage: stageOf(gone, total, days), lastDay: T.addDays(s.nextSemesterStart, -1), last: days <= LAST_WEEK };
+}
+
+// Kinds that make a day "not free". Notices, the markets and the timetable's own dates don't.
+const PLANS = new Set(['exam', 'deadline', 'review', 'event', 'ride', 'todo', 'opening', 'activity']);
+
+/** What today (from 18:00: tomorrow too) looks like in one short sentence. items: the ranked list. */
+function daySaid(ctx, items) {
+  if (ctx.countdown.error) return '放假中'; // the calendar can't be read: don't claim the day is free
+  const busy = (d) => items.some((i) => i.days === d && PLANS.has(i.kind) && !i.tentative && !(i.time && i.at <= ctx.now));
+  const evening = T.parts(ctx.now).minutes >= 18 * 60;
+  if (!evening) return busy(0) ? '今天有安排' : '今天沒事';
+  return busy(1) ? '明天有安排' : '明天也沒事';
+}
+
+module.exports = { LAST_WEEK, stageOf, breakInfo, daySaid };
+}, {"../lib/time":"src/lib/time.js"}],
+
 "src/widget/rotation.js": [function (module, exports, require) {
 'use strict';
 // Which look the large widget wears today: config/styles.json lists the rotation, one per day, and
@@ -7817,12 +7877,18 @@ const isDay = (d, today) => {
   const s = String(d || '');
   return s === today || s === today.slice(5);
 };
+// 跨年 goes on through New Year's Day: the moment it counts down to has to be there too.
+const isOn = (x, today) => isDay(x.date, today) || (x.style === 'fire' && isDay(x.date, T.addDays(today, -1)));
+
+// The first hours of the year: too late for the dim night view, people are still up.
+const NEW_YEAR_UNTIL = 3 * 60;
+const newYearNight = (now) => { const p = T.parts(now); return p.m === 1 && p.d === 1 && p.minutes < NEW_YEAR_UNTIL; };
 
 // config/styles.json: { special: [{ date: '12-31' | '2027-02-06', style }], rules: { exam: 'rpg', rain: 'neon' } }
 function autoStyle(ctx, state) {
   const cfg = ctx.cfg.styles || {};
   if (ctx.settings && ctx.settings.off && ctx.settings.off.autoStyle) return null;
-  const fest = (Array.isArray(cfg.special) ? cfg.special : []).find((x) => x && isDay(x.date, ctx.today) && x.style);
+  const fest = (Array.isArray(cfg.special) ? cfg.special : []).find((x) => x && x.style && isOn(x, ctx.today));
   if (fest) return { name: fest.style, reason: '節日' };
   const rules = cfg.rules || {};
   const exam = (ctx.examList || []).some(({ e }) => !e.uncertain && e.end > ctx.now && T.diffDays(ctx.today, e.startKey) <= 1);
@@ -7845,7 +7911,7 @@ function specialView(ctx, state) {
   return views.find((v) => v.id !== hidden && !HIDDEN.has(v.name)) || null;
 }
 
-module.exports = { autoStyle, specialView };
+module.exports = { autoStyle, specialView, newYearNight, NEW_YEAR_UNTIL };
 }, {"../lib/time":"src/lib/time.js","./hidden":"src/widget/hidden.js"}],
 
 "src/widget/state.js": [function (module, exports, require) {
@@ -8225,7 +8291,7 @@ module.exports = {
 // All text is native; the pictures are dark where it sits, and a gradient stands in without them.
 
 const { estimate, clip } = require('../draw');
-const { brief, itemName, CJK_RE } = require('./shorten');
+const { brief, itemName, dayOf, CJK_RE } = require('./shorten');
 
 // accent: the timer and small marks; glow: the light around the number; sky: the stand-in for the
 // picture, top to bottom; page: background of the opened pages.
@@ -8279,7 +8345,7 @@ function whenOf(i) {
   if (i.overdue) return '已過期';
   if (i.until) return i.until;
   if (i.days >= 2) return `${i.tentative ? '約 ' : ''}${i.days} 天後`;
-  return `${i.tentative ? '可能' : ''}${i.days ? '明天' : '今天'}${i.time ? ` ${i.time}` : ''}`;
+  return `${i.tentative ? '可能' : ''}${dayOf(i)}${i.time ? ` ${i.time}` : ''}`;
 }
 
 const wxColor = (icon) => (/rain|drizzle|bolt|snow/.test(icon) ? '#9FD8FF' : /sun|moon/.test(icon) ? '#FFE08A' : '#E3EAF2');
@@ -8647,7 +8713,7 @@ const T = require('../../lib/time');
 const { createCanvas, estimate, clip } = require('../draw');
 const { formatPrice, formatPct, trendColor, limitText } = require('../stocks');
 const { hueOf } = require('../pages/look');
-const { brief, itemName } = require('./shorten');
+const { brief, itemName, dayOf } = require('./shorten');
 
 // The picture an instrument is drawn on. It sits flush in the tile's upper right corner, so glows can
 // run to the edge while the drawing itself keeps to RIGHT.
@@ -8850,8 +8916,8 @@ function itemTile(i, ctx, m) {
   if (i.overdue) Object.assign(t, { big: '過期', label: i.note || i.dateText, bigHue: RED });
   else if (i.until === '現在') Object.assign(t, { big: '現在', label: '開始了' });
   else if (i.until) Object.assign(t, { pre: '到', big: i.until.replace(/^到 /, ''), label: '進行中', draw: (cv, c) => calendarDots(cv, c, hue, ctx.today, Math.max(0, T.diffDays(ctx.today, T.dateKey(i.at)))) });
-  else if (near && timed(i.time)) Object.assign(t, { big: i.time, label: i.days ? '明天' : '今天', draw: (cv, c) => clock(cv, c, hue, i.time) });
-  else if (near) Object.assign(t, { big: i.days ? '明天' : '今天' });
+  else if (near && timed(i.time)) Object.assign(t, { big: i.time, label: dayOf(i), draw: (cv, c) => clock(cv, c, hue, i.time) });
+  else if (near) Object.assign(t, { big: dayOf(i) });
   else Object.assign(t, { big: String(i.days), unit: '天後' });
   if (i.tentative) t.pre = near ? '可能' : '約';
   if (!t.draw && !i.overdue) t.draw = (cv, c) => calendarDots(cv, c, hue, ctx.today, i.days);
@@ -9245,7 +9311,7 @@ const T = require('../../lib/time');
 const MAP = require('./campus-map.json'); // tenths of a point; made together with the pictures
 const { createCanvas, estimate, fitSize, clip } = require('../draw');
 const { buildingOf, dormOf } = require('../leave');
-const { brief, itemName } = require('./shorten');
+const { brief, itemName, dayOf } = require('./shorten');
 
 const VERSION = 1; // same number as in campus.py; the phone keeps a picture for ever under its name
 const W = 352;
@@ -9337,7 +9403,7 @@ function whenOf(i) {
   if (i.overdue) return '過期';
   if (i.until) return i.until;
   if (i.days <= 0) return i.time && i.time !== '23:59' ? i.time : '今天';
-  return `${i.tentative ? '約 ' : ''}${i.days === 1 ? '明天' : `${i.days} 天`}`;
+  return `${i.tentative ? '約 ' : ''}${i.days === 1 ? dayOf(i) : `${i.days} 天`}`;
 }
 
 /** Up to three things, soonest first. In the winter break the holiday's own dates go first. */
@@ -9622,7 +9688,7 @@ function render(ui, f, env) {
     topRow(ui, w, f, env);
     sky(ui, w, open, h.title);
     words(ui, w, env, {
-      label: h.label, target: h.target, verb: h.verb, when: h.when && h.when !== h.big ? h.when : '', big: h.big, unit: h.unit, title: brief(h.title, 11, courses, 'bold'), sub: elsewhere, open, name: h.title,
+      label: h.label, target: h.target, verb: h.verb, when: !h.rest && h.when && h.when !== h.big ? h.when : '', big: h.big, unit: h.unit, title: brief(h.title, 11, courses, 'bold'), sub: h.rest ? h.when : elsewhere, open, name: h.title,
       side: ships.length ? (row) => {
         ui.fill(row);
         const col = ui.col(row, { w: W - 32 - (LEFT - 16) - 4 });
@@ -9709,10 +9775,12 @@ const SCENES = {
   },
 };
 
-// The next 1 January, 00:00 in Taipei.
+// The next 1 January, 00:00 in Taipei. On New Year's Day itself it is today: `here`.
 function newYear(now) {
-  const year = T.parts(now).y + 1;
-  return { year, at: T.at(`${year}-01-01`) };
+  const p = T.parts(now);
+  const here = p.m === 1 && p.d === 1;
+  const year = here ? p.y : p.y + 1;
+  return { year, at: T.at(`${year}-01-01`), here };
 }
 // 2027 → 羊. Only right from 大年初一 on, which is when it is used.
 const animalOf = (year) => ANIMALS[(((year - 4) % 12) + 12) % 12];
@@ -9731,6 +9799,7 @@ function firstClass(ctx) {
 
 // "09:10", "明天 09:10", "53 天", "12:00 下課"
 function whenText(h) {
+  if (h.rest) return `${h.label} ${h.big} ${h.unit}`;
   if (h.kind === 'now') return `${h.big} 下課`;
   if (/\D/.test(h.big) && h.when && h.when.includes(h.big) && h.when.length <= 9) return h.when;
   return `${/:/.test(h.big) && h.day && h.day !== '今天' ? `${h.day} ` : ''}${h.big}${h.unit ? ` ${h.unit}` : ''}`;
@@ -9745,7 +9814,7 @@ function heroPanel(ui, w, f, env, s) {
   const right = whenText(h);
   const edge = look.edge ? { border: c(look.edge), bw: 1 } : {};
   const clock = h.target ? ui.timerWidth(h.target, env.now, 13) + 3 + estimate(h.verb, 12, 'medium') : 0;
-  const sub = !h.target && h.when && !right.includes(h.when) && !h.when.includes(right) ? h.when : '';
+  const sub = !h.target && !h.rest && h.when && !right.includes(h.when) && !h.when.includes(right) ? h.when : '';
   const free = INNER - 20 - estimate(right, 14, 'bold') - 8;
   const one = free - (clock || (sub ? estimate(sub, 12, 'medium') : 0)) - 8;
   const open = (box) => ui.tap(box, { url: h.url || env.link(h.tab) }, h.title);
@@ -9832,10 +9901,16 @@ const MIDDLE = {
     if (!picture) bigWords(ui, w, s, 50, halo(ui, '#FFB040', 16, 0.55, 0));
   },
   fire(ui, w, f, env, s) {
-    yearRow(ui, w, newYear(env.now).year, env, s);
+    const next = newYear(env.now);
+    yearRow(ui, w, next.year, env, s);
     ui.fill(w);
+    if (next.here) {
+      line(ui, w, '新年快樂', 38, ui.c(s.title), { weight: 'heavy', design: 'Rounded', shadow: halo(ui, '#FFB040', 14, 0.9, 0) });
+      ui.space(w, 10);
+      return;
+    }
     line(ui, w, s.words, 14, ui.c(s.title), { weight: 'bold', shadow: halo(ui, s.shade, 6, 1, 1) });
-    ui.centered(w, (r) => ui.timer(r, newYear(env.now).at, env.now, 40, ui.c(s.title), { weight: 'heavy', h: 46, shadow: halo(ui, '#FFB040', 12, 0.9, 0) }));
+    ui.centered(w, (r) => ui.timer(r, next.at, env.now, 40, ui.c(s.title), { weight: 'heavy', h: 46, shadow: halo(ui, '#FFB040', 12, 0.9, 0) }));
     ui.space(w, 6);
   },
   spring(ui, w, f, env, s, picture) {
@@ -10315,7 +10390,7 @@ const mid = (cv, str, x, y, o) => cv.text(str, x, y - o.size * (CJK_RE.test(str)
 
 // { label, tone, day, right, lines: [1 or 2], size }
 function signWords(h, p) {
-  const label = h.big === '過期' ? '過站了' : isRunning(h) ? '本站' : h.big === '現在' ? '到站了' : h.kind === 'term' ? '終點站' : h.kind === 'free' ? h.label
+  const label = h.rest ? h.label.replace(/還有$/, '線') : h.big === '過期' ? '過站了' : isRunning(h) ? '本站' : h.big === '現在' ? '到站了' : h.kind === 'term' ? '終點站' : h.kind === 'free' ? h.label
     : p.stations.some((s) => s.side === 'before') ? '下一大站' : '下一站';
   const day = h.target && h.day && h.day !== '今天' ? h.day : '';
   const wide = SIGN.w - 2 * SIGN.pad;
@@ -10323,7 +10398,7 @@ function signWords(h, p) {
   const size = fitSize(title, wide, 33, 23, 'bold');
   // Without a countdown: the date, unless the yellow sign has it already.
   const dated = !h.place && p.exit;
-  const right = h.target ? h.verb : dated ? (h.kind === 'term' || h.big === '過期' ? h.label : h.day) : h.when && h.when !== h.big ? h.when : '';
+  const right = h.target ? h.verb : h.rest ? h.progressLabel : dated ? (h.kind === 'term' || h.big === '過期' ? h.label : h.day) : h.when && h.when !== h.big ? h.when : '';
   const out = { label, tone: h.big === '過期' ? RED : GREEN, day, right, lines: [title], size };
   if (estimate(title, size, 'bold') <= wide) return out;
   // Two smaller lines; the first ends at a gap if there is one near its end.
@@ -10583,7 +10658,7 @@ module.exports = {"alley":{"file":"neon-alley-1.jpg","rows":[3,6],"signs":{"time
 // Latin words lying on their side). Pure: everything is worked out in points, nothing is drawn here.
 
 const T = require('../../lib/time');
-const { brief, itemName } = require('./shorten');
+const { brief, itemName, dayOf } = require('./shorten');
 const tubes = require('./neon-tubes');
 
 const CAP = 0.74; // height of a tube letter next to a Chinese character of size 1
@@ -10602,7 +10677,7 @@ function whenOf(i, today) {
   }
   const about = i.tentative ? '約' : '';
   if (i.days >= 2) return `${about}${i.days}天`;
-  if (i.days === 1) return `${about}明天`;
+  if (i.days === 1) return `${about}${dayOf(i)}`;
   const m = /^(\d\d):(00|30)$/.exec(i.time || '');
   return m && i.kind !== 'todo' && i.kind !== 'deadline' ? `${Number(m[1])}點${m[2] === '30' ? '半' : ''}` : '今天';
 }
@@ -11170,7 +11245,7 @@ module.exports = { art: (f, env) => [BOARDS[boardOf(env)].file], skin, render, b
 
 const T = require('../../lib/time');
 const { createCanvas, estimate, clip } = require('../draw');
-const { brief, itemName, CJK_RE } = require('./shorten');
+const { brief, itemName, dayOf, CJK_RE } = require('./shorten');
 
 const HOUR = 3600000;
 const LIMIT = 0.171; // relative luminance of 45 % white on black
@@ -11345,7 +11420,7 @@ function oneMore(ctx) {
   const first = firstToday(ctx);
   const i = list.find((x) => first && x.time && !x.days && x.at.getTime() === first.getTime()) || list[0];
   if (!i) return null;
-  const when = i.overdue ? '已過期' : i.until ? i.until : i.days >= 2 ? `${i.tentative ? '約 ' : ''}${i.days} 天後` : `${i.tentative ? '可能' : ''}${i.days ? '明天' : '今天'}${i.time ? ` ${i.time}` : ''}`;
+  const when = i.overdue ? '已過期' : i.until ? i.until : i.days >= 2 ? `${i.tentative ? '約 ' : ''}${i.days} 天後` : `${i.tentative ? '可能' : ''}${dayOf(i)}${i.time ? ` ${i.time}` : ''}`;
   return { item: i, when };
 }
 
@@ -11997,7 +12072,7 @@ function render(ui, f, env) {
   const what = ui.row(line, { gap: 5, h: 16 });
   ui.tap(what, open, h.title);
   ui.icon(what, h.icon, 13, c(tint));
-  ui.text(what, h.label, 12.5, c(tint), { weight: 'semibold' });
+  ui.text(what, h.rest ? h.name : h.label, 12.5, c(tint), { weight: 'semibold' }); // the number is far from here: "寒假還有" stands alone as the title
   ui.fill(line);
   const right = ui.row(line, { gap: 4, h: 16 });
   ui.tap(right, { url: env.link('weather') }, '天氣');
@@ -12010,7 +12085,7 @@ function render(ui, f, env) {
   ui.space(w, 3);
   const title = ui.row(w, { h: 30, pad: [0, IN, 0, IN] });
   ui.tap(title, open, h.title);
-  ui.text(title, h.type ? `${h.name} ${h.type}` : h.name, 24, white(1), { weight: 'bold', scale: 0.5, shadow: { color: c('#000000', 0.5), radius: 5 } });
+  ui.text(title, h.rest ? h.label : h.type ? `${h.name} ${h.type}` : h.name, 24, white(1), { weight: 'bold', scale: 0.5, shadow: { color: c('#000000', 0.5), radius: 5 } });
   ui.fill(title);
   const sub = ui.row(w, { h: 18, gap: 10, pad: [0, IN, 0, IN] });
   ui.tap(sub, open, h.title);
@@ -12432,6 +12507,7 @@ module.exports = { COVERS, kit, arc };
 const T = require('../../lib/time');
 const { createCanvas, estimate, clip } = require('../draw');
 const { matchCourses, compact } = require('../focus');
+const { dayOf } = require('./shorten');
 const { formatPrice, formatPct } = require('../stocks');
 const { COVERS, kit } = require('./play-covers');
 
@@ -12477,7 +12553,7 @@ const coursesOf = (env) => (env.ctx && env.ctx.courses && env.ctx.courses.course
 
 // ---------------------------------------------------------------- the track
 
-const dayName = (i) => (i.days <= 0 ? '今天' : i.days === 1 ? '明天' : i.days === 2 ? '後天' : i.dateText);
+const dayName = (i) => (i.days <= 1 ? dayOf(i) : i.days === 2 ? '後天' : i.dateText);
 const isTime = (s) => /^\d{1,2}:\d{2}$/.test(s);
 const spaced = (...parts) => parts.filter(Boolean).join(' ');
 const START = { exam: '開演', class: '上課', opening: '開放預約', macro: '公布', event: '開始', activity: '開始', review: '開始', date: '開始' };
@@ -12500,8 +12576,7 @@ function heroTrack(h, env) {
     const p = Math.min(0.999, h.progress);
     Object.assign(t, { playing: true, kicker: `正在播放・${h.label}`, since: new Date((env.now.getTime() - p * h.target.getTime()) / (1 - p)), mid: `${h.big} ${h.kind === 'now' ? '下課' : '結束'}`, extra: teacher });
   } else if (h.kind === 'term') {
-    const nth = /第 \d+ 天/.exec(h.label);
-    Object.assign(t, { playing: true, kicker: '正在播放', name: env.ctx.breakName, sub: nth ? nth[0] : h.label, extra: h.name === '開學' ? `${h.when} 開學` : h.name });
+    Object.assign(t, { playing: true, kicker: '正在播放', name: env.ctx.breakName, sub: `第 ${h.nth} 天`, extra: h.rest ? h.name : `${h.when} 開學` });
   } else if (h.kind === 'free') {
     const day = T.parts(env.now).minutes / 1440;
     Object.assign(t, { playing: true, kicker: `${h.label}・${h.when}`, sub: '想做什麼都可以', progress: day, left: `今天過了 ${Math.round(day * 100)}%`, right: '' });
@@ -12869,7 +12944,7 @@ function render(ui, f, env) {
 }
 
 module.exports = { art, skin, render, coverOf, fitTitle, heroTrack, itemTrack };
-}, {"../../lib/time":"src/lib/time.js","../draw":"src/widget/draw.js","../focus":"src/widget/focus.js","../stocks":"src/widget/stocks.js","./play-covers":"src/widget/styles/play-covers.js"}],
+}, {"../../lib/time":"src/lib/time.js","../draw":"src/widget/draw.js","../focus":"src/widget/focus.js","./shorten":"src/widget/styles/shorten.js","../stocks":"src/widget/stocks.js","./play-covers":"src/widget/styles/play-covers.js"}],
 
 "src/widget/styles/poster-digits.js": [function (module, exports, require) {
 'use strict';
@@ -12913,7 +12988,7 @@ module.exports = {
 
 const T = require('../../lib/time');
 const { createCanvas, estimate, clip } = require('../draw');
-const { brief, itemName } = require('./shorten');
+const { brief, itemName, dayOf } = require('./shorten');
 const GLYPHS = require('./poster-digits');
 
 // The user's widget. Others are narrower for their height, so the picture is a little taller than
@@ -13165,18 +13240,20 @@ function content(f, env) {
   if (place) facts.push(place);
   if (h.placeNote && h.placeNote !== '平常教室') facts.push(h.placeNote);
   const p = split(h.big, h.unit);
-  if (p.kind === 'days') facts.push(h.when);
+  if (h.rest) facts.push(h.when, h.name);
+  else if (p.kind === 'days') facts.push(h.when);
   else if (p.kind === 'date' && h.when !== f.date) facts.push(`${h.day} ${f.date}`.trim(), h.when);
   else if (h.kind === 'class' || h.kind === 'now') facts.push(rest);
   else if (h.kind === 'exam' && p.kind === 'time') facts.push(h.when, md ? T.mdw(T.addDays(ctx.today, h.days)) : null);
-  else facts.push(h.when);
+  else if (h.when !== `${h.day} ${h.big}` || !h.label.startsWith(h.day)) facts.push(h.when); // "今晚 12 點" is over it already
   const type = h.type === '考試' && /考|駕照|測/.test(h.name) ? '' : h.type;
-  const name = aside ? aside[1] : h.name;
+  // The number stands apart from the words here, so "寒假還有" is the headline and not a line above another one.
+  const name = aside ? aside[1] : h.rest ? h.label : h.name;
   // "期末考" and "明天 09:10" already say it all; "後天的考試" is said when the day is the big word.
-  const obvious = (!!type && p.kind !== 'word') || h.kind === 'event' || h.label === '接下來';
+  const obvious = h.rest || (!!type && p.kind !== 'word') || h.kind === 'event' || h.label === '接下來';
   const kicker = obvious && h.verb !== '後結束' ? '' : h.label;
   const told = [kicker, name, ...facts].join('|');
-  const plain = p.kind === 'days' ? `${h.big} ${h.unit}後` : (p.kind === 'word' || p.kind === 'other') && !told.includes(h.big) ? (h.big === '過期' ? '已過期' : h.big) : '';
+  const plain = h.rest ? h.progressLabel : p.kind === 'days' ? `${h.big} ${h.unit}後` : (p.kind === 'word' || p.kind === 'other') && !told.includes(h.big) ? (h.big === '過期' ? '已過期' : h.big) : '';
   return {
     ...p,
     kicker, name, type, place,
@@ -13196,7 +13273,7 @@ function namesOf(i, courses) {
 }
 
 // First column of the timetable: "23:59", "明天", "5 天", "過期".
-const rowOf = (i) => ({ a: i.overdue ? '過期' : i.until ? i.until : i.days >= 2 ? `${i.tentative ? '約 ' : ''}${i.days} 天` : i.tentative ? `約${i.days ? '明天' : '今天'}` : i.days === 1 ? '明天' : i.time || '今天' });
+const rowOf = (i) => ({ a: i.overdue ? '過期' : i.until ? i.until : i.days >= 2 ? `${i.tentative ? '約 ' : ''}${i.days} 天` : i.tentative ? `約${i.days ? '明天' : '今天'}` : i.days === 1 ? dayOf(i) : i.time || '今天' });
 
 // ---------------------------------------------------------------- blocks of text
 
@@ -13558,6 +13635,7 @@ const { createCanvas, estimate, clip } = require('../draw');
 const T = require('../../lib/time');
 const { xpFor, EXAM_XP } = require('../game');
 const { shelf } = require('../pages/tools-model');
+const { dayOf } = require('./shorten');
 const loot = require('./rpg-loot');
 const MINI = require('./rpg-mini.json');
 
@@ -13825,6 +13903,7 @@ function order(h) {
   if (h.kind === 'class') return [`${h.when}　${at ? `前往 ${at}` : ''}`, note];
   if (h.kind === 'opening') return [`${h.when} 開搶`, at];
   if (h.kind === 'review') return [`${h.when}　看考卷去`, at];
+  if (h.rest) return [h.name, h.when];
   if (h.kind === 'term') return [`${h.when} ${h.name}`, h.progressLabel];
   if (h.kind === 'free') return [`${h.when}　${h.name}`, ''];
   if (h.id === 'setup:term') return [h.when || h.label, ''];
@@ -13854,7 +13933,7 @@ const isTime = (s) => /^\d{1,2}:\d{2}$/.test(s);
 // What stands in the countdown's place when there is nothing to count by the second. → [big, unit, label]
 function still(h) {
   const verb = { exam: '後開戰', term: '後開學', deadline: '後截止', event: '後出發', review: '後開獎', opening: '後開搶' }[h.kind] || '後到';
-  if (h.unit) return [h.big, h.unit, verb];
+  if (h.unit) return [h.big, h.unit, h.rest ? '剩餘假期' : verb];
   if (isTime(h.big)) return [h.big, '', h.day === '今天' ? h.label : h.day];
   return [h.big, '', h.kind === 'exam' ? (/全天/.test(h.when) ? '全天考試' : '就要開戰') : h.kind === 'free' ? '和平的一天' : h.label];
 }
@@ -13866,7 +13945,7 @@ const gainOf = (i) => (i.kind === 'exam' ? (i.tentative || /暫定/.test(i.type 
 function quest(i) {
   const late = i.overdue;
   const rest = i.id === 'date:break';
-  const when = late ? '過期' : i.until ? i.until : i.days >= 2 ? `${i.tentative ? '約 ' : ''}${i.days} 天` : `${i.tentative ? '可能' : ''}${i.days === 1 ? '明天' : '今天'}${i.time ? ` ${i.time}` : ''}`;
+  const when = late ? '過期' : i.until ? i.until : i.days >= 2 ? `${i.tentative ? '約 ' : ''}${i.days} 天` : `${i.tentative ? '可能' : ''}${dayOf(i)}${i.time ? ` ${i.time}` : ''}`;
   return {
     tag: rest ? '補給' : i.id === 'date:term' ? '新章' : i.id === 'setup:term' ? '新章' : TAG[i.kind] || '任務',
     title: rest ? '寒假回血' : i.title, when,
@@ -13897,7 +13976,7 @@ function header(ui, f, env, w, corner, plate) {
       ui.text(a, HEAD[h.kind] || '任務', 13, c(rest ? C.green : C.yellow), { weight: 'heavy' });
       ui.space(a, 8);
     }
-    ui.text(a, fitted(h.kind === 'exam' || h.kind === 'opening' ? h.title : rest ? h.label : h.name, INNER - 105 - (plate ? 20 : 0), 15, 0.62), 15, c(C.white), { weight: 'bold', scale: 0.6 });
+    ui.text(a, fitted(h.kind === 'exam' || h.kind === 'opening' ? h.title : h.rest ? `${env.ctx.breakName}第 ${h.nth} 天` : rest ? h.label : h.name, INNER - 105 - (plate ? 20 : 0), 15, 0.62), 15, c(C.white), { weight: 'bold', scale: 0.6 });
     ui.space(a, 8);
     ui.fill(a);
     const gain = gainOf(h);
@@ -14123,7 +14202,7 @@ function render(ui, f, env) {
 }
 
 module.exports = { art: (f, env) => files(stage(f.hero, env.day)), skin, render, stage, files, hp, periodsOf, gainOf, slotsOf, CAST, SIZE };
-}, {"../draw":"src/widget/draw.js","../../lib/time":"src/lib/time.js","../game":"src/widget/game.js","../pages/tools-model":"src/widget/pages/tools-model.js","./rpg-loot":"src/widget/styles/rpg-loot.js","./rpg-mini.json":"src/widget/styles/rpg-mini.json"}],
+}, {"../draw":"src/widget/draw.js","../../lib/time":"src/lib/time.js","../game":"src/widget/game.js","../pages/tools-model":"src/widget/pages/tools-model.js","./shorten":"src/widget/styles/shorten.js","./rpg-loot":"src/widget/styles/rpg-loot.js","./rpg-mini.json":"src/widget/styles/rpg-mini.json"}],
 
 "src/widget/styles/shorten.js": [function (module, exports, require) {
 'use strict';
@@ -14180,17 +14259,20 @@ function itemName(i, max, courses) {
   return brief(base, max, courses);
 }
 
-// "今天 14:00" / "明天" / "5 天" / "約 5 天" / "可能明天"
+// The day of something close: "今天", "明天", and "今晚" for what starts between midnight and 05:00.
+const dayOf = (i) => (i.days <= 0 ? '今天' : i.tonight ? '今晚' : '明天');
+
+// "今天 14:00" / "明天" / "今晚 00:00" / "5 天" / "約 5 天" / "可能明天"
 function whenShort(i) {
   if (i.until) return i.until;
   if (i.days >= 2) return `${i.tentative ? '約 ' : ''}${i.days} 天`;
-  return `${i.tentative ? '可能' : ''}${i.days === 1 ? '明天' : '今天'}${i.time ? ` ${i.time}` : ''}`;
+  return `${i.tentative ? '可能' : ''}${dayOf(i)}${i.time ? ` ${i.time}` : ''}`;
 }
 
 // Which of `n` looks a style wears this time: env.day counts how often it has come back.
 const variantOf = (env, n) => Math.abs(env.day || 0) % n;
 
-module.exports = { brief, itemName, whenShort, variantOf, em, CJK_RE };
+module.exports = { brief, itemName, dayOf, whenShort, variantOf, em, CJK_RE };
 }, {"../draw":"src/widget/draw.js"}],
 
 "src/widget/styles/ticket.js": [function (module, exports, require) {
@@ -14239,6 +14321,7 @@ function printed(f, ctx) {
 
 // The hero as one of the things below the ticket, when it isn't the ride itself.
 function heroThing(h, courses) {
+  if (h.rest) return { name: h.label, when: `${h.big} ${h.unit}`, url: h.url, tab: h.tab, title: `${h.label} ${h.big} ${h.unit}`, hot: false };
   const clock = /^\d{1,2}:\d{2}$/.test(h.big);
   const when = h.kind === 'now' || h.verb === '後結束' ? `到 ${h.big}` : clock ? `${h.day && h.day !== '今天' ? `${h.day} ` : ''}${h.big}` : h.unit ? `${h.big} ${h.unit}` : h.big;
   return { name: brief(h.title, 7, courses), when, url: h.url, tab: h.tab, title: h.title, hot: h.color === 'red', target: h.target, verb: h.verb };
@@ -15196,6 +15279,7 @@ const falls = (h) => h.kind === 'now' || h.verb === '後結束';
 // The line above the big time. null = no edge to wait for, so no little step in front of it either.
 function edgeWord(h) {
   if (h.kind === 'free') return ['整天低電位', null];
+  if (h.rest) return ['維持高電位', null];
   if (h.id === 'setup:term') return ['沒有訊號', null];
   if (h.big === '過期') return ['已經逾時', null];
   return falls(h) ? ['下一個下降緣', 'fall'] : ['下一個上升緣', 'rise'];
@@ -17358,7 +17442,7 @@ function heroModel(ctx, raw) {
   const inClass = h.kind === 'now' || h.kind === 'class';
   return {
     kind: h.kind, id: h.id, icon: iconOf(h.kind), label: h.label, title: h.course && inClass ? h.course.name : h.title || h.name, big: h.big, unit: h.unit, tone: toneOf(h.color), place: h.place, note: h.placeNote,
-    when: h.kind === 'now' || h.kind === 'free' ? null : T.mdw(day),
+    when: h.kind === 'now' || h.kind === 'free' ? null : h.rest ? h.when : T.mdw(day),
     at, verb: h.verb, from: at && p < 1 ? Math.round(at - (at - now) / (1 - p)) : null, p, bar: at || h.kind !== 'exam' ? h.progressLabel || '' : h.days > 0 ? `還有 ${h.days} 天` : '就是今天',
     tick: !!h.id && !NO_TICK.has(h.kind) && !FIXED.has(h.id), url: isWeb(h.url), course: h.course && inClass ? h.course.id : null,
     rows: [['時間', e ? rangeOf(e) : `${T.mdw(day)}${/^\d{1,2}:\d{2}$/.test(h.big) ? h.big : ''}`], ['地點', placeText(h.place, h.placeNote)], ['行事曆', e && e.calendar]].filter((r) => r[1]),

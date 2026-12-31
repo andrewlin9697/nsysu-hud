@@ -43,7 +43,7 @@ const mid = (cv, str, x, y, o) => cv.text(str, x, y - o.size * (CJK_RE.test(str)
 
 // { label, tone, day, right, lines: [1 or 2], size }
 function signWords(h, p) {
-  const label = h.big === '過期' ? '過站了' : isRunning(h) ? '本站' : h.big === '現在' ? '到站了' : h.kind === 'term' ? '終點站' : h.kind === 'free' ? h.label
+  const label = h.rest ? h.label.replace(/還有$/, '線') : h.big === '過期' ? '過站了' : isRunning(h) ? '本站' : h.big === '現在' ? '到站了' : h.kind === 'term' ? '終點站' : h.kind === 'free' ? h.label
     : p.stations.some((s) => s.side === 'before') ? '下一大站' : '下一站';
   const day = h.target && h.day && h.day !== '今天' ? h.day : '';
   const wide = SIGN.w - 2 * SIGN.pad;
@@ -51,7 +51,7 @@ function signWords(h, p) {
   const size = fitSize(title, wide, 33, 23, 'bold');
   // Without a countdown: the date, unless the yellow sign has it already.
   const dated = !h.place && p.exit;
-  const right = h.target ? h.verb : dated ? (h.kind === 'term' || h.big === '過期' ? h.label : h.day) : h.when && h.when !== h.big ? h.when : '';
+  const right = h.target ? h.verb : h.rest ? h.progressLabel : dated ? (h.kind === 'term' || h.big === '過期' ? h.label : h.day) : h.when && h.when !== h.big ? h.when : '';
   const out = { label, tone: h.big === '過期' ? RED : GREEN, day, right, lines: [title], size };
   if (estimate(title, size, 'bold') <= wide) return out;
   // Two smaller lines; the first ends at a gap if there is one near its end.

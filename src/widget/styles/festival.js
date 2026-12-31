@@ -36,10 +36,12 @@ const SCENES = {
   },
 };
 
-// The next 1 January, 00:00 in Taipei.
+// The next 1 January, 00:00 in Taipei. On New Year's Day itself it is today: `here`.
 function newYear(now) {
-  const year = T.parts(now).y + 1;
-  return { year, at: T.at(`${year}-01-01`) };
+  const p = T.parts(now);
+  const here = p.m === 1 && p.d === 1;
+  const year = here ? p.y : p.y + 1;
+  return { year, at: T.at(`${year}-01-01`), here };
 }
 // 2027 → 羊. Only right from 大年初一 on, which is when it is used.
 const animalOf = (year) => ANIMALS[(((year - 4) % 12) + 12) % 12];
@@ -58,6 +60,7 @@ function firstClass(ctx) {
 
 // "09:10", "明天 09:10", "53 天", "12:00 下課"
 function whenText(h) {
+  if (h.rest) return `${h.label} ${h.big} ${h.unit}`;
   if (h.kind === 'now') return `${h.big} 下課`;
   if (/\D/.test(h.big) && h.when && h.when.includes(h.big) && h.when.length <= 9) return h.when;
   return `${/:/.test(h.big) && h.day && h.day !== '今天' ? `${h.day} ` : ''}${h.big}${h.unit ? ` ${h.unit}` : ''}`;
@@ -72,7 +75,7 @@ function heroPanel(ui, w, f, env, s) {
   const right = whenText(h);
   const edge = look.edge ? { border: c(look.edge), bw: 1 } : {};
   const clock = h.target ? ui.timerWidth(h.target, env.now, 13) + 3 + estimate(h.verb, 12, 'medium') : 0;
-  const sub = !h.target && h.when && !right.includes(h.when) && !h.when.includes(right) ? h.when : '';
+  const sub = !h.target && !h.rest && h.when && !right.includes(h.when) && !h.when.includes(right) ? h.when : '';
   const free = INNER - 20 - estimate(right, 14, 'bold') - 8;
   const one = free - (clock || (sub ? estimate(sub, 12, 'medium') : 0)) - 8;
   const open = (box) => ui.tap(box, { url: h.url || env.link(h.tab) }, h.title);
@@ -159,10 +162,16 @@ const MIDDLE = {
     if (!picture) bigWords(ui, w, s, 50, halo(ui, '#FFB040', 16, 0.55, 0));
   },
   fire(ui, w, f, env, s) {
-    yearRow(ui, w, newYear(env.now).year, env, s);
+    const next = newYear(env.now);
+    yearRow(ui, w, next.year, env, s);
     ui.fill(w);
+    if (next.here) {
+      line(ui, w, '新年快樂', 38, ui.c(s.title), { weight: 'heavy', design: 'Rounded', shadow: halo(ui, '#FFB040', 14, 0.9, 0) });
+      ui.space(w, 10);
+      return;
+    }
     line(ui, w, s.words, 14, ui.c(s.title), { weight: 'bold', shadow: halo(ui, s.shade, 6, 1, 1) });
-    ui.centered(w, (r) => ui.timer(r, newYear(env.now).at, env.now, 40, ui.c(s.title), { weight: 'heavy', h: 46, shadow: halo(ui, '#FFB040', 12, 0.9, 0) }));
+    ui.centered(w, (r) => ui.timer(r, next.at, env.now, 40, ui.c(s.title), { weight: 'heavy', h: 46, shadow: halo(ui, '#FFB040', 12, 0.9, 0) }));
     ui.space(w, 6);
   },
   spring(ui, w, f, env, s, picture) {

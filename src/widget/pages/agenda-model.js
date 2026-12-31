@@ -62,7 +62,7 @@ function heroItem(h, ctx) {
 // An exam in the next two days that isn't the hero right now (you're in class) still gets the big card.
 function topOf(ctx) {
   const f = ctx.focus;
-  if (f.hero.kind === 'term') return { term: true, days: f.hero.days, when: f.hero.when, label: f.hero.label, progress: f.hero.progress, height: DIM.term };
+  if (f.hero.kind === 'term') return { term: true, rest: f.hero.rest, days: f.hero.days, when: f.hero.when, label: f.hero.rest ? `${ctx.breakName}${f.hero.progressLabel}` : f.hero.label, progress: f.hero.progress, height: DIM.term };
   const own = heroItem(f.hero, ctx);
   if (own) return { ...own, height: DIM.top };
   const e = f.items.find((i) => i.kind === 'exam' && !i.tentative && i.days <= 2);

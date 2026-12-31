@@ -8,7 +8,7 @@ const T = require('../../lib/time');
 const MAP = require('./campus-map.json'); // tenths of a point; made together with the pictures
 const { createCanvas, estimate, fitSize, clip } = require('../draw');
 const { buildingOf, dormOf } = require('../leave');
-const { brief, itemName } = require('./shorten');
+const { brief, itemName, dayOf } = require('./shorten');
 
 const VERSION = 1; // same number as in campus.py; the phone keeps a picture for ever under its name
 const W = 352;
@@ -100,7 +100,7 @@ function whenOf(i) {
   if (i.overdue) return '過期';
   if (i.until) return i.until;
   if (i.days <= 0) return i.time && i.time !== '23:59' ? i.time : '今天';
-  return `${i.tentative ? '約 ' : ''}${i.days === 1 ? '明天' : `${i.days} 天`}`;
+  return `${i.tentative ? '約 ' : ''}${i.days === 1 ? dayOf(i) : `${i.days} 天`}`;
 }
 
 /** Up to three things, soonest first. In the winter break the holiday's own dates go first. */
@@ -385,7 +385,7 @@ function render(ui, f, env) {
     topRow(ui, w, f, env);
     sky(ui, w, open, h.title);
     words(ui, w, env, {
-      label: h.label, target: h.target, verb: h.verb, when: h.when && h.when !== h.big ? h.when : '', big: h.big, unit: h.unit, title: brief(h.title, 11, courses, 'bold'), sub: elsewhere, open, name: h.title,
+      label: h.label, target: h.target, verb: h.verb, when: !h.rest && h.when && h.when !== h.big ? h.when : '', big: h.big, unit: h.unit, title: brief(h.title, 11, courses, 'bold'), sub: h.rest ? h.when : elsewhere, open, name: h.title,
       side: ships.length ? (row) => {
         ui.fill(row);
         const col = ui.col(row, { w: W - 32 - (LEFT - 16) - 4 });
