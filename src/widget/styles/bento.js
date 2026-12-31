@@ -129,6 +129,8 @@ function ringText(h, now) {
     return { n: String(Math.round(min / 60)), unit: '小時', below: null };
   }
   if (h.kind === 'term') return { n: String(Math.round(h.progress * 100)), unit: '%', below: h.progressLabel.replace(/\s*\d+%$/, '') };
+  // Tomorrow morning is a matter of hours, not "1 天".
+  if (h.at && h.at > now && h.at - now < 36 * 3600000) return { n: String(Math.round((h.at - now) / 3600000)), unit: '小時', below: h.verb };
   if (h.days > 0) return { n: String(h.days), unit: '天', below: h.kind === 'class' ? h.day : h.unit || !h.when ? '倒數' : h.when };
   return { icon: h.icon, below: h.kind === 'exam' ? '全天' : h.progressLabel || h.day || '今天' };
 }

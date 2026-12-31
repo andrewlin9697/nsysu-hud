@@ -37,7 +37,17 @@ function noticesStale(feed, now) {
   return m >= 7 * 60 + 30 ? age > 90 : age > 8 * 60;
 }
 
-function buildWeather(src, now, blocks) {
+// The umbrella reminder: 07:30 on a school day; on a day off 09:30, or an hour before the first thing
+// planned. At home for the long break only when something is planned: nobody needs it to stay in.
+function umbrellaTime(key, sem, events) {
+  const info = dayInfo(key, sem);
+  if (info.classDay) return '07:30';
+  const first = events.filter((e) => e && !e.allDay && e.startKey === key).map((e) => T.parts(e.start).minutes).sort((a, b) => a - b)[0];
+  if (info.winterBreak && first == null) return null;
+  return T.minutesToHm(Math.max(7 * 60 + 30, Math.min(9 * 60 + 30, first == null ? Infinity : first - 60)));
+}
+
+function buildWeather(src, now, blocks, timeOf) {
   const wx = src && src.json ? W.parseForecast(src.json) : null;
   const today = T.dateKey(now);
   const tomorrow = T.addDays(today, 1);
@@ -55,7 +65,7 @@ function buildWeather(src, now, blocks) {
     umbrellaTomorrow: wx ? W.umbrellaForDay(wx, tomorrow) : null,
     eveningRain: wx ? W.eveningRain(wx, now) : null,
     sun: wx ? W.sunWindow(wx, today, blocks, now) : null,
-    notification: W.notificationPlan(wx, now),
+    notification: W.notificationPlan(wx, now, timeOf),
   };
 }
 
@@ -134,10 +144,12 @@ function buildContext(now, cfg, data = {}) {
   const status = S.classStatus(now, courses, sem);
 
   const calendar = data.calendar || {};
+  const kinds = ((data.state && data.state.settings) || {}).kinds;
   // Today's exams, finished ones too: nobody is "上課中" in a slot where the final was.
-  const sat = safe(() => (calendar.events || []).filter((e) => e && !C.isSkippedCalendar(e.calendar)).map(C.normalizeEvent).filter((e) => e && e.kind === 'exam' && e.startKey === today).map((e) => ({ e, d: describe(e, courses) })), []);
+  const entries = safe(() => (calendar.events || []).filter((e) => e && !C.isSkippedCalendar(e.calendar)).map((e) => C.normalizeEvent(e, kinds)).filter(Boolean), []);
+  const sat = safe(() => entries.filter((e) => e.kind === 'exam' && e.startKey === today).map((e) => ({ e, d: describe(e, courses) })), []);
   for (const k of ['current', 'nextToday']) if (status[k] && sat.some((x) => takesOver(x, status[k]))) status[k] = null;
-  const items = safe(() => C.countdownItems(Array.isArray(calendar.events) ? calendar.events : [], now), []);
+  const items = safe(() => C.countdownItems(Array.isArray(calendar.events) ? calendar.events : [], now, { kinds }), []);
   const alerts = C.examAlerts(items, now);
 
   const todayInfo = dayInfo(today, sem);
@@ -171,7 +183,7 @@ function buildContext(now, cfg, data = {}) {
       todayWeek: todayInfo.exam ? C.examsInWeek(items, today) : null,
       next: nextInfo && nextInfo.exam ? C.examsInWeek(items, status.next.dateKey) : null,
     },
-    weather: safe(() => buildWeather(data.weather, now, status.blocks), (e) => buildWeather({ error: e.message }, now, status.blocks)),
+    weather: safe(() => buildWeather(data.weather, now, status.blocks, (key) => umbrellaTime(key, sem, entries)), (e) => buildWeather({ error: e.message }, now, status.blocks)),
     stocks: safe(() => buildStocks(data.stocks, cfg.watchlist || {}, data.stockHistory, now), (e) => buildStocks({ error: e.message }, cfg.watchlist || {}, null, now)),
     macro: { tonight: M.tonight(cfg.macro, now), next: M.upcoming(cfg.macro, now)[0] || null },
     notices: {
@@ -186,8 +198,8 @@ function buildContext(now, cfg, data = {}) {
     courseState: courseState || null,
     activities: safe(() => buildActivities(data.activities && data.activities.json, now, today, tomorrow), () => buildActivities(null)),
     agenda: {
-      today: safe(() => G.eventsOn(events, today, now, usual(today)), []),
-      tomorrow: safe(() => G.eventsOn(events, tomorrow, now, usual(tomorrow)), []),
+      today: safe(() => G.eventsOn(events, today, now, usual(today), kinds), []),
+      tomorrow: safe(() => G.eventsOn(events, tomorrow, now, usual(tomorrow), kinds), []),
       reminders: safe(() => G.dueReminders(data.reminders, now), []),
     },
     tomorrowBlocks,

@@ -10,10 +10,13 @@ const W = require('./weather');
 const { keyDates } = require('./semester');
 const C = require('./countdown');
 const { takesOver } = require('./leave');
-const { breakInfo, daySaid } = require('./rest');
+const { restInfo, daySaid } = require('./rest');
 
 const HOUR = 3600000;
 const EXAM_HOURS = 48;
+// Seconds only run down to what is close; further away the time and the day say it better than 23:40:00.
+const TICK_HOURS = 12;
+const EXAM_TICK_HOURS = 24;
 
 // ---------------------------------------------------------------- titles and places
 
@@ -21,6 +24,9 @@ const TYPE_RE = /期中考試|期末考試|期中考|期末考|複習考|小考\
 const CODE_RE = /\b(?:[A-Z]{3,5}\d{3,4}[A-Z]?|[A-Z]{2}\d{4}[A-Z])\b/g;
 const ROOM_RE = /[工理管西醫社海文]?\b[A-Z]{2} ?\d{4}\b/;
 const SYMBOLS_RE = /[\u2190\u2191\u2193-\u21FF\u2300-\u27BF\u2B00-\u2BFF\uFE0F]|[\uD83C-\uD83E][\uDC00-\uDFFF]/g;
+
+// Around a quiz in the calendar but not part of its name: "普物助教課 複習+小考3", "計算機程式（progB） 期中考".
+const ASIDE_RE = /助教課|課後|課堂|複習(?!考)|[（(][^（()）]*[）)]|[+＋/]/g;
 
 function tidy(text) {
   return String(text || '')
@@ -79,7 +85,7 @@ function describe(item, coursesCfg) {
     const base = course ? baseName(course.name) : '';
     // Use the plain course name when the title adds nothing else ("計算機程式 期末考").
     const extra = course ? tidy(rest.replace(course.name, ' ').replace(base, ' ').replace(course.short || '\u0000', ' ')) : rest;
-    exact = !!course && extra.length <= 2;
+    exact = !!course && tidy(extra.replace(ASIDE_RE, ' ')).length <= 2;
     name = exact ? base : rest || clean;
   }
   const mark = tentative ? '（暫定）' : '';
@@ -115,7 +121,7 @@ function dayWord(days) {
   return days <= 0 ? '今天' : days === 1 ? '明天' : days === 2 ? '後天' : `${days} 天後`;
 }
 
-const RANK = { exam: 0, deadline: 0, class: 0, opening: 0, event: 0.2, todo: 0.2, ride: 0, activity: 0.3, review: 0.2, date: 0.5, notice: 4, market: 4, macro: 6 };
+const RANK = { exam: 0, deadline: 0, class: 0, opening: 0, event: 0.2, todo: 0.2, ride: 0, activity: 0.3, review: 0.2, date: 0.5, notice: 4, market: 12, macro: 8 };
 const ICONS = {
   exam: 'graduationcap.fill', deadline: 'clock.fill', class: 'book.fill', opening: 'bell.fill', event: 'calendar', todo: 'checkmark.circle',
   ride: 'tram.fill', activity: 'person.2.fill', review: 'doc.text.fill', date: 'flag.fill', notice: 'megaphone.fill', market: 'chart.bar.fill', macro: 'chart.bar.fill',
@@ -128,10 +134,12 @@ function makeItem(o, ctx) {
   const color = o.color || (days <= 1 ? 'orange' : 'secondary');
   return {
     id: o.id, kind: o.kind, icon: o.icon || ICONS[o.kind] || 'circle.fill', title: o.title, short: o.short || o.title, key: o.key, time: o.time || null, at, days,
-    when: o.late ? '已過期' : o.until ? o.until : whenText(o.key, o.time, ctx.today, o.tentative), dateText: T.mdw(o.key), md: T.md(o.key), place: o.place || null, note: o.note || null,
-    color, url: o.url || null, tab: o.tab || 'agenda', tentative: !!o.tentative, canDone: !!o.done, overdue: !!o.late, late: o.late || 0, opened: o.opened || null, end: o.end || null, tonight: isTonight(days, o.time), until: o.until || null, // "到 2/1", "現在": instead of a day
+    when: o.late ? '已過期' : o.until ? o.until : o.from ? o.from : whenText(o.key, o.time, ctx.today, o.tentative), dateText: T.mdw(o.key), md: T.md(o.key), place: o.place || null, note: o.note || null,
+    color, url: o.url || null, tab: o.tab || 'agenda', tentative: !!o.tentative, canDone: !!o.done, overdue: !!o.late, late: o.late || 0, opened: o.opened || null, end: o.end || null, span: o.span || 1, tonight: isTonight(days, o.time),
+    until: o.until || null, // "到 2/1", "現在": instead of a day
+    from: o.from || null, // "1/15 起": it can be done from then on, nothing is due
     // An exam within 48 hours always comes first, whatever else is on today.
-    rank: o.kind === 'exam' && !o.tentative && at - ctx.now <= 72 * HOUR && days <= 2 ? -10 + days : (at - ctx.now) / T.DAY_MS + (RANK[o.kind] || 0),
+    rank: o.kind === 'exam' && !o.tentative && at - ctx.now <= 72 * HOUR && days <= 2 ? -10 + days : (at - ctx.now) / T.DAY_MS + (RANK[o.kind] || 0) + (o.from ? 5 : 0),
   };
 }
 
@@ -153,17 +161,21 @@ function countdownEntries(ctx) {
       info: d,
       item: makeItem({
         id: `cal:${e.title}|${e.startKey}`, kind: e.kind, title: d.title, short: d.course && d.type ? `${d.course.short || d.name} ${d.type}` : d.name, key: e.due,
-        time, at: e.allDay ? T.at(e.due, '23:59') : e.start, place: d.place, color: e.color, tentative: e.uncertain, end: e.allDay ? null : e.end, until: e.kind === 'review' ? untilOf(e, ctx, ctx.today) : null, done: e.kind !== 'exam', note: d.usualRoom ? '平常教室' : null,
+        time, at: e.allDay ? T.at(e.due, '23:59') : e.start, place: d.place, color: e.color, tentative: e.uncertain, end: e.allDay ? null : e.end, span: T.diffDays(e.startKey, e.lastKey) + 1, until: e.kind === 'review' ? untilOf(e, ctx, ctx.today) : null, done: e.kind !== 'exam', note: d.usualRoom ? '平常教室' : null,
       }, ctx),
     };
   });
 }
 
+const REPEATS = new Set(['event', 'deadline', 'review']);
+
 function listItems(ctx, counted) {
   const out = counted.map((c) => c.item);
   const sem = ctx.cfg.semester || {};
+  const off = restInfo(ctx.today, sem) || restInfo(ctx.tomorrow, sem);
   for (const d of keyDates(ctx.today, sem)) {
-    if (T.diffDays(ctx.today, d.startKey) > 62 || (d.id === 'date:break' && d.startKey <= ctx.today)) continue;
+    // Free days that lead into the break already are the break.
+    if (T.diffDays(ctx.today, d.startKey) > 62 || (d.id === 'date:break' && (d.startKey <= ctx.today || (off && off.long)))) continue;
     const long = d.endKey > d.startKey;
     const startAt = d.time ? T.at(d.startKey, d.time) : null;
     const endAt = long && d.endTime ? T.at(d.endKey, d.endTime) : null;
@@ -177,7 +189,7 @@ function listItems(ctx, counted) {
     out.push(makeItem({
       id: d.id, kind: lastDay ? 'deadline' : 'date', short: lastDay ? `${d.name}截止` : d.name, key: running ? ctx.today : d.startKey, time,
       title: lastDay ? `${d.name}截止` : d.name,
-      until: open ? '現在' : running && !lastDay ? `到 ${T.md(d.endKey)}` : null, color: open || opened ? 'orange' : undefined, opened: opened ? d.time : null, at: running ? endAt || T.at(d.endKey, '23:59') : open ? new Date(startAt.getTime() + HOUR) : startAt || T.at(d.startKey, '23:59'),
+      until: open ? '現在' : running && !lastDay ? `到 ${T.md(d.endKey)}` : null, from: long && !d.time && !running ? `${T.md(d.startKey)} 起` : null, color: open || opened ? 'orange' : undefined, opened: opened ? d.time : null, at: running ? endAt || T.at(d.endKey, '23:59') : open ? new Date(startAt.getTime() + HOUR) : startAt || T.at(d.startKey, '23:59'),
       tentative: d.tentative, url: d.url, note: lastDay ? null : running ? (d.endTime ? `${T.md(d.endKey)} ${d.endTime} 截止` : null) : d.note || (long ? `到 ${T.md(d.endKey)}` : null), done: d.id !== 'date:term' && d.id !== 'date:break',
     }, ctx));
   }
@@ -194,7 +206,7 @@ function listItems(ctx, counted) {
       if (counting.has(`${e.title}|${e.startKey}`) || C.examOver(e, ctx.now)) continue;
       if (key === ctx.tomorrow && e.startKey <= ctx.today) continue; // a multi-day event already listed today
       out.push(makeItem({
-        id: out.some((x) => x.id === `cal:${e.title}|${e.startKey}`) ? `cal:${e.title}|${e.startKey}|${T.hm(e.start)}` : `cal:${e.title}|${e.startKey}`, kind: 'event', title: tidy(e.display) || e.display, key, until: key === ctx.today ? untilOf(e, ctx, key) : null, end: e.allDay ? null : e.end, time: e.allDay || e.startKey < key ? null : T.hm(e.start), at: e.allDay ? T.at(key, '20:00') : e.start, place: e.place, color: e.ongoing && !e.allDay ? 'blue' : 'secondary', done: true,
+        id: out.some((x) => x.id === `cal:${e.title}|${e.startKey}`) ? `cal:${e.title}|${e.startKey}|${T.hm(e.start)}` : `cal:${e.title}|${e.startKey}`, kind: 'event', title: tidy(e.display) || e.display, key, until: key === ctx.today ? untilOf(e, ctx, key) : null, end: e.allDay ? null : e.end, span: T.diffDays(e.startKey, e.lastKey) + 1, time: e.allDay || e.startKey < key ? null : T.hm(e.start), at: e.allDay ? T.at(key, '20:00') : e.start, place: e.place, color: e.ongoing && !e.allDay ? 'blue' : 'secondary', done: true,
       }, ctx));
     }
   }
@@ -224,9 +236,13 @@ function listItems(ctx, counted) {
     out.push(makeItem({ id: `market:${e.key}:${e.title}`, kind: 'market', title: e.title, key: e.key, color: 'secondary', tab: 'stocks', note: e.note === T.mdw(e.key) ? null : e.note }, ctx));
   }
   const seen = new Set();
-  return out
+  const list = out
     .filter((i) => !ctx.done[i.id] && !seen.has(i.id) && seen.add(i.id))
     .sort((a, b) => a.rank - b.rank || a.at - b.at || a.title.localeCompare(b.title));
+  // Something that repeats (every noon, every Friday) is listed for the next day it is on, not for all of them.
+  const once = new Map();
+  for (const i of list) if (REPEATS.has(i.kind) && !i.overdue && !(once.has(i.title) && once.get(i.title).at <= i.at)) once.set(i.title, i);
+  return list.filter((i) => !REPEATS.has(i.kind) || i.overdue || once.get(i.title).key === i.key);
 }
 
 // ---------------------------------------------------------------- hero
@@ -240,9 +256,9 @@ function hero(o, ctx) {
   const from = o.from || (o.target ? new Date(o.target.getTime() - EXAM_HOURS * HOUR) : null);
   return {
     kind: o.kind, id: o.id || null, label: o.label, name: o.name, type: o.type || '', title: o.title || (o.type ? `${o.name} ${o.type}` : o.name), place: o.place || null, placeNote: o.placeNote || null,
-    big: o.big, unit: o.unit || '', day: o.day || '', when: o.when || '', target: o.target || null, verb: o.verb || '', color: o.color || 'blue', icon: o.icon || ICONS[o.kind] || 'calendar', url: o.url || null, tab: o.tab || 'agenda',
+    big: o.big, unit: o.unit || '', day: o.day || '', when: o.when || '', at: o.at || o.target || null, target: o.target || null, verb: o.verb || '', color: o.color || 'blue', icon: o.icon || ICONS[o.kind] || 'calendar', url: o.url || null, tab: o.tab || 'agenda',
     course: o.course || null, progress: o.progress != null ? o.progress : from && o.target ? ratio(ctx.now, from, o.target) : 0, progressLabel: o.progressLabel || '', days: o.days == null ? 0 : o.days,
-    rest: !!o.rest, nth: o.nth || 0, // the long break: still enjoying it (not its last week), and which day of it
+    rest: !!o.rest, restName: o.restName || '', nth: o.nth || 0, // days off: still enjoying them (not the break's last week), what they are called, which day of them (0 = the evening before)
   };
 }
 
@@ -255,7 +271,7 @@ function classHero(b, ctx, opts = {}) {
   return hero({
     kind: 'class', icon: 'book.fill', id: `class:${b.dateKey}:${c.id}`, label: today ? (first ? '第一堂' : '下一堂') : `${T.relDayLabel(ctx.today, b.dateKey)}第一堂`, name: baseName(c.name).length <= 7 ? baseName(c.name) : c.short || baseName(c.name),
     place: c.room, placeNote: c.roomChanged ? '教室有改' : null, big: b.start, day: today ? '今天' : T.relDayLabel(ctx.today, b.dateKey), when: `${today ? '' : `${T.relDayLabel(ctx.today, b.dateKey)} `}${b.start}–${b.end}`,
-    target: b.startAt - ctx.now < 36 * HOUR ? b.startAt : null, verb: '後上課', color: 'blue', tab: 'class', course: c, days, from: prevEnd || new Date(b.startAt.getTime() - (today ? 3 : 14) * HOUR), progressLabel: today && !first ? '下課空檔' : '離上課', ...opts,
+    at: b.startAt, target: b.startAt - ctx.now < TICK_HOURS * HOUR ? b.startAt : null, verb: '後上課', color: 'blue', tab: 'class', course: c, days, progress: ratio(ctx.now, prevEnd || new Date(b.startAt.getTime() - (today ? 3 : 14) * HOUR), b.startAt), progressLabel: today && !first ? '下課空檔' : days === 1 && T.parts(ctx.now).minutes >= 17 * 60 ? '還有一個晚上' : '離上課', ...opts,
   }, ctx);
 }
 
@@ -267,13 +283,13 @@ function examHero(entry, ctx) {
   const base = { kind: 'exam', id: entry.item.id, name: compact(d.name), type: d.type, title: d.title, place: d.place, placeNote: d.usualRoom ? '平常教室' : null, color: 'red', icon: ICONS.exam, course: d.course, days, day: dayWord(days), progressLabel: '48 小時倒數' };
   if (running) return hero({ ...base, label: '考試中', big: T.hm(e.end), when: `到 ${T.hm(e.end)}`, target: e.end, verb: '後結束', from: e.start, progressLabel: '考試時間' }, ctx);
   if (e.allDay) return hero({ ...base, label: `${dayWord(days)}的考試`, big: days <= 2 ? dayWord(days) : String(days), unit: days <= 2 ? '' : '天', when: `${T.mdw(e.startKey)} 全天`, progress: Math.max(0, 1 - days / 2) }, ctx);
-  return hero({ ...base, label: `${dayWord(days)}的考試`, big: T.hm(e.start), when: `${dayWord(days)} ${T.hm(e.start)}`, target: e.start, verb: '後開始' }, ctx);
+  return hero({ ...base, label: `${dayWord(days)}的考試`, big: T.hm(e.start), when: `${dayWord(days)} ${T.hm(e.start)}`, at: e.start, target: e.start - ctx.now < EXAM_TICK_HOURS * HOUR ? e.start : null, verb: '後開始', progress: ratio(ctx.now, new Date(e.start - EXAM_HOURS * HOUR), e.start) }, ctx);
 }
 
 // Hero from a list item (deadline, calendar event, key date, booking).
 function itemHero(i, ctx, label) {
   if (i.id === 'date:term' && i.days === 0) label = '新學期第一天';
-  const soon = i.time && i.at - ctx.now < 36 * HOUR && i.at > ctx.now;
+  const soon = i.time && i.at - ctx.now < TICK_HOURS * HOUR && i.at > ctx.now;
   const day = i.tonight ? '今晚' : dayWord(i.days);
   if (i.id === 'setup:term') return hero({ kind: 'todo', id: i.id, label: '新學期', name: '課表還沒設定', title: i.title, big: T.md(ctx.today), day: '今天', when: i.note, color: 'orange', icon: i.icon, tab: 'class', progress: 1 }, ctx);
   if (i.opened) return hero({ kind: i.kind, id: i.id, label: '開始了', name: compact(i.title), title: i.title, big: '現在', day: '現在', when: `今天 ${i.opened} 開始`, color: 'orange', icon: i.icon, url: i.url, tab: i.tab, progress: 1, progressLabel: '已經開始' }, ctx);
@@ -281,21 +297,46 @@ function itemHero(i, ctx, label) {
   return hero({
     kind: i.kind, id: i.id, label: label || (i.kind === 'opening' ? `${i.when.replace(` ${i.time}`, '')}開放預約` : i.kind === 'ride' ? `${day}的高鐵` : i.kind === 'event' || (i.kind === 'review' && i.time) ? (i.until ? '進行中' : `${day}行程`) : i.kind === 'deadline' ? '快截止了' : i.kind === 'date' && i.time && i.days <= 1 ? `${day}${i.time === '00:00' ? ' 12 點' : ''}` : '接下來'),
     name: i.kind === 'opening' ? i.title.replace(/ 開放預約$/, '') : compact(i.title), title: i.title, place: i.place || (i.kind === 'opening' ? `${i.note} 場次` : null), big: i.time || (i.days <= 2 ? dayWord(i.days) : String(i.days)), unit: i.time || i.days <= 2 ? '' : '天',
-    day, when: i.time ? `${day} ${i.time}` : i.until || i.dateText, target: soon ? i.at : null, verb: i.kind === 'opening' ? '後開放' : i.kind === 'ride' ? '後開車' : i.kind === 'deadline' || i.kind === 'todo' ? '後到' : /開賣$/.test(i.title) ? '後開賣' : '後開始',
-    color: i.color === 'secondary' ? 'blue' : i.color, icon: i.icon, url: i.url, tab: i.tab, days: i.days, progress: soon ? null : Math.max(0, 1 - i.days / 30), progressLabel: soon ? '倒數' : i.days ? `還有 ${i.days} 天` : i.kind === 'todo' || i.kind === 'deadline' ? '今天到期' : '就是今天',
+    day, when: i.kind === 'date' && i.time === '00:00' && i.tonight ? `${T.mdw(i.key)}凌晨` : i.time ? `${day} ${i.time}` : i.until || i.dateText, at: i.time ? i.at : null, target: soon ? i.at : null, verb: i.kind === 'opening' ? '後開放' : i.kind === 'ride' ? '後開車' : i.kind === 'deadline' || i.kind === 'todo' ? '後到' : /開賣$/.test(i.title) ? '後開賣' : '後開始',
+    color: i.color === 'secondary' ? 'blue' : i.color, icon: i.icon, url: i.url, tab: i.tab, days: i.days, progress: soon ? null : Math.max(0, 1 - i.days / 30), progressLabel: soon ? '倒數' : i.tonight ? '就是今晚' : i.days === 1 ? '就是明天' : i.days ? `還有 ${i.days} 天` : i.kind === 'todo' || i.kind === 'deadline' ? '今天到期' : '就是今天',
   }, ctx);
 }
 
-// The long break. Until its last week it says how much holiday is left; then school comes into view.
-function termHero(ctx, items) {
-  const b = breakInfo(ctx.today, ctx.cfg.semester);
-  if (!b) return null;
-  const base = { kind: 'term', id: 'date:term', color: 'blue', icon: 'flag.fill', days: b.days, tab: 'agenda', progress: b.progress, progressLabel: b.stage, nth: b.gone + 1 };
-  if (b.last) {
-    const one = b.days === 1;
-    return hero({ ...base, label: `${ctx.breakName}最後${one ? '一天' : '一週'}`, name: '開學', big: one ? '明天' : String(b.days), unit: one ? '' : '天', day: dayWord(b.days), when: T.mdw(T.addDays(b.lastDay, 1)) }, ctx);
+// A day off with nothing on it: how much is left of it, not how soon school starts. On the evening before
+// (the last class is over, tomorrow is free) it already talks about the days ahead.
+function restHero(ctx, items) {
+  const sem = ctx.cfg.semester || {};
+  const now = restInfo(ctx.today, sem, ctx.now);
+  const r = now || restInfo(ctx.tomorrow, sem);
+  if (!r) return null;
+  const base = { kind: 'term', id: r.long ? 'date:term' : 'rest:days', color: 'blue', icon: 'flag.fill', days: r.days, tab: 'agenda', progress: r.progress, progressLabel: r.stage, nth: now ? r.gone + 1 : 0, restName: r.name };
+  if (r.last) {
+    const one = r.days === 1;
+    return hero({ ...base, label: `${r.name}最後${one ? '一天' : '一週'}`, name: '開學', big: one ? '明天' : String(r.days), unit: one ? '' : '天', day: dayWord(r.days), when: T.mdw(T.addDays(r.to, 1)) }, ctx);
   }
-  return hero({ ...base, label: `${ctx.breakName}還有`, name: daySaid(ctx, items), big: String(b.days), unit: '天', day: '放假中', when: `放到 ${T.mdw(b.lastDay)}`, icon: 'sun.max.fill', rest: true }, ctx);
+  const next = ctx.status.next;
+  const back = !r.long && next ? `${T.relDayLabel(ctx.today, next.dateKey)} ${next.start} ${T.diffDays(ctx.today, next.dateKey) > 1 ? '才' : ''}有課` : `放到 ${T.mdw(r.to)}`;
+  return hero({ ...base, label: r.total === 1 ? `${r.name}放假` : `${r.name}還有`, name: daySaid(ctx, items), big: String(r.days), unit: '天', day: '放假中', when: back, icon: 'sun.max.fill', rest: true }, ctx);
+}
+
+// The last midterm or final is over and no other one is in sight: for the rest of that day that is the news.
+const BIG_EXAM = /期[中末]|\b(?:midterm|final)\b/i;
+function doneHero(ctx) {
+  const over = (ctx.sat || []).filter(({ e }) => BIG_EXAM.test(e.title) && !e.uncertain && !e.allDay && e.end <= ctx.now).pop();
+  if (!over || ctx.countdown.items.some((e) => e.kind === 'exam' && BIG_EXAM.test(e.title) && e.end > ctx.now && e.days <= 14)) return null;
+  const off = restInfo(ctx.tomorrow, ctx.cfg.semester || {});
+  const next = ctx.status.next;
+  const type = /期中|midterm/i.test(over.e.title) ? '期中考' : '期末考';
+  return hero({
+    kind: 'free', id: 'done:exams', icon: 'checkmark.circle.fill', label: `${type}全部`, name: '辛苦了', big: '考完', unit: '了', day: '今天', color: 'blue', progress: 1, progressLabel: '全部考完',
+    when: off ? `明天開始放${off.long ? off.name : '假'}` : next ? `${T.relDayLabel(ctx.today, next.dateKey)} ${next.start} 有課` : '',
+  }, ctx);
+}
+
+// An exam that is days away: the number of days is the big word.
+function farExamHero(c, ctx) {
+  const i = c.item;
+  return hero({ ...examHero(c, ctx), big: i.days <= 2 ? dayWord(i.days) : String(i.days), unit: i.days <= 2 ? '' : '天', target: null, progress: Math.max(0, 1 - i.days / 14), progressLabel: `還有 ${i.days} 天`, label: '下一場考試', when: i.dateText + (i.time ? ` ${i.time}` : '') }, ctx);
 }
 
 function pickHero(ctx, counted, items) {
@@ -313,8 +354,9 @@ function pickHero(ctx, counted, items) {
       big: b.end, day: '今天', when: `${b.start}–${b.end}`, target: b.endAt, verb: '後下課', from: b.startAt, color: 'blue', tab: 'class', course: b.course, progressLabel: '上課進度',
     }, ctx);
   }
-  // The class you're about to walk to beats an exam on another day (the exam still tops the list).
-  if (nt && (!nearExam || nearExam.raw.startKey > ctx.today || (!nearExam.raw.allDay && nt.startAt < nearExam.raw.start && nt.endAt > nearExam.raw.start)) && (nt.minutesUntil <= 240 || T.parts(now).minutes < 6 * 60)) return classHero(nt, ctx);
+  // The class you're about to walk to beats an exam on another day or later today (the exam still tops the list).
+  const before = (e) => e.raw.startKey > ctx.today || (!e.raw.allDay && nt.startAt < e.raw.start && (nt.endAt > e.raw.start || nt.minutesUntil <= 90));
+  if (nt && (!nearExam || before(nearExam)) && (nt.minutesUntil <= 240 || T.parts(now).minutes < 6 * 60)) return classHero(nt, ctx);
   if (nearExam) return examHero(nearExam, ctx);
   // Things with a time go by the clock, not by how much they matter: at 14:30 the 15:00 one is it.
   const TIMED = ['opening', 'event', 'review', 'ride', 'deadline', 'date', 'todo'];
@@ -326,17 +368,23 @@ function pickHero(ctx, counted, items) {
   if (opened) return itemHero(opened, ctx);
   const running = items.filter((i) => i.time && i.end && i.at <= now && now < i.end && ['event', 'review'].includes(i.kind)).sort((a, b) => a.end - b.end)[0];
   if (running) return itemHero(running, ctx);
+  const done = doneHero(ctx);
+  if (done) return done;
   const info = ctx.todayInfo;
   const next = status.next;
   const nextDays = next ? T.diffDays(ctx.today, next.dateKey) : 99;
-  if (info.winterBreak) {
+  const exam = counted.filter((c) => c.raw.kind === 'exam' && !c.raw.uncertain && c.item.days <= 7 && BIG_EXAM.test(c.raw.title)).sort((a, b) => a.raw.start - b.raw.start)[0];
+  const off = restInfo(ctx.today, ctx.cfg.semester || {});
+  if (off) {
     // Nothing else competes on a day off, so what is planned shows early: anything today, from 18:00
     // anything tomorrow, and a sale at midnight all day long.
-    const evening = T.parts(now).minutes >= 18 * 60;
-    const near = (i) => i.days === 0 || (i.days === 1 && (evening || i.tonight));
-    const plan = first(near) || items.find((i) => !i.time && !i.until && !i.tentative && near(i) && ['event', 'review', 'deadline', 'todo'].includes(i.kind));
-    const t = plan ? itemHero(plan, ctx) : termHero(ctx, items);
-    if (t) return t;
+    const hour = T.parts(now).minutes / 60;
+    const close = (i) => i.days === 0 || (i.days === 1 && (hour >= 18 || i.tonight));
+    const plan = first(close) || items.find((i) => !i.time && i.span <= 4 && !i.tentative && close(i) && ['event', 'review', 'deadline', 'todo'].includes(i.kind));
+    if (plan) return itemHero(plan, ctx);
+    if (exam) return farExamHero(exam, ctx);
+    if (!off.long && nextDays === 1 && hour >= 17) return classHero(next, ctx);
+    return restHero(ctx, items);
   }
   const event = first((i) => i.kind !== 'todo' && (i.days === 0 || (i.days === 1 && nextDays > 1)));
   if (event) return itemHero(event, ctx);
@@ -344,16 +392,17 @@ function pickHero(ctx, counted, items) {
   const due = items.find((i) => i.kind === 'deadline' && i.days === 0 && !i.tentative);
   if (due) return itemHero(due, ctx);
   if (next && nextDays <= 1) return classHero(next, ctx);
+  if (nextDays > 1 && !exam && restInfo(ctx.tomorrow, ctx.cfg.semester || {})) return restHero(ctx, items);
   const near = items.find((i) => i.days <= 14 && ['exam', 'deadline', 'review', 'date', 'event', 'ride', 'todo'].includes(i.kind) && !i.tentative && !(next && nextDays <= 3 && i.days > nextDays));
   if (near && near.kind === 'exam') {
     const c = counted.find((x) => x.item.id === near.id);
-    if (c) return hero({ ...examHero(c, ctx), big: near.days <= 2 ? dayWord(near.days) : String(near.days), unit: near.days <= 2 ? '' : '天', target: null, progress: Math.max(0, 1 - near.days / 14), progressLabel: `還有 ${near.days} 天`, label: '下一場考試', when: near.dateText + (near.time ? ` ${near.time}` : '') }, ctx);
+    if (c) return farExamHero(c, ctx);
   }
   if (near) return itemHero(near, ctx);
   if (next && nextDays <= 14) return classHero(next, ctx);
   const any = items.find((i) => i.days <= 45 && i.kind !== 'macro' && i.kind !== 'market');
   if (any) return itemHero(any, ctx);
-  return termHero(ctx, items) || hero({ kind: 'free', icon: 'sun.max.fill', label: info.offLabel || '今天', name: '沒有安排', big: T.md(ctx.today), when: T.mdw(ctx.today), color: 'blue', progress: 0 }, ctx);
+  return hero({ kind: 'free', icon: 'sun.max.fill', label: info.offLabel || '今天', name: '沒有安排', big: T.md(ctx.today), when: T.mdw(ctx.today), color: 'blue', progress: 0 }, ctx);
 }
 
 // ---------------------------------------------------------------- weather in one line
@@ -379,14 +428,14 @@ function buildFocus(ctx) {
   const listed = listItems(ctx, counted);
   const all = listed.filter((i) => !i.overdue);
   const h = pickHero(ctx, counted, all);
-  const items = all.filter((i) => i.id !== h.id && !(h.kind === 'exam' && i.kind === 'class' && h.course && i.title === (h.course.short || h.course.name) && h.days === i.days));
+  const items = all.filter((i) => i.id !== h.id && !(h.rest && i.kind === 'class') && !(h.kind === 'exam' && i.kind === 'class' && h.course && i.title === (h.course.short || h.course.name) && h.days === i.days));
   const cur = ctx.weather.current;
   return {
     hero: h,
     items,
     overdue: listed.filter((i) => i.overdue).sort((a, b) => a.late - b.late || a.title.localeCompare(b.title)),
     date: T.mdw(ctx.today), md: T.md(ctx.today), weekday: T.weekdayName(ctx.today), time: T.hm(ctx.now),
-    tag: ctx.todayInfo.exam ? ctx.todayInfo.exam.label : ctx.todayInfo.offLabel && !ctx.todayInfo.weekend ? ctx.todayInfo.offLabel.replace(/（.*）$/, '') : ctx.mode.title,
+    tag: h.id === 'done:exams' ? '考完了' : ctx.todayInfo.exam ? ctx.todayInfo.exam.label : ctx.todayInfo.offLabel && !ctx.todayInfo.weekend ? ctx.todayInfo.offLabel.replace(/（.*）$/, '') : ctx.mode.title,
     temp: cur && cur.temp != null ? `${Math.round(cur.temp)}°` : null, tempIcon: cur ? cur.symbol : null,
     weather: weatherLine(ctx),
     noticeCount: ctx.notices.recent.length,

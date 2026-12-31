@@ -4,7 +4,7 @@
 // All text is native; the pictures are dark where it sits, and a gradient stands in without them.
 
 const { estimate, clip } = require('../draw');
-const { brief, itemName, dayOf, CJK_RE } = require('./shorten');
+const { brief, itemName, dayOf, whenLeft, CJK_RE } = require('./shorten');
 
 // accent: the timer and small marks; glow: the light around the number; sky: the stand-in for the
 // picture, top to bottom; page: background of the opened pages.
@@ -56,7 +56,7 @@ function skin(ui, env) {
 // "今天 14:00" / "明天" / "5 天後" / "約 5 天後"
 function whenOf(i) {
   if (i.overdue) return '已過期';
-  if (i.until) return i.until;
+  if (i.until || i.from) return i.until || i.from;
   if (i.days >= 2) return `${i.tentative ? '約 ' : ''}${i.days} 天後`;
   return `${i.tentative ? '可能' : ''}${dayOf(i)}${i.time ? ` ${i.time}` : ''}`;
 }
@@ -143,7 +143,7 @@ function render(ui, f, env) {
   ui.space(mid, 3);
   const where = ui.row(mid, { gap: 10, pad: [0, SIDE, 0, SIDE] });
   const place = h.place ? `${h.place}${h.placeNote ? `（${h.placeNote}）` : ''}` : h.when;
-  const right = h.target ? h.verb : h.place ? h.when : h.kind === 'term' && h.progress > 0.01 ? h.progressLabel : '';
+  const right = h.target ? h.verb : h.place ? whenLeft(h) : h.kind === 'term' && h.progress > 0.01 ? h.progressLabel : '';
   if (place) ui.text(where, clip(place, (ROOM - (right ? estimate(right, 12) + 12 : 0)) / 0.8, 13), 13, c('#FFFFFF', 0.78), { scale: 0.7 });
   ui.fill(where);
   if (right) ui.text(where, right, 12, c('#FFFFFF', 0.66));

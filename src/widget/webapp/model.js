@@ -14,6 +14,7 @@ const { describe, baseName } = require('../focus');
 const { shortTitle } = require('../notice-view');
 const { buildingOf, dormOf, walkMinutes } = require('../leave');
 const { NAMES, rotationOf, styleFor } = require('../rotation');
+const { correction } = require('../exam-title');
 const { hueOf } = require('../pages/look');
 const TT = require('../pages/timetable-model');
 const { stocksModel, lastCloses } = require('../pages/stocks-model');
@@ -29,6 +30,7 @@ const isKey = (k) => /^\d{4}-\d{2}-\d{2}$/.test(String(k || ''));
 
 const ICONS = { exam: 'cap', now: 'book', class: 'book', deadline: 'clock', opening: 'bell', event: 'today', todo: 'tick', ride: 'tram', activity: 'people', review: 'doc', date: 'flag', term: 'flag', notice: 'mega', market: 'chart', macro: 'chart', free: 'leaf' };
 const iconOf = (kind) => ICONS[kind] || 'today';
+const heroIcon = (h) => (h.rest ? 'leaf' : h.id === 'done:exams' ? 'check' : iconOf(h.kind));
 const toneOf = (color) => (['red', 'orange', 'blue', 'gray'].includes(color) ? color : 'sec');
 
 // ---------------------------------------------------------------- today's style and its picture
@@ -98,6 +100,7 @@ function itemOf(i, ctx, raw) {
   let main = i.time || '全天';
   if (i.overdue) main = String(i.note || '').replace(/ 到期$/, '') || '過期';
   else if (i.until) main = i.until;
+  else if (i.from) main = i.from;
   else if (group === 'later') main = `${i.tentative ? '約 ' : ''}${i.days} 天`;
   else if (i.tentative) main = '未定';
   else if (!i.time && i.kind === 'notice') main = '截止';
@@ -109,12 +112,13 @@ function itemOf(i, ctx, raw) {
     sub: join([when, i.place, usual ? '平常教室' : i.overdue ? null : i.note, i.tentative && group !== 'later' ? '日期還沒確定' : null]),
     main, at: !i.overdue && !i.tentative && i.time && i.at > ctx.now && i.at - ctx.now < 24 * 3600000 ? ms(i.at) : null,
     tick: !!i.canDone, url: isWeb(i.url), go: i.tab === 'class' ? 'class' : i.tab === 'stocks' ? 'stocks' : null,
-    course: i.kind === 'class' ? i.id.split(':').slice(2).join(':') : null,
+    course: i.kind === 'class' ? i.id.split(':').slice(2).join(':') : null, fix: e ? correction(e) : null,
     rows: [
       ['時間', e ? rangeOf(e) : running ? i.until : i.overdue ? null : `${date}${i.time || ''}`],
       ['地點', placeText(i.place, i.note)],
       ['補充', usual ? null : i.note],
       ['行事曆', e && e.calendar],
+      ['原本寫的', e && e.title.trim() !== i.title ? e.title.trim() : null],
       ['狀態', i.tentative ? '日期還沒確定' : i.overdue ? '已經過期' : null],
     ].filter((r) => r[1]),
     notes: notesOf(e),
@@ -130,10 +134,10 @@ function heroModel(ctx, raw) {
   const day = T.addDays(ctx.today, h.days || 0);
   const inClass = h.kind === 'now' || h.kind === 'class';
   return {
-    kind: h.kind, id: h.id, icon: iconOf(h.kind), label: h.label, title: h.course && inClass ? h.course.name : h.title || h.name, big: h.big, unit: h.unit, tone: toneOf(h.color), place: h.place, note: h.placeNote,
-    when: h.kind === 'now' || h.kind === 'free' ? null : h.rest ? h.when : T.mdw(day),
+    kind: h.kind, id: h.id, icon: heroIcon(h), label: h.label, title: h.course && inClass ? h.course.name : h.title || h.name, big: h.big, unit: h.unit, tone: toneOf(h.color), place: h.place, note: h.placeNote,
+    when: h.rest || h.id === 'done:exams' ? h.when : h.kind === 'now' || h.kind === 'free' ? null : T.mdw(day),
     at, verb: h.verb, from: at && p < 1 ? Math.round(at - (at - now) / (1 - p)) : null, p, bar: at || h.kind !== 'exam' ? h.progressLabel || '' : h.days > 0 ? `還有 ${h.days} 天` : '就是今天',
-    tick: !!h.id && !NO_TICK.has(h.kind) && !FIXED.has(h.id), url: isWeb(h.url), course: h.course && inClass ? h.course.id : null,
+    tick: !!h.id && !NO_TICK.has(h.kind) && !FIXED.has(h.id), url: isWeb(h.url), course: h.course && inClass ? h.course.id : null, fix: e ? correction(e) : null,
     rows: [['時間', e ? rangeOf(e) : `${T.mdw(day)}${/^\d{1,2}:\d{2}$/.test(h.big) ? h.big : ''}`], ['地點', placeText(h.place, h.placeNote)], ['行事曆', e && e.calendar]].filter((r) => r[1]),
     notes: notesOf(e),
   };
@@ -234,7 +238,7 @@ function topClass(ctx, settings) {
     on, id: b.course.id || null, hue: b.course.id ? hueOf(b.course, nextTerm(ctx) && nextTerm(ctx).courses.some((c) => c.id === b.course.id) ? nextTerm(ctx) : ctx.courses) : '#FF453A', exam: x ? x.type : null,
     label: on ? (x ? '考試中' : '上課中') : day.today ? (x ? '等一下考試' : first ? '第一堂' : '下一堂') : `${T.relDayLabel(ctx.today, day.key)}${x ? '的考試' : '第一堂'}`,
     name: x && !x.own ? x.name : b.course.name, place, changed: !!b.course.roomChanged && !x, teacher: x ? null : b.course.teacher || null,
-    start: T.hm(from), end: T.hm(to), from: ms(from), to: ms(to), verb: on ? (x ? '後考完' : '後下課') : x ? '後開始' : '後上課', live: on || from - now < 36 * 3600000,
+    start: T.hm(from), end: T.hm(to), from: ms(from), to: ms(to), verb: on ? (x ? '後考完' : '後下課') : x ? '後開始' : '後上課', live: on || from - now < 12 * 3600000,
     walk: on ? null : safe(() => walkOf(place, ctx, settings)),
   };
 }
@@ -257,8 +261,8 @@ function classModel(ctx, settings) {
     from: blocks.length ? Math.floor(Math.min(...blocks.map((y) => y.s)) / 60) : 9, to: blocks.length ? Math.ceil(Math.max(...blocks.map((y) => y.e)) / 60) : 16,
     line: brk ? `${ctx.breakName || '寒假'}第 ${brk.day} 天` : term ? (term.week ? `第 ${term.week} 週${info.exam ? `・${info.exam.label}` : term.text ? `・${term.text}` : ''}` : term.start) : info.offLabel || '',
     term: term && term.week ? { week: term.week, total: term.total, exams: term.exams } : null,
-    wait: brk ? { days: brk.days, label: `${ctx.breakName || '寒假'}第 ${brk.day} 天`, name: '開學', when: brk.when, week: brk.term.week, total: brk.term.total }
-      : info.beforeStart && term ? { days: T.diffDays(ctx.today, starts), label: '還沒開學', name: '開學', when: T.mdw(starts), week: 0, total: 0 } : null,
+    wait: brk ? { days: brk.days, label: `${ctx.breakName || '寒假'}第 ${brk.day} 天`, title: brk.days > 7 ? `${ctx.breakName || '寒假'}還有 ${brk.days} 天` : brk.days === 1 ? '明天開學' : `${brk.days} 天後開學`, when: `${brk.when}開學`, week: brk.term.week, total: brk.term.total }
+      : info.beforeStart && term ? { days: T.diffDays(ctx.today, starts), label: '還沒開學', title: `還有 ${T.diffDays(ctx.today, starts)} 天開學`, when: T.mdw(starts), week: 0, total: 0 } : null,
     unset: !!info.afterTerm,
     dates: brk || !weeks.length ? TT.comingDates(ctx, 8).map((i) => itemOf({ ...i, days: i.days || 0 }, ctx, raw)) : [],
     exams: exams.map((e) => { const d = describe(e, ctx.courses); return { title: d.title, md: T.md(e.startKey), wd: T.weekdayName(e.startKey), when: e.allDay ? '全天' : `${T.hm(e.start)}–${T.hm(e.end)}`, place: d.place || null, hue: d.course ? hueOf(d.course, ctx.courses) : '#FF453A', tentative: !!e.uncertain }; }),
@@ -452,7 +456,7 @@ function settingsModel(ctx, x, settings) {
   const src = ctx.cfg._sources || {};
   const builtin = Object.keys(src).filter((k) => src[k] === 'builtin');
   return {
-    dorm: dorm ? { id: dorm.id, chosen: dorm.chosen, list: Object.entries(campus.dorms || {}).map(([id, name]) => ({ id, name })) } : null,
+    dorm: dorm ? { id: dorm.id, chosen: dorm.chosen, ask: !dorm.chosen && !(ctx.focus.hero.rest && ctx.todayInfo.winterBreak), list: Object.entries(campus.dorms || {}).map(([id, name]) => ({ id, name })) } : null,
     walk: Object.entries(campus.buildings || {}).map(([id, b]) => ({ id, name: b.name, code: (b.codes || [])[0] || id, min: walkMinutes(id, dorm, campus, settings), mine: mine.has(id) })).filter((b) => b.min != null).sort((a, b) => Number(b.mine) - Number(a.mine)),
     own: settings.walk || {}, off, switches: SWITCHES.map(([key, name, sub]) => ({ key, name, sub, on: off[key] !== true })),
     auto: off.autoStyle !== true, ticket: off.ticket !== true,

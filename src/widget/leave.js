@@ -7,6 +7,7 @@ const S = require('./schedule');
 
 const LONG_BREAK_MIN = 180; // after a gap this long the way starts at the dorm again
 const SHOW_BEFORE_MIN = 25; // the widget switches this long before it is time to go
+const EXAM_EARLY_MIN = 10; // to find the seat and breathe: nobody wants to arrive as the papers go round
 
 // "工EC 3014" → "EC"; null when the place isn't on campus (or unknown).
 function buildingOf(place, campus) {
@@ -69,7 +70,7 @@ function departures(ctx, exams, days = 7) {
       const to = buildingOf(x.room, campus);
       const minutes = to && walkMinutes(to, dorm, campus, ctx.settings);
       if (minutes == null) continue;
-      out.push({ ...x, id: `leave:${key}:${x.start}`, key, minutes, to: { id: to, name: campus.buildings[to].name }, from: dorm, at: T.addMinutes(x.startAt, -(minutes + spare)) });
+      out.push({ ...x, id: `leave:${key}:${x.start}`, key, minutes, to: { id: to, name: campus.buildings[to].name }, from: dorm, at: T.addMinutes(x.startAt, -(minutes + spare + (x.kind === 'exam' ? EXAM_EARLY_MIN : 0))) });
     }
   }
   return out;

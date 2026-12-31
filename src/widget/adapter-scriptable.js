@@ -39,10 +39,13 @@ function createScriptableAdapter(sc) {
     const done = (fn) => (v) => { timer.invalidate(); fn(v); };
     Promise.resolve(promise).then(done(resolve), done(reject));
   }));
+  // Waits for something that may as well finish later: → its value, or null when `ms` are over.
+  const atMost = (promise, ms) => within(promise, ms, '').catch(() => null);
   const file = (key) => fm.joinPath(dir, `${key.replace(/[^a-z0-9_-]/gi, '_')}.json`);
 
   return {
     now: () => new Date(),
+    atMost,
 
     async fetch(url, opts = {}) {
       const req = new sc.Request(url);

@@ -51,11 +51,14 @@ function sunsetInfo(wx, air, now) {
   return { score: first.score, at: first.at, key: first.key, label: first.label, reason: first.reason, days: days.slice(0, 5) };
 }
 
-// Forty minutes before a sunset worth going to; today's and tomorrow's.
-function sunsetNotes(info, today) {
-  return ((info && info.days) || []).filter((d) => d.score >= NOTIFY_FROM && T.diffDays(today, d.key) <= 1).map((d) => ({
-    id: `sunset-${d.key}`, at: T.addMinutes(d.at, -LEAD_MIN), title: `${LEAD_MIN} 分鐘後日落，今天 ${d.score} 分`, body: `西子灣 ${T.hm(d.at)} 日落，${d.reason}`, tab: 'weather',
-  }));
+// Forty minutes before a sunset worth going to; today's and tomorrow's. free(at): the first moment from
+// `at` on that isn't in class; when that leaves less than a quarter of an hour, it is too late to go.
+function sunsetNotes(info, today, free = (at) => at) {
+  return ((info && info.days) || []).filter((d) => d.score >= NOTIFY_FROM && T.diffDays(today, d.key) <= 1).map((d) => {
+    const at = free(T.addMinutes(d.at, -LEAD_MIN));
+    const left = Math.round((d.at - at) / 60000);
+    return { left, id: `sunset-${d.key}`, at, title: `${left} 分鐘後日落，今天 ${d.score} 分`, body: `西子灣 ${T.hm(d.at)} 日落，${d.reason}`, tab: 'weather' };
+  }).filter((n) => n.left >= 15).map(({ left, ...n }) => n);
 }
 
 module.exports = { NOTIFY_FROM, LEAD_MIN, judge, labelOf, sunsetInfo, sunsetNotes };

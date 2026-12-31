@@ -49,7 +49,7 @@ function heroItem(h, ctx) {
   const key = T.addDays(ctx.today, h.days);
   const time = isTime(h.big) && !running ? h.big : null;
   return {
-    id: h.id, kind: h.kind, icon: setup ? 'pencil.circle.fill' : h.icon, title: h.title, short: h.name, key, days: h.days, time, at: h.target || T.at(key, time || '23:59'),
+    id: h.id, kind: h.kind, icon: setup ? 'pencil.circle.fill' : h.icon, title: h.title, short: h.name, key, days: h.days, time, at: h.at || T.at(key, time || '23:59'),
     place: h.place, note: h.placeNote, color: h.color, url: h.url, tab: h.tab, target: h.target, verb: h.verb, tentative: false,
     canDone: !!h.id && h.kind !== 'exam' && h.kind !== 'opening' && !FIXED.has(h.id),
     when: whenText(key, time, ctx.today, false),
@@ -62,7 +62,7 @@ function heroItem(h, ctx) {
 // An exam in the next two days that isn't the hero right now (you're in class) still gets the big card.
 function topOf(ctx) {
   const f = ctx.focus;
-  if (f.hero.kind === 'term') return { term: true, rest: f.hero.rest, days: f.hero.days, when: f.hero.when, label: f.hero.rest ? `${ctx.breakName}${f.hero.progressLabel}` : f.hero.label, progress: f.hero.progress, height: DIM.term };
+  if (f.hero.kind === 'term') return { term: true, rest: f.hero.rest, days: f.hero.days, when: f.hero.when, label: f.hero.rest ? `${f.hero.restName}${f.hero.progressLabel}` : f.hero.label, name: f.hero.restName, progress: f.hero.progress, height: DIM.term };
   const own = heroItem(f.hero, ctx);
   if (own) return { ...own, height: DIM.top };
   const e = f.items.find((i) => i.kind === 'exam' && !i.tentative && i.days <= 2);
@@ -93,8 +93,8 @@ function noteOf(ctx, top, classes, soon) {
 }
 
 /**
- * → { top, note, groups: [{ key, label, date, classes, rows }], hidden, late, rowH, spare }: exactly what
- * fits. late = how many reminders are overdue (one line at the bottom); spare = points left over.
+ * → { top, note, groups: [{ key, label, date, classes, rows }], hidden, more, late, rowH, spare }: exactly
+ * what fits. more = everything left out, hidden = what of it is within a week; late = how many reminders are overdue (one line at the bottom); spare = points left over.
  */
 function agendaModel(ctx) {
   const top = topOf(ctx);
@@ -133,9 +133,10 @@ function agendaModel(ctx) {
   const first = dates.slice(0, Math.min(4, Math.max(2, spare)));
   const queue = [...first, ...all.filter((i) => !first.includes(i))];
   let hidden = 0;
+  let soonHidden = 0; // only what is close counts as "還有 3 項": nobody has to know about next month
   for (const i of queue) {
     const key = groupOf(i, ctx);
-    if (hidden || used + cost(key) > BODY) { hidden += 1; continue; }
+    if (hidden || used + cost(key) > BODY) { hidden += 1; if (i.days <= 7) soonHidden += 1; continue; }
     open(key);
     used += DIM.row;
     lines += 1;
@@ -156,7 +157,7 @@ function agendaModel(ctx) {
   const list = [...order, 'notices'].filter((k) => groups[k]).map((k) => groups[k]);
   for (const g of list) if (g.key !== 'notices') g.rows.sort(byTime);
   const rowH = lines ? Math.min(DIM.rowMax, DIM.row + Math.floor(((BODY - used) / lines) * 2) / 2) : DIM.row;
-  return { top, note, groups: list, hidden, late, rowH, spare: BODY - used - (rowH - DIM.row) * lines };
+  return { top, note, groups: list, hidden: soonHidden, more: hidden, late, rowH, spare: BODY - used - (rowH - DIM.row) * lines };
 }
 
 // What a row says: { time, title, sub, right, live, tone }. Short enough for one line.
@@ -164,9 +165,9 @@ function rowText(i, group, ctx) {
   if (group === 'notices') return { time: '', title: i.title, sub: '', right: i.group, live: null, tone: null };
   const near = group === 'today' || group === 'tomorrow';
   const tone = ['red', 'orange', 'blue', 'gray'].includes(i.color) ? i.color : null;
-  const live = !i.tentative && i.time && i.at > ctx.now && i.at - ctx.now < 36 * 3600000 ? i.at : null;
+  const live = !i.tentative && i.time && i.at > ctx.now && i.at - ctx.now < 6 * 3600000 ? i.at : null; // further away the time in front says it all
   let time = T.md(i.key);
-  let right = i.kind === 'notice' ? `剩 ${i.days} 天` : i.when.replace(/ \d{1,2}:\d{2}$/, '');
+  let right = i.kind === 'notice' ? `剩 ${i.days} 天` : i.from ? '' : i.when.replace(/ \d{1,2}:\d{2}$/, '');
   if (near) {
     time = i.time || (i.kind === 'notice' ? '截止' : i.kind === 'todo' || i.kind === 'deadline' ? `${LABELS[group]}內` : '全天');
     right = i.until && i.until !== '現在' ? i.until : i.tentative ? '日期未定' : i.time && i.at <= ctx.now ? '進行中' : '';

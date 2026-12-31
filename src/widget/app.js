@@ -12,6 +12,7 @@ const { dayInfo } = require('./semester');
 const A = require('./activities-view');
 const { NAMES: STYLE_NAMES, rotationOf } = require('./rotation');
 const { shortTitle } = require('./notice-view');
+const { correction } = require('./exam-title');
 
 const TABS = [
   ['agenda', '行程'],
@@ -116,13 +117,15 @@ function createApp(deps) {
   // ------------------------------------------------------------ tabs
 
   // Asks what to do with a list item; ticking it off also completes an iPhone reminder.
-  async function itemMenu(i, details) {
+  async function itemMenu(i, details, entry) {
     const a = new sc.Alert();
     a.title = i.title;
     a.message = details;
     const acts = [];
     if (i.url) { a.addAction('打開網頁'); acts.push(() => sc.Safari.open(i.url)); }
     if (i.canDone && deps.markDone) { a.addAction('標成完成'); acts.push(() => deps.markDone(i.id)); }
+    const fix = deps.fixKind && correction(entry);
+    if (fix) { a.addAction(fix.label); acts.push(() => deps.fixKind(fix.title, fix.to)); }
     if (!acts.length) {
       a.addAction('好');
       await a.presentAlert();
@@ -162,7 +165,7 @@ function createApp(deps) {
     const h = f.hero;
     if (h.id && !all.some((i) => i.id === h.id)) {
       const key = T.addDays(ctx.today, h.days || 0);
-      all.unshift({ id: h.id, title: h.title, when: h.unit === '天' ? `${h.big} 天後` : h.when, dateText: T.mdw(key), place: h.place, note: h.placeNote, color: h.color, days: h.days || 0, at: h.target || T.at(key, '00:00'), kind: h.kind, url: h.url, canDone: !['exam', 'class', 'now', 'term', 'opening'].includes(h.kind), first: true });
+      all.unshift({ id: h.id, title: h.title, when: h.unit === '天' ? `${h.big} 天後` : h.when, dateText: T.mdw(key), place: h.place, note: h.placeNote, color: h.color, days: h.days || 0, at: h.at || T.at(key, '00:00'), kind: h.kind, url: h.url, canDone: !['exam', 'class', 'now', 'term', 'opening'].includes(h.kind), first: true });
     }
     const show = (i) => {
       const e = raw.get(i.id);
@@ -175,7 +178,7 @@ function createApp(deps) {
         valueColor: i.color,
         bold: !!i.first,
         titleColor: i.tentative ? 'gray' : 'primary',
-        onSelect: () => itemMenu(i, [range, i.place ? `地點：${i.place}${i.note === '平常教室' ? '（平常上課的教室）' : ''}` : null, e && e.calendar ? `行事曆：${e.calendar}` : null, e && e.notes ? `\n${e.notes}` : null].filter(Boolean).join('\n')),
+        onSelect: () => itemMenu(i, [range, i.place ? `地點：${i.place}${i.note === '平常教室' ? '（平常上課的教室）' : ''}` : null, e && e.calendar ? `行事曆：${e.calendar}` : null, e && e.notes ? `\n${e.notes}` : null].filter(Boolean).join('\n'), e),
       });
     };
     if (ctx.countdown.error) note(ctx.countdown.error);
@@ -458,7 +461,7 @@ function createApp(deps) {
   function footer(ctx) {
     section('其他');
     if (deps.refresh) item({ title: '重新抓所有資料', titleColor: 'blue', onSelect: () => deps.refresh() });
-    if (deps.updateScript) item({ title: '立即更新主程式與設定', subtitle: '平常一天自動檢查一次', titleColor: 'blue', onSelect: () => deps.updateScript() });
+    if (deps.updateScript) item({ title: '立即更新主程式與設定', subtitle: '平常會自己更新，不用按', titleColor: 'blue', onSelect: () => deps.updateScript() });
     const src = ctx.cfg._sources || {};
     const builtin = Object.keys(src).filter((k) => src[k] === 'builtin');
     item({

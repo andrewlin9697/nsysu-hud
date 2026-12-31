@@ -70,8 +70,8 @@ const clock = (s) => { const m = /^(\d{1,2}):(\d{2})$/.exec(s || ''); return m ?
 // Days from the start of today; things without a time count as the end of their day.
 function timeOf(o, now) {
   if (o.overdue) return 0;
-  const time = clock(o.time || (o.target ? o.big : null));
-  if (o.target && !(o.days > 0) && o.target - now > DAY / 2 && time != null && time < 0.5) return 1 + time; // just after midnight
+  const time = clock(o.time || (o.at ? o.big : null));
+  if (o.at && !(o.days > 0) && o.at - now > DAY / 2 && time != null && time < 0.5) return 1 + time; // just after midnight
   return Math.max(0, o.days || 0) + (time == null ? 0.88 : time);
 }
 
@@ -91,9 +91,9 @@ function namesOf(item, courses) {
 /** The planets of this picture, by time: [{ item, planet, t, r, ringed, names, when, widths }] */
 function pick(f, env) {
   const h = f.hero;
-  const t0 = h.target || h.days ? timeOf(h, env.now) : 0;
+  const t0 = h.at || h.days ? timeOf(h, env.now) : 0;
   const courses = (env.ctx && env.ctx.courses && env.ctx.courses.courses) || [];
-  const far = !h.target && h.days >= 3;
+  const far = !h.at && h.days >= 3;
   const all = (f.items || []).map((item) => ({ item, t: timeOf(item, env.now) }));
   // Two things at most fit between the star and a hero that comes soon; a hero weeks away has them all inside.
   const early = all.filter((x) => x.t < t0);

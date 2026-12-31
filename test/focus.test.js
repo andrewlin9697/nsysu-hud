@@ -48,7 +48,9 @@ test('exam room: calendar location first; the usual room only on the course\'s o
   assert.equal(at('微積分 小考', '2026-10-30T09:10:00+08:00', { location: 'SC3001' }).place, 'SC3001');
   const t = at('期中考（暫定）：數位系統設計 EE1700B', '2026-11-09T09:10:00+08:00');
   assert.deepEqual([t.name, t.type, t.title], ['數位系統設計', '期中考（暫定）', '數位系統設計 期中考（暫定）']);
-  assert.equal(at('普物助教課 複習+小考4', '2026-11-23T19:00:00+08:00').title, '普物助教課 複習+小考4');
+  assert.equal(at('普物助教課 複習+小考4', '2026-11-23T19:00:00+08:00').title, '普通物理 小考4');
+  assert.equal(at('期中考：計算機程式（progB）', '2026-10-29T09:10:00+08:00').title, '計算機程式 期中考');
+  assert.equal(at('微積分 進階班 期末考', '2026-11-23T19:00:00+08:00').name, '微積分 進階班'); // anything else stays
 });
 
 test('hero through a class day: next class → in class → break → tomorrow', () => {
@@ -93,7 +95,7 @@ test('in the break whatever is planned comes first: all of today, tomorrow from 
   const eve = focus('2027-01-07 18:30', [dentist]).hero;
   assert.deepEqual([eve.name, eve.when, eve.label], ['看牙醫', '明天 14:00', '明天行程']);
   const sale = focus('2027-01-04 09:00', []).hero;
-  assert.deepEqual([sale.label, sale.when, sale.big, sale.verb], ['今晚 12 點', '今晚 00:00', '00:00', '後開賣']);
+  assert.deepEqual([sale.label, sale.when, sale.big, sale.verb], ['今晚 12 點', '1/5（二）凌晨', '00:00', '後開賣']);
   assert.equal(focus('2027-01-03 20:00', []).items.find((i) => /春節車票/.test(i.title)).when, '2 天後');
   // Something without a time that is due today, but not a whole week away from home.
   assert.equal(focus('2027-01-08 09:00', [{ title: '回診拿藥', start: '2027-01-08', end: '2027-01-09', allDay: true }]).hero.name, '回診拿藥');
@@ -302,8 +304,8 @@ test('days off: timetable copies stay out; trips that began earlier show their e
 test('periods say until when; tickets stay for an hour after they go on sale; same title twice a day', () => {
   const run = focus('2027-01-30 10:00', []).items.find((i) => /初選一/.test(i.title));
   assert.deepEqual([run.title, run.when, run.until, run.note], ['選課 初選一', '到 2/1', '到 2/1', '2/1 17:00 截止']);
-  const eve = focus('2027-01-01 00:30', [one('跨年', at8('2026-12-31', '22:00'), at8('2027-01-01', '02:00'))]).items.find((i) => i.title === '跨年');
-  assert.equal(eve.when, '到 02:00');
+  const eve = focus('2027-01-01 00:30', [one('跨年', at8('2026-12-31', '22:00'), at8('2027-01-01', '02:00'))]).hero;
+  assert.deepEqual([eve.title, eve.label, eve.when], ['跨年', '進行中', '到 02:00']);
   assert.equal(focus('2027-02-01 09:00', []).hero.title, '選課 初選一截止');
   const sale = focus('2027-01-05 00:20', []).hero; // the link must not vanish the moment sales open
   assert.deepEqual([sale.title, sale.big, sale.label, sale.when, /thsrc/.test(sale.url), sale.target], ['高鐵春節車票開賣', '現在', '開始了', '今天 00:00 開始', true, null]);

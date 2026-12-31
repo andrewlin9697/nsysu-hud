@@ -192,8 +192,8 @@ test('study timer and dinner', () => {
 
 test('settings survive nonsense', () => {
   const s = cleanState({ settings: { dorm: '<b>', walk: { EC: 12.4, xx: 3, CM: -1, IL: 'a' }, foods: [' 麵 ', '麵', '', null, 'x'.repeat(40)], off: { sunset: true, nope: true, close: 'yes' } } }, tp('2026-12-23 20:00')).settings;
-  assert.deepEqual(s, { dorm: null, walk: { EC: 12 }, foods: ['麵', 'x'.repeat(20)], off: { sunset: true } });
-  assert.deepEqual(cleanState({ settings: 5 }, tp('2026-12-23 20:00')).settings, { dorm: null, walk: {}, foods: null, off: {} });
+  assert.deepEqual(s, { dorm: null, walk: { EC: 12 }, foods: ['麵', 'x'.repeat(20)], off: { sunset: true }, kinds: {} });
+  assert.deepEqual(cleanState({ settings: 5 }, tp('2026-12-23 20:00')).settings, { dorm: null, walk: {}, foods: null, off: {}, kinds: {} });
 });
 
 test('quick add understands how people say it', () => {

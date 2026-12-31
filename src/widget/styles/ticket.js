@@ -35,7 +35,7 @@ function printed(f, ctx) {
   // "還有 9 天", "寒假過了 13%" → the number large, like the hours on a stub.
   const m = /^(\D+?)\s*(\d+%?)\s*(\D*)$/.exec(h.progressLabel || '');
   return {
-    head: h.label, date: h.target ? T.mdw(T.dateKey(h.target)) : h.when && h.when !== h.big && /\//.test(h.when) ? h.when : f.date, big: h.big, unit: h.unit, route: [], arrive: '', line: h.title,
+    head: h.label, date: h.at ? T.mdw(T.dateKey(h.at)) : h.when && h.when !== h.big && /\//.test(h.when) ? h.when : f.date, big: h.big, unit: h.unit, route: [], arrive: '', line: h.title,
     chips: h.place ? [h.place] : [], seed: `${h.id || h.title}`,
     stub: h.target ? { top: '還有', target: h.target, foot: h.verb } : m ? { top: m[1].trim(), word: m[2], foot: m[3].trim() } : { top: '', word: h.day || f.weekday, foot: '', icon: h.icon },
   };

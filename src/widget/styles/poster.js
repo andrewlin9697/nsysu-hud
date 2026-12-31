@@ -264,7 +264,7 @@ function content(f, env) {
   else if (p.kind === 'date' && h.when !== f.date) facts.push(`${h.day} ${f.date}`.trim(), h.when);
   else if (h.kind === 'class' || h.kind === 'now') facts.push(rest);
   else if (h.kind === 'exam' && p.kind === 'time') facts.push(h.when, md ? T.mdw(T.addDays(ctx.today, h.days)) : null);
-  else if (h.when !== `${h.day} ${h.big}` || !h.label.startsWith(h.day)) facts.push(h.when); // "今晚 12 點" is over it already
+  else if (!h.target || !h.day || !h.label.startsWith(h.day)) facts.push(h.when); // "今晚 12 點" is over it already
   const type = h.type === '考試' && /考|駕照|測/.test(h.name) ? '' : h.type;
   // The number stands apart from the words here, so "寒假還有" is the headline and not a line above another one.
   const name = aside ? aside[1] : h.rest ? h.label : h.name;
@@ -292,7 +292,7 @@ function namesOf(i, courses) {
 }
 
 // First column of the timetable: "23:59", "明天", "5 天", "過期".
-const rowOf = (i) => ({ a: i.overdue ? '過期' : i.until ? i.until : i.days >= 2 ? `${i.tentative ? '約 ' : ''}${i.days} 天` : i.tentative ? `約${i.days ? '明天' : '今天'}` : i.days === 1 ? dayOf(i) : i.time || '今天' });
+const rowOf = (i) => ({ a: i.overdue ? '過期' : i.until || i.from ? i.until || i.from : i.days >= 2 ? `${i.tentative ? '約 ' : ''}${i.days} 天` : i.tentative ? `約${i.days ? '明天' : '今天'}` : i.days === 1 ? dayOf(i) : i.time || '今天' });
 
 // ---------------------------------------------------------------- blocks of text
 
@@ -567,7 +567,7 @@ function render(ui, f, env) {
   ui.space(body, W - last.x - last.w);
   // The buttons are cut out of a solid bar on which the letters stand.
   const bar = ui.col(w, { h: FOOT, bg: ui.c(k.bar), pad: [7, 14, 7, 14] });
-  env.bar(bar, { bg: [k.bar, 0.01], fg: k.barText, onBg: k.barText, onFg: k.bar, r: 0 });
+  env.bar(bar, { bg: [k.bar, 0.01], fg: k.barText, onBg: k.barText, onFg: k.bar, r: 0, edge: null, line: [k.barText, 0.3] });
   return w;
 }
 
@@ -577,7 +577,7 @@ function skin(ui, env) {
   const k = SCHEMES[env.day % SCHEMES.length];
   return {
     bg: c(k.field), card: c(k.card), text: c(k.ink), sec: c(k.ink, 0.74), ter: c(k.ink, 0.56), accent: c(k.pop), r: 0,
-    bar: { bg: k.bar, fg: k.barText, onBg: k.pop, onFg: k.onPop, r: 0 },
+    bar: { bg: k.bar, fg: k.barText, onBg: k.pop, onFg: k.onPop, r: 0, edge: null, line: [k.barText, 0.3] },
   };
 }
 

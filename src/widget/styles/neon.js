@@ -113,9 +113,7 @@ function writeSigns(cv, ui, signs, say) {
 
 // ---------------------------------------------------------------- widget
 
-const barLook = (look) => ({ bg: ['#0B0818', 0.76], fg: '#FFE9F7', onBg: look.tint, onFg: '#160A1E', r: 9, border: [look.tint, 0.5] });
-// The buttons get the thin outline of a sign; bar.js has no option for that.
-const rimmed = (ui, color) => ({ ...ui, row: (parent, o) => ui.row(parent, o && o.bg && o.r ? { ...o, border: color, bw: 1 } : o) });
+const barLook = (look) => ({ bg: ['#0B0818', 0.76], fg: '#FFE9F7', onBg: look.tint, onFg: '#160A1E', r: 10, edge: [look.tint, 0.62], bw: 1, line: [look.tint, 0.5] });
 
 function skin(ui, env) {
   const { c } = ui;
@@ -193,7 +191,7 @@ function render(ui, f, env) {
 
   fields(ui, w, signs, say, env, led.y + led.h, floor, rows[1]);
   const foot = ui.col(w, { pad: [0, BAR.side, BAR.bottom, BAR.side] });
-  addBar(rimmed(ui, c(look.tint, 0.5)), foot, env, barLook(look));
+  addBar(ui, foot, env, barLook(look));
   return w;
 }
 

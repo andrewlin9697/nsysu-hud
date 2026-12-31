@@ -18,19 +18,19 @@ const RED = { hot: '#FFA79C', glow: '#FF3B2E' };
 const LOOKS = [
   { // 夜
     bg: '#101A2E', edge: '#0C1424', rim: '#0C1424', sea: ['#16335F', '#0F2140'], shore: '#2C5590', text: '#FFFFFF', sub: '#C2D1E8', soon: '#FFC66E', late: '#FF9FAA', market: '#FFB3BC',
-    main: '#FF9E1B', shine: '#FFC66E', red: '#F2364B', lines: ['#12B981', '#2E7CF6', '#8B6CF0'], metal: ['#7A8492', '#1D232B'], bar: { bg: '#FFFFFF', fg: '#101A2E', onBg: '#FF9E1B', onFg: '#101A2E', r: 7 },
+    main: '#FF9E1B', shine: '#FFC66E', red: '#F2364B', lines: ['#12B981', '#2E7CF6', '#8B6CF0'], metal: ['#7A8492', '#1D232B'], bar: { bg: '#FFFFFF', fg: '#101A2E', onBg: '#FF9E1B', onFg: '#101A2E', r: 8, edge: null },
   },
   { // 日
     bg: '#F5F2EA', edge: '#F5F2EA', rim: '#20252D', sea: ['#CBE3EF', '#DDEDF3'], shore: '#8DBBD2', text: '#16191F', sub: '#4E5663', soon: '#A84300', late: '#C4122F', market: '#C4122F',
-    main: '#FA8A16', shine: '#FFC98A', red: '#E3172F', lines: ['#008C5F', '#0070BD', '#8246AF'], metal: ['#8C95A1', '#2A3038'], bar: { bg: '#20252D', fg: '#FFFFFF', onBg: '#FA8A16', onFg: '#16191F', r: 7 },
+    main: '#FA8A16', shine: '#FFC98A', red: '#E3172F', lines: ['#008C5F', '#0070BD', '#8246AF'], metal: ['#8C95A1', '#2A3038'], bar: { bg: '#20252D', fg: '#FFFFFF', onBg: '#FA8A16', onFg: '#16191F', r: 8, edge: null },
   },
   { // 湖水綠
     bg: '#0A2B2C', edge: '#061D1E', rim: '#061D1E', sea: ['#14494B', '#0D3537'], shore: '#2F807D', text: '#FFFFFF', sub: '#BFDAD5', soon: '#FFCE7A', late: '#FFA3A3', market: '#FFB7B0',
-    main: '#FF9E1B', shine: '#FFD08A', red: '#FF4A4A', lines: ['#F3D250', '#4BB9F2', '#A8E05F'], metal: ['#7B918F', '#172524'], bar: { bg: '#F6F1E3', fg: '#0A2B2C', onBg: '#FF9E1B', onFg: '#0A2B2C', r: 7 },
+    main: '#FF9E1B', shine: '#FFD08A', red: '#FF4A4A', lines: ['#F3D250', '#4BB9F2', '#A8E05F'], metal: ['#7B918F', '#172524'], bar: { bg: '#F6F1E3', fg: '#0A2B2C', onBg: '#FF9E1B', onFg: '#0A2B2C', r: 8, edge: null },
   },
   { // 夜紫
     bg: '#211733', edge: '#160E25', rim: '#160E25', sea: ['#3A2760', '#2B1C49'], shore: '#6E52A6', text: '#FFFFFF', sub: '#D0C6E8', soon: '#FFC66E', late: '#FFA0B4', market: '#FFB0C4',
-    main: '#FF9630', shine: '#FFC98F', red: '#FF3D64', lines: ['#2BD0BE', '#6D8BFF', '#D77BF0'], metal: ['#857C99', '#211B2C'], bar: { bg: '#FFFFFF', fg: '#211733', onBg: '#FF9630', onFg: '#211733', r: 7 },
+    main: '#FF9630', shine: '#FFC98F', red: '#FF3D64', lines: ['#2BD0BE', '#6D8BFF', '#D77BF0'], metal: ['#857C99', '#211B2C'], bar: { bg: '#FFFFFF', fg: '#211733', onBg: '#FF9630', onFg: '#211733', r: 8, edge: null },
   },
 ];
 const lookOf = (env) => LOOKS[variantOf(env, LOOKS.length)];

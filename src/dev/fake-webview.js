@@ -65,6 +65,7 @@ function demoDeps(o) {
     },
     settings: () => state.settings,
     saveSettings: async (patch) => { log('save', patch); state = { ...state, settings: cleanSettings({ ...state.settings, ...patch }) }; await change(); },
+    fixKind: async (title, to) => { log('fix', `${title}→${to}`); state = { ...state, settings: cleanSettings({ ...state.settings, kinds: { ...state.settings.kinds, [title]: to } }) }; await change(); },
     parseAdd: (text) => parseAdd(text, o.now(), o.cfg.courses),
     makeAdd: (form) => makeAdd(form, o.cfg.courses),
     addEvent: async (draft) => {

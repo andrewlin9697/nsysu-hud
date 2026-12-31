@@ -23,9 +23,11 @@ const { createWebApp } = require('./webapp');
 const { STUDY_ID, foodsOf } = require('./tools');
 const { settle, gameView } = require('./game');
 const { closeCard, FROM: CLOSE_FROM } = require('./close-card');
+const { busySpans, afterBusy } = require('./quiet');
 const { normalizeEvent, isSkippedCalendar } = require('./countdown');
 const { describe } = require('./focus');
 const { parseAdd, makeAdd, toEvent } = require('./quick-add');
+const { checkUpdate } = require('./update');
 
 /* global __HUD_BUILD__ */
 const BUILD = typeof __HUD_BUILD__ !== 'undefined' ? __HUD_BUILD__ : { version: 'dev', hash: 'dev' };
@@ -199,7 +201,11 @@ async function firstRunPermissions(adapter, loaded) {
 async function load(adapter, opts = {}) {
   const state = readState(adapter);
   const how = { cacheOnly: !!opts.cacheOnly, quick: !!opts.quick };
-  const cfg = await loadConfig(adapter, { ...how, forceRefresh: !!opts.forceConfig });
+  // A new build comes with its own settings files: don't pair it with ones from up to six hours ago.
+  const seen = adapter.readCache('build');
+  const first = !opts.cacheOnly && BUILD.hash !== 'dev' && !(seen && seen.json === BUILD.hash);
+  const cfg = await loadConfig(adapter, { ...how, forceRefresh: !!opts.forceConfig || first });
+  if (first) adapter.writeCache('build', { savedAt: adapter.now().toISOString(), json: BUILD.hash });
   const data = await loadWidgetData(adapter, cfg, { ...how, forceRefresh: !!opts.forceRefresh, state });
   // Something may have been ticked off while the network was busy: draw with the state of now.
   const latest = readState(adapter);
@@ -218,10 +224,10 @@ async function settleGame(adapter, loaded) {
     const from = cfg.semester && cfg.semester.classesStart;
     if (!s.game.seeded && from && !ctx.countdown.error) {
       const events = await adapter.calendarEvents(T.at(from), now);
-      past = (events || []).filter((e) => !isSkippedCalendar(e.calendar)).map(normalizeEvent).filter((e) => e && e.kind === 'exam' && !e.uncertain && e.end <= now).map((e) => entry(e, describe(e, ctx.courses)));
+      past = (events || []).filter((e) => !isSkippedCalendar(e.calendar)).map((e) => normalizeEvent(e, s.settings.kinds)).filter((e) => e && e.kind === 'exam' && !e.uncertain && e.end <= now).map((e) => entry(e, describe(e, ctx.courses)));
     }
     const ahead = ctx.countdown.error ? null : ctx.examList.filter(({ e }) => !e.uncertain).map(({ e, d }) => entry(e, d));
-    const { game } = settle(s.game, ahead, now, past);
+    const { game } = settle(s.game, ahead, now, past, s.settings.kinds);
     if (game === s.game) return;
     writeState(adapter, { ...s, game });
     ctx.game = gameView(game, now, ctx.game.chest);
@@ -230,14 +236,14 @@ async function settleGame(adapter, loaded) {
   }
 }
 
-// 收盤小卡: sent by the first refresh after the close, once a day.
+// 收盤小卡: sent by the first refresh after the close, once a day; in class it waits until the class is over.
 async function sendCloseCard(adapter, ctx, link) {
   if (ctx.settings.off && ctx.settings.off.close) return;
   const card = closeCard(ctx);
   const last = card && adapter.readCache('close-card');
   if (!card || (last && last.json === card.key)) return;
   try {
-    await adapter.scheduleNotification({ ...card, at: new Date(adapter.now().getTime() + 3000), url: link(card.tab), sound: 'default' });
+    await adapter.scheduleNotification({ ...card, at: afterBusy(new Date(adapter.now().getTime() + 3000), busySpans(ctx)), url: link(card.tab), sound: 'default' });
     adapter.writeCache('close-card', { savedAt: ctx.now.toISOString(), json: card.key });
   } catch (e) {
     if (adapter.log) adapter.log(`收盤小卡送不出去：${e.message}`);
@@ -289,7 +295,7 @@ function refreshAt(ctx) {
   // Also redraw right after the hero's moment has passed ("下課", "開放預約"…).
   const { leave, ticket, study, stocks } = ctx;
   const close = T.at(ctx.today, CLOSE_FROM + 1);
-  const marks = [ctx.focus.hero.target, leave && T.addMinutes(leave.at, -SHOW_BEFORE_MIN), leave && leave.at, leave && leave.startAt, ticket && ticket.departAt, study.endsAt, stocks.status && stocks.status.open ? close : null];
+  const marks = [ctx.focus.hero.at, leave && T.addMinutes(leave.at, -SHOW_BEFORE_MIN), leave && leave.at, leave && leave.startAt, ticket && ticket.departAt, study.endsAt, stocks.status && stocks.status.open ? close : null];
   const times = [soon, boundary, ...marks.filter((d) => d && d > ctx.now)].map((d) => d.getTime());
   return new Date(Math.max(Math.min(...times), ctx.now.getTime() + 60000));
 }
@@ -411,7 +417,11 @@ async function run(opts = {}) {
     };
     // The dashboard opens with what is cached and fetches fresh data right after; widget refreshes respect
     // the cache times, and the redraw after a tap doesn't wait for the network at all.
-    let state = await load(adapter, inWidget ? { quick: true, cacheOnly: !!readState(adapter).tappedAt } : { cacheOnly: true });
+    const tapped = inWidget && !!readState(adapter).tappedAt;
+    const look = (every) => checkUpdate(adapter, { path: opts.path, hash: BUILD.hash, every, save: (text) => sc.FileManager.local().writeString(opts.path, text) });
+    // Next to the other downloads and before any picture is in memory; the widget never waits long for it.
+    const update = inWidget && !tapped ? look() : null;
+    let state = await load(adapter, inWidget ? { quick: true, cacheOnly: tapped } : { cacheOnly: true });
 
     if (inWidget) {
       await settleGame(adapter, state);
@@ -427,6 +437,7 @@ async function run(opts = {}) {
         sc.Script.setWidget(drawOther(sc, adapter, state.ctx, family, args.widgetParameter));
       }
       await notifyAll(state); // after the picture, so trouble with notifications can't cost the widget
+      if (update) await (adapter.atMost ? adapter.atMost(update, 3000) : update);
       sc.Script.complete();
       return { mode: state.ctx.mode.mode, family, style };
     }
@@ -472,6 +483,13 @@ async function run(opts = {}) {
       },
       settings: () => state.state.settings,
       saveSettings: (patch) => save({ settings: { ...readState(adapter).settings, ...patch } }),
+      // "這不是考試": remembered for every entry with that title.
+      fixKind: async (title, to) => {
+        const { settings } = readState(adapter);
+        await save({ settings: { ...settings, kinds: { ...settings.kinds, [String(title).trim()]: to === 'exam' ? 'exam' : 'event' } } });
+        await settleGame(adapter, state);
+        await notifyAll(state);
+      },
       parseAdd: (text) => parseAdd(text, adapter.now(), state.cfg.courses),
       makeAdd: (o) => makeAdd(o, state.cfg.courses),
       addEvent: async (draft) => {
@@ -536,6 +554,7 @@ async function run(opts = {}) {
       app.render();
       await notifyAll(state);
       if (await firstRunPermissions(adapter, state)) await save({});
+      if ((await look(10)) === 'new' && app.say) app.say('新版本下載好了，關掉再打開就會換上');
     } catch (e) {
       if (adapter.log) adapter.log(`更新資料時出錯：${e.message}`);
     }

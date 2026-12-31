@@ -69,15 +69,16 @@ function heroTrack(h, env) {
   const teacher = (h.course && h.course.teacher) || '';
   if (!h.target) t.right = h.unit ? `剩 ${h.big} ${h.unit}` : h.day;
   // Days away: name what the whole bar stands for, the number of days is on the right already.
-  if (!h.target && /^還有/.test(h.progressLabel)) t.left = h.kind === 'exam' ? '兩週倒數' : '30 天倒數';
+  if (!h.target && /^還有 \d/.test(h.progressLabel)) t.left = h.kind === 'exam' ? '兩週倒數' : '30 天倒數';
 
   if (h.target && (h.kind === 'now' || h.verb === '後結束')) {
     // When it began, worked out from how far along it is.
     const p = Math.min(0.999, h.progress);
     Object.assign(t, { playing: true, kicker: `正在播放・${h.label}`, since: new Date((env.now.getTime() - p * h.target.getTime()) / (1 - p)), mid: `${h.big} ${h.kind === 'now' ? '下課' : '結束'}`, extra: teacher });
   } else if (h.kind === 'term') {
-    Object.assign(t, { playing: true, kicker: '正在播放', name: env.ctx.breakName, sub: `第 ${h.nth} 天`, extra: h.rest ? h.name : `${h.when} 開學` });
-  } else if (h.kind === 'free') {
+    Object.assign(t, { playing: true, kicker: '正在播放', name: h.restName, sub: h.nth ? `第 ${h.nth} 天` : '前一晚', extra: h.rest ? h.name : `${h.when} 開學` });
+  } else if (h.id === 'done:exams') Object.assign(t, { playing: true, kicker: `${h.label}${h.big}${h.unit}`, sub: h.when, extra: '想做什麼都可以', left: h.progressLabel, right: '' });
+  else if (h.kind === 'free') {
     const day = T.parts(env.now).minutes / 1440;
     Object.assign(t, { playing: true, kicker: `${h.label}・${h.when}`, sub: '想做什麼都可以', progress: day, left: `今天過了 ${Math.round(day * 100)}%`, right: '' });
   } else if (h.id === 'setup:term') Object.assign(t, { kicker: `${h.label}・${h.big}`, sub: h.when, left: '歌單還是空的', right: '' });
@@ -95,7 +96,7 @@ const SPANS = [[2, '48 小時倒數'], [7, '一週倒數'], [30, '30 天倒數']
 
 function itemTrack(i, env) {
   const wait = i.at - env.now;
-  const live = !!i.time && wait > 0 && wait < 36 * HOUR;
+  const live = !!i.time && wait > 0 && wait < 12 * HOUR;
   const [days, label] = SPANS.find(([n]) => wait <= n * T.DAY_MS) || SPANS[SPANS.length - 1];
   // A calendar entry about a deadline may only be the reminder for it; a notice's date is the deadline.
   const verb = i.kind === 'notice' ? '截止' : i.time ? START[i.kind] : '';
@@ -322,7 +323,7 @@ function queue(f, env, n) {
     cover: coverOf(i, courses),
     title: compact(i.title, 15),
     sub: i.overdue || (i.until && i.note) ? i.note : i.until ? '進行中' : spaced(i.days || !i.time ? i.dateText : '今天', i.time, i.place),
-    right: i.overdue ? '已過期' : i.until ? i.until : i.time && !i.days ? i.time : `${i.tentative ? (i.days <= 2 ? '可能' : '約 ') : ''}${i.days <= 2 ? dayName(i) : `${i.days} 天後`}`,
+    right: i.overdue ? '已過期' : i.until || i.from ? i.until || i.from : i.time && !i.days ? i.time : `${i.tentative ? (i.days <= 2 ? '可能' : '約 ') : ''}${i.days <= 2 ? dayName(i) : `${i.days} 天後`}`,
     url: i.url || env.link(i.tab),
   }));
   const spare = [];

@@ -117,7 +117,7 @@ function pointPulses(ctx, key) {
   const h = ctx.focus.hero;
   const out = ctx.focus.items.filter((i) => POINTS.has(i.kind) && i.time && i.key === key && !i.overdue)
     .map((i) => ({ a: T.toMinutes(i.time), label: i.short || i.title, id: i.id, weak: i.kind === 'macro' || i.kind === 'market' }));
-  if (POINTS.has(h.kind) && h.target && T.dateKey(h.target) === key) out.push({ a: minutesOn(key, h.target), label: h.kind === 'opening' ? `${h.name} 預約` : h.name, id: h.id, hero: true });
+  if (POINTS.has(h.kind) && h.at && T.dateKey(h.at) === key) out.push({ a: minutesOn(key, h.at), label: h.kind === 'opening' ? `${h.name} 預約` : h.name, id: h.id, hero: true });
   return out.map((p) => ({ ...p, b: p.a, point: true }));
 }
 
@@ -177,7 +177,7 @@ function lanes(pulses) {
 
 /** Which day to draw: today, or tomorrow in the evening and once nothing is left today. */
 function pickDay(ctx, left) {
-  const target = ctx.focus.hero.target;
+  const target = ctx.focus.hero.at;
   const key = target ? T.dateKey(target) : null;
   if (key === ctx.today) return ctx.today;
   if (ctx.p.minutes >= EVENING) return ctx.tomorrow;
@@ -229,7 +229,7 @@ function rowsFor(ctx, key) {
 
   // The hero's own pulse is drawn brighter.
   for (const r of rows) for (const p of r.pulses) if (hero.id && p.id === hero.id) p.hero = true;
-  const c = hero.course && (hero.kind === 'class' || hero.kind === 'now') ? classes.find((p) => p.course === hero.course.id && hero.target && [p.a, p.b].includes(minutesOn(key, hero.target))) : null;
+  const c = hero.course && (hero.kind === 'class' || hero.kind === 'now') ? classes.find((p) => p.course === hero.course.id && hero.at && [p.a, p.b].includes(minutesOn(key, hero.at))) : null;
   if (c) c.hero = true;
   return rows;
 }
@@ -253,7 +253,7 @@ function signals(ctx) {
   const tomorrow = key === ctx.tomorrow;
   if (tomorrow) rows = rowsFor(ctx, key);
 
-  const target = hero.target && T.dateKey(hero.target) === key ? minutesOn(key, hero.target) : null;
+  const target = hero.at && T.dateKey(hero.at) === key ? minutesOn(key, hero.at) : null;
   // The axis runs 06–22 and stretches for anything important outside it.
   let from = FROM;
   let to = TO;

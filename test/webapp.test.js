@@ -93,7 +93,10 @@ test('課表: colours, exams, days off, the class of this moment and the way the
   // On a weekend next week is shown first; in the break the days until the term, with the dates not to miss.
   assert.equal(appModel(await contextAt('2026-10-25T20:30', {}), {}).classes.pick, 1);
   const brk = appModel(await contextAt('2027-01-20T13:00', {}), {});
-  assert.deepEqual([brk.classes.wait.days, brk.classes.wait.name], [33, '開學']);
+  assert.deepEqual([brk.classes.wait.days, brk.classes.wait.title, brk.classes.wait.when], [33, '寒假還有 33 天', '2/22（一）開學']);
+  assert.equal(appModel(await contextAt('2027-02-18T13:00', {}), {}).classes.wait.title, '4 天後開學');
+  // At home for the break nobody is asked where they live on campus.
+  assert.deepEqual([brk.settings.dorm.ask, m.settings.dorm.ask], [false, true]);
   assert.ok(brk.classes.dates.some((d) => /選課/.test(d.title)));
   assert.ok(appModel(await contextAt('2027-02-23T09:00', {}), {}).classes.unset);
 });
@@ -254,6 +257,23 @@ test('the widget’s links open the right tab', async () => {
     x.view().close();
     await x.done;
   }
+});
+
+test('「這不是考試」 in the details takes it out of the exams for good', async () => {
+  const x = await launch();
+  await x.app.loaded;
+  const v = x.view();
+  const item = x.deps.getContext().focus.items.find((i) => i.kind === 'exam' && /普通物理/.test(i.title));
+  assert.ok(textOf(v.text('in-main')).includes('普通物理 期中考'));
+  v.tap({ a: 'item', id: item.id });
+  await until(() => /這不是考試/.test(textOf(v.text('body'))), 'offered');
+  assert.match(textOf(v.text('body')), /原本寫的\s*期中考:普通物理/); // what the calendar says, word for word
+  const [, title, to] = /data-a="fix" data-title="([^"]+)" data-to="([^"]+)"/.exec(v.text('body'));
+  v.tap({ a: 'fix', title, to });
+  await until(() => !textOf(v.text('in-main')).includes('普通物理 期中考'), 'gone from the exams');
+  assert.deepEqual(Object.values(x.deps.settings().kinds), ['event']);
+  v.close();
+  await x.done;
 });
 
 test('ticking off, undoing and several taps at once all reach the script', async () => {

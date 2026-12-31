@@ -120,7 +120,7 @@ function nextLine(ctx, day) {
   const place = e ? e.place || (e.own ? b.course.room : '') : b.course.room;
   return {
     name: !e ? nameOf(b.course, 9) : e.own ? `${nameOf(b.course, 7)} ${e.type}` : e.name, course: b.course, place: place || '', changed: !!b.course.roomChanged && !e, exam: !!e, on,
-    at: at > ctx.now && at - ctx.now < 36 * HOUR ? at : null, time: T.hm(at), verb: on ? (e ? '後考完' : '後下課') : e ? '後開始' : '後上課',
+    at: at > ctx.now && at - ctx.now < (e ? 24 : 12) * HOUR ? at : null, time: T.hm(at), verb: on ? (e ? '後考完' : '後下課') : e ? '後開始' : '後上課',
   };
 }
 
