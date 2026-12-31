@@ -90,9 +90,15 @@ function keyDates(key, sem) {
     const m = d && d.name && /^(\d{4}-\d{2}-\d{2})(?:[ T](\d{1,2}:\d{2}))?$/.exec(String(d.result || ''));
     if (m && key > String(d.end || d.start)) list.push({ id: `date:${d.start}:${d.name}:result`, name: `${String(d.name).replace(/^選課\s*/, '')}結果公布`, startKey: m[1], endKey: m[1], time: m[2] || null, endTime: null, tentative: !!d.tentative, note: null, url: d.url || null });
   }
+  for (const d of Array.isArray(sem.festivals) ? sem.festivals : []) {
+    if (d && d.countdown && d.name && /^\d{4}-\d{2}-\d{2}$/.test(String(d.date || ''))) list.push({ id: `date:${d.date}:${d.name}`, name: d.name, startKey: d.date, endKey: d.date, time: null, endTime: null, tentative: false, note: null, url: null, festival: true });
+  }
   if (sem.winterBreakStart) list.push({ id: 'date:break', name: `${breakNameOf(sem)}開始`, startKey: sem.winterBreakStart, endKey: sem.winterBreakStart, time: null, tentative: false, note: null, url: null });
   if (sem.nextSemesterStart) list.push({ id: 'date:term', name: '開學', startKey: sem.nextSemesterStart, endKey: sem.nextSemesterStart, time: null, tentative: false, note: null, url: null });
   return list.filter((d) => d.endKey >= key).sort((a, b) => a.startKey.localeCompare(b.startKey) || String(a.time || '').localeCompare(String(b.time || '')));
 }
 
-module.exports = { dayInfo, breakNameOf, examWeekOf, inRange, termProgress, keyDates };
+// "除夕" on that day, or null.
+const festivalOf = (key, sem) => (((sem && sem.festivals) || []).find((d) => d && d.date === key) || {}).name || null;
+
+module.exports = { dayInfo, festivalOf, breakNameOf, examWeekOf, inRange, termProgress, keyDates };

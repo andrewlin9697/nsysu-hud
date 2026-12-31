@@ -71,9 +71,9 @@ function urgency(days, uncertain, kind) {
 function labelFor(item, now) {
   const today = T.dateKey(now);
   const ongoing = item.start <= now && now < item.end;
-  const prefix = item.uncertain ? '約 ' : '';
-  if (ongoing) return prefix + (item.allDay ? '今天' : '進行中');
   const days = T.diffDays(today, item.startKey);
+  const prefix = !item.uncertain ? '' : days > 1 ? '約 ' : '可能';
+  if (ongoing) return prefix + (item.allDay ? '今天' : '進行中');
   if (days === 0) return prefix + (item.allDay ? '今天' : `今天 ${T.hm(item.start)}`);
   if (days === 1) return prefix + (item.allDay ? '明天' : `明天 ${T.hm(item.start)}`);
   return `${prefix}D-${days}`;

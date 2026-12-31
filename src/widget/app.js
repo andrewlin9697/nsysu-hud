@@ -367,8 +367,7 @@ function createApp(deps) {
     if (w.sun) item({ title: w.sun.text, titleColor: w.sun.kind === 'strong' ? 'orange' : 'primary' });
     if (ctx.airNow) item({ title: `空氣品質：${ctx.airNow.level.label}`, subtitle: `AQI ${ctx.airNow.aqi}${ctx.airNow.pm25 != null ? ` · PM2.5 ${Math.round(ctx.airNow.pm25)}` : ''}（模式推估，不是測站實測）` });
     if (ctx.sun) item({ title: `${ctx.sun.next === 'sunset' ? '日落' : '日出'} ${T.hm(ctx.sun.nextAt)}`, subtitle: ctx.sun.cloud != null ? `雲量約 ${Math.round(ctx.sun.cloud)}%` : null });
-    const plan = w.notification;
-    if (plan) item({ title: plan.action === 'schedule' ? `已排 ${plan.dayWord} 07:30 帶傘提醒` : '明早不需要帶傘提醒', titleColor: 'secondary' });
+    if (w.notification) item({ title: W.umbrellaNote(w.notification), titleColor: 'secondary' });
     section('逐時預報（溫度 · 降雨機率 · 雨量 · UV）');
     const hours = W.hoursBetween(w.wx, ctx.now, new Date(ctx.now.getTime() + 24 * 3600000));
     for (const h of hours) {
@@ -418,10 +417,10 @@ function createApp(deps) {
         section('提醒和自動換畫面');
         const auto = (key, title, subtitle) => item({ title, subtitle, value: st.off[key] ? '關' : '開', valueColor: st.off[key] ? 'gray' : 'blue', onSelect: () => deps.saveSettings({ off: { ...st.off, [key]: !st.off[key] } }) });
         auto('leave', '該出門了', '每天第一堂或考試，算好走路時間提醒');
-        auto('select', '選課提醒', '開始前 10 分鐘、截止前 1 小時');
+        auto('select', '選課、搶票、繳費', '開始前 10 分鐘，快截止時再一次');
         auto('sunset', '夕陽預報', '70 分以上，日落前 40 分鐘');
         auto('close', '收盤小卡', '收盤後第一次更新時傳一則');
-        auto('word', '天氣一句話', '前一晚 20:30，明天特別不一樣才傳');
+        auto('word', '天氣一句話', '前一晚 20:30，會變天才說');
         auto('autoStyle', '風格跟著日子換', '考試前換成打王，節日換成當天的畫面');
         const campus = ctx.cfg.campus || { dorms: {} };
         const dorms = Object.keys(campus.dorms);

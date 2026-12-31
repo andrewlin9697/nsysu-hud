@@ -197,7 +197,7 @@ function breakModel(ctx) {
 /** Key dates that are still ahead (course selection, train tickets…), soonest first, as list items. */
 function comingDates(ctx, max = 5) {
   const own = heroItem(ctx.focus.hero, ctx);
-  const items = [...(own ? [own] : []), ...ctx.focus.items].filter((i) => i.kind === 'date' && i.id !== 'date:term' && i.id !== 'date:break');
+  const items = [...(own ? [own] : []), ...ctx.focus.items].filter((i) => i.kind === 'date' && i.canDone); // things to do, not 除夕 or the first day of term
   return items.sort((a, b) => a.at - b.at).slice(0, max);
 }
 

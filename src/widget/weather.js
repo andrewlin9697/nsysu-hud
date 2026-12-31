@@ -188,11 +188,11 @@ function notificationPlan(wx, now, timeOf = () => '07:30') {
   const today = T.dateKey(now);
   const key = timeOf(today) && now < T.at(today, timeOf(today)) ? today : T.addDays(today, 1);
   const time = timeOf(key);
-  if (!time) return { action: 'cancel', id: UMBRELLA_NOTIFICATION_ID };
+  const dayWord = key === today ? '今天' : '明天';
+  if (!time) return { action: 'cancel', id: UMBRELLA_NOTIFICATION_ID, dayWord, idle: true };
   const u = umbrellaForDay(wx, key, time > '07:30' ? time : '07:00');
   if (!u) return null;
-  if (!u.need) return { action: 'cancel', id: UMBRELLA_NOTIFICATION_ID };
-  const dayWord = key === today ? '今天' : '明天';
+  if (!u.need) return { action: 'cancel', id: UMBRELLA_NOTIFICATION_ID, dayWord };
   return {
     action: 'schedule',
     id: UMBRELLA_NOTIFICATION_ID,
@@ -202,6 +202,13 @@ function notificationPlan(wx, now, timeOf = () => '07:30') {
     forDate: key,
     dayWord,
   };
+}
+
+// What the plan above means, in one line.
+function umbrellaNote(plan) {
+  if (!plan) return null;
+  if (plan.action === 'schedule') return `${plan.dayWord} ${T.hm(plan.at)} 會提醒你帶傘`;
+  return plan.idle ? `${plan.dayWord}沒有行程，下雨也不吵你` : `${plan.dayWord}不用帶傘，不會提醒`;
 }
 
 // WMO weather codes → Chinese text and SF Symbol.
@@ -279,6 +286,7 @@ module.exports = {
   sunWindow,
   sunTimes,
   notificationPlan,
+  umbrellaNote,
   describeCode,
   daySummary,
   currentConditions,

@@ -4,7 +4,7 @@
 // in the last week of the long break, and from 17:00 on the last evening of a weekend. Pure.
 
 const T = require('../lib/time');
-const { dayInfo, breakNameOf } = require('./semester');
+const { dayInfo, breakNameOf, festivalOf } = require('./semester');
 
 const LAST_WEEK = 7;
 
@@ -66,6 +66,21 @@ function restInfo(key, sem, now = T.at(key)) {
 // Kinds that make a day "not free". Notices, the markets and the timetable's own dates don't.
 const PLANS = new Set(['exam', 'deadline', 'review', 'event', 'ride', 'todo', 'opening', 'activity']);
 
+// A long break has weeks with nothing on. Saying so in the same words every day gets dull.
+const FREE_DAY = ['今天沒事', '睡飽一點', '慢慢來就好', '做點喜歡的事', '今天沒事', '好好放空', '休息也是正事'];
+const FREE_NIGHT = ['明天也沒事', '明天不用早起', '明天睡到自然醒'];
+function freeWords(ctx, evening) {
+  const n = Math.abs(T.diffDays('2026-12-28', ctx.today));
+  if (evening) return FREE_NIGHT[n % FREE_NIGHT.length];
+  const w = ctx.weather || {};
+  // Only where the forecast is for the place the user is at, not for the campus while they are at home.
+  if ((ctx.place || ctx.located) && w.ok && !w.stale && w.umbrellaToday && w.today) {
+    if (w.umbrellaToday.need) return '下雨天，待在家';
+    if (n % 3 === 1 && w.today.max >= 18 && w.today.max <= 31 && w.today.popMax <= 20) return '天氣不錯，出去走走';
+  }
+  return FREE_DAY[n % FREE_DAY.length];
+}
+
 /** What today (from 18:00: tomorrow) looks like, in one short sentence. items: the ranked list. */
 function daySaid(ctx, items) {
   if (ctx.countdown.error) return '放假中'; // the calendar can't be read: don't claim the day is free
@@ -76,9 +91,11 @@ function daySaid(ctx, items) {
   if (!evening && hadClass) return '今天沒課了';
   const [n, word, key] = evening ? [1, '明天', ctx.tomorrow] : [0, '今天', ctx.today];
   if (busy(n)) return `${word}有安排`;
-  const holiday = holidayName(dayInfo(key, sem).holiday);
+  const holiday = festivalOf(key, sem) || holidayName(dayInfo(key, sem).holiday);
   if (holiday) return `${word}${holiday}`;
-  return evening ? (hadClass || busy(0) ? '明天沒事' : '明天也沒事') : '今天沒事';
+  if (evening && (hadClass || busy(0))) return '明天沒事';
+  if (dayInfo(key, sem).winterBreak) return freeWords(ctx, evening);
+  return evening ? '明天也沒事' : '今天沒事';
 }
 
 module.exports = { LAST_WEEK, stageOf, restInfo, daySaid, holidayName };

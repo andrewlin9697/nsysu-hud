@@ -5,7 +5,7 @@
 const T = require('../lib/time');
 const { buildContext } = require('../widget/context');
 const { cleanState, cleanSettings, applyAction } = require('../widget/state');
-const { currentStyle } = require('../widget/large');
+const { currentStyle, wearing } = require('../widget/large');
 const { parseAdd, makeAdd, toEvent } = require('../widget/quick-add');
 const { foodsOf } = require('../widget/tools');
 
@@ -48,6 +48,7 @@ function demoDeps(o) {
     styleName: () => currentStyle(ctx, state).name,
     styleReason: () => currentStyle(ctx, state).reason || null,
     nextStyle: () => act('style:next'),
+    wearStyle: async (name) => { log('wear', name); const p = wearing(ctx, state, name); if (!p) return { ok: false, message: '這一套今天畫不出來，明天再試' }; state = { ...state, ...p }; await change(); return { ok: true }; },
     previewWidget: async (name) => { log('preview', name); await wait(300); },
     markDone: (id) => act(`done:${id}`),
     undo: () => act('undo'),

@@ -53,7 +53,8 @@ test('every moment on every scene: date, hero, live timers, taps', async () => {
         const where = `${style} ${when}: ${all}`;
         const h = ctx.focus.hero;
         assert.ok(all.includes(h.big), where);
-        assert.ok(all.includes(h.title) || all.includes(h.name) || all.includes(h.name.slice(0, 4)), where);
+        const told = h.rest && h.name.includes(SCENES[style].words); // the picture says 大年初一
+        assert.ok(told ? all.includes('好好過年') : all.includes(h.title) || all.includes(h.name) || all.includes(h.name.slice(0, 4)), where);
         assert.ok(all.includes(ctx.focus.date), where);
         assert.ok(!bad.test(all), where);
         assert.equal(nodes(widget, 'date').length, (h.target ? 1 : 0) + (style === 'fire' ? 1 : 0), where);

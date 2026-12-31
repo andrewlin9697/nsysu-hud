@@ -111,7 +111,7 @@ const isTonight = (days, time) => days === 1 && /^0[0-4]:/.test(time || '');
 // "今天 14:00" / "明天" / "今晚 00:00" / "5 天後"
 function whenText(key, time, today, tentative) {
   const days = T.diffDays(today, key);
-  const pre = tentative ? '約 ' : '';
+  const pre = !tentative ? '' : days > 1 ? '約 ' : '可能'; // "約 3 天後", but "可能明天"
   if (days <= 0) return `${pre}今天${time ? ` ${time}` : ''}`;
   if (days === 1) return `${pre}${isTonight(days, time) ? '今晚' : '明天'}${time ? ` ${time}` : ''}`;
   return `${pre}${days} 天後`;
@@ -175,7 +175,7 @@ function listItems(ctx, counted) {
   const off = restInfo(ctx.today, sem) || restInfo(ctx.tomorrow, sem);
   for (const d of keyDates(ctx.today, sem)) {
     // Free days that lead into the break already are the break.
-    if (T.diffDays(ctx.today, d.startKey) > 62 || (d.id === 'date:break' && (d.startKey <= ctx.today || (off && off.long)))) continue;
+    if (T.diffDays(ctx.today, d.startKey) > 62 || (d.id === 'date:break' && (d.startKey <= ctx.today || (off && off.long))) || (d.festival && d.startKey <= ctx.today)) continue; // on the day itself the headline says it
     const long = d.endKey > d.startKey;
     const startAt = d.time ? T.at(d.startKey, d.time) : null;
     const endAt = long && d.endTime ? T.at(d.endKey, d.endTime) : null;
@@ -190,7 +190,7 @@ function listItems(ctx, counted) {
       id: d.id, kind: lastDay ? 'deadline' : 'date', short: lastDay ? `${d.name}截止` : d.name, key: running ? ctx.today : d.startKey, time,
       title: lastDay ? `${d.name}截止` : d.name,
       until: open ? '現在' : running && !lastDay ? `到 ${T.md(d.endKey)}` : null, from: long && !d.time && !running ? `${T.md(d.startKey)} 起` : null, color: open || opened ? 'orange' : undefined, opened: opened ? d.time : null, at: running ? endAt || T.at(d.endKey, '23:59') : open ? new Date(startAt.getTime() + HOUR) : startAt || T.at(d.startKey, '23:59'),
-      tentative: d.tentative, url: d.url, note: lastDay ? null : running ? (d.endTime ? `${T.md(d.endKey)} ${d.endTime} 截止` : null) : d.note || (long ? `到 ${T.md(d.endKey)}` : null), done: d.id !== 'date:term' && d.id !== 'date:break',
+      tentative: d.tentative, url: d.url, note: lastDay ? null : running ? (d.endTime ? `${T.md(d.endKey)} ${d.endTime} 截止` : null) : d.note || (long ? `到 ${T.md(d.endKey)}` : null), done: d.id !== 'date:term' && d.id !== 'date:break' && !d.festival,
     }, ctx));
   }
   if (ctx.todayInfo.afterTerm) out.push(makeItem({ id: 'setup:term', kind: 'todo', title: '新學期課表還沒設定', key: ctx.today, at: ctx.now, color: 'orange', note: '選完課把課號給 Claude' }, ctx));
@@ -312,7 +312,7 @@ function restHero(ctx, items) {
   const base = { kind: 'term', id: r.long ? 'date:term' : 'rest:days', color: 'blue', icon: 'flag.fill', days: r.days, tab: 'agenda', progress: r.progress, progressLabel: r.stage, nth: now ? r.gone + 1 : 0, restName: r.name };
   if (r.last) {
     const one = r.days === 1;
-    return hero({ ...base, label: `${r.name}最後${one ? '一天' : '一週'}`, name: '開學', big: one ? '明天' : String(r.days), unit: one ? '' : '天', day: dayWord(r.days), when: T.mdw(T.addDays(r.to, 1)) }, ctx);
+    return hero({ ...base, label: `${r.name}最後${one ? '一天' : '一週'}`, name: '開學', big: one ? '明天' : String(r.days), unit: one ? '' : '天', day: dayWord(r.days), when: T.mdw(T.addDays(r.to, 1)), progressLabel: one ? '今晚早點睡' : '快開學了' }, ctx);
   }
   const next = ctx.status.next;
   const back = !r.long && next ? `${T.relDayLabel(ctx.today, next.dateKey)} ${next.start} ${T.diffDays(ctx.today, next.dateKey) > 1 ? '才' : ''}有課` : `放到 ${T.mdw(r.to)}`;
@@ -428,7 +428,7 @@ function buildFocus(ctx) {
   const listed = listItems(ctx, counted);
   const all = listed.filter((i) => !i.overdue);
   const h = pickHero(ctx, counted, all);
-  const items = all.filter((i) => i.id !== h.id && !(h.rest && i.kind === 'class') && !(h.kind === 'exam' && i.kind === 'class' && h.course && i.title === (h.course.short || h.course.name) && h.days === i.days));
+  const items = all.filter((i) => i.id !== h.id && !(h.rest && (i.kind === 'class' || h.name.includes(i.title))) && !(h.kind === 'exam' && i.kind === 'class' && h.course && i.title === (h.course.short || h.course.name) && h.days === i.days));
   const cur = ctx.weather.current;
   return {
     hero: h,

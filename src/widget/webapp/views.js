@@ -46,8 +46,8 @@ module.exports = function views(K, D) {
     const a = m.style.art || {};
     const g = m.main.glance;
     const big = String(d.big || '');
-    const at = `${a.zoom ? `background-size:auto ${a.zoom * 100}%;` : ''}${a.y != null ? `background-position:50% ${a.y}%;` : ''}`;
-    return h`<div class="hero"><div class="art${a.turn ? ' turn' : ''}${m.style.look === 'wave' ? ' wave' : ''}" data-art>${/^(?:wave|metro|night)$/.test(m.style.look) ? D.scene(m.style.look, 'hero', big) : h`<div class="soft">${D.scene(m.style.look, 'hero', big)}</div>`}${picture(a.back, `pic${a.pixel ? ' px' : ''}${a.fit ? ' fit' : ''}`, at)}</div>${m.leave || m.ticket ? '' : picture(a.front, `front f-${m.style.look}${a.pixel ? ' px' : ''}`)}<div class="scrim"></div>
+    const at = a.tall ? `background-size:auto ${a.tall}px;background-position:${a.flip ? 'right' : 'left'} ${a.left}px top calc(var(--sat) - ${a.up}px);` : a.x != null ? `background-position:${a.x}% ${-(a.up || 0)}px;` : '';
+    return h`<div class="hero"><div class="art${a.turn ? ' turn' : ''}${m.style.look === 'wave' ? ' wave' : ''}" data-art>${/^(?:wave|metro|night)$/.test(m.style.look) ? D.scene(m.style.look, 'hero', big) : h`<div class="soft">${D.scene(m.style.look, 'hero', big)}</div>`}${picture(a.back, `pic${a.pixel ? ' px' : ''}${a.fit ? ' fit' : ''}${a.flip ? ' flip' : ''}`, at)}</div>${m.leave || m.ticket ? '' : picture(a.front, `front f-${m.style.look}${a.pixel ? ' px' : ''}`)}<div class="scrim${m.style.look === 'neon' ? ' dusk' : ''}"></div>
 <div class="lt"><p>${m.main.line}${g ? h`<span class="gl">${D.wx(g.icon, 19)}${g.temp}${g.text ? ` ${g.text}` : ''}</span>` : ''}</p><h1>重點</h1></div>${m.leave ? leaveCard(m.leave) : ''}${m.ticket ? ticketCard(m.ticket) : ''}
 <div class="hb t-${d.tone === 'sec' ? 'blue' : d.tone}" data-a="hero" role="button" style="${done ? 'opacity:.45' : ''}"><span class="tag">${ic(d.icon, 17)}${d.label}</span><div class="big${/[\u3400-\u9fff]/.test(big) ? ' cjk' : ''}">${big}${d.unit ? h`<em>${d.unit}</em>` : ''}</div><h2>${d.title}</h2>${d.place || d.when ? h`<p>${join([d.at || !d.when ? null : d.when, d.place, d.note])}</p>` : ''}${d.at || d.bar || d.p ? h`<div class="cd">${d.at ? h`${count(d.at)}<span>${d.verb}</span>` : d.bar ? h`<span style="margin:0">${d.bar}</span>` : ''}${bar(d.p, d.at && d.from ? [d.from, d.at] : null)}</div>` : ''}${d.tick ? h`<button class="okb" data-a="tick" data-id="${d.id}" data-name="${d.title}" aria-label="完成">${ic('check', 26)}</button>` : ''}</div></div>`;
   }
@@ -217,9 +217,9 @@ module.exports = function views(K, D) {
     const next = a.list.find((x) => !x.clash && !x.full && !x.no);
     const study = t.study || {};
     const g = t.game || {};
-    const lines = [...(n.due || []).slice(0, 2).map((x) => [x.md, `${x.title} 截止`]), ...(n.list || []).filter((x) => x.fresh).map((x) => ['新的', x.title, true])].slice(0, 3);
+    const lines = [...(n.due || []).slice(0, 2).map((x) => [x.md, `${x.title} 截止`]), ...(n.list || []).filter((x) => x.fresh).map((x) => [null, x.title])].slice(0, 3);
     const top = Math.max(30, ...(study.week || []).map((d) => d.min));
-    return [title('更多', '', '#7d7aff'), ['cards', h`<div class="mo"><button class="wide" data-a="page" data-to="notices"><span class="top">${box('mega', RED)}${n.fresh ? h`<span class="n">${n.fresh}</span>` : ''}</span><h3>公告</h3>${lines.length ? lines.map(([k, t, f]) => h`<span class="ln"><b class="${f ? 'f' : ''}">${k}</b><span>${t}</span></span>`) : h`<p>${n.text || '沒有新的，也沒有快截止的'}</p>`}</button>
+    return [title('更多', '', '#7d7aff'), ['cards', h`<div class="mo"><button class="wide" data-a="page" data-to="notices"><span class="top">${box('mega', RED)}${n.fresh ? h`<span class="n">${n.fresh}</span>` : ''}</span><h3>公告</h3>${lines.length ? lines.map(([k, t]) => h`<span class="ln">${k ? h`<b>${k}</b>` : h`<i></i>`}<span>${t}</span></span>`) : h`<p>${n.text || '沒有新的，也沒有快截止的'}</p>`}</button>
 <button data-a="page" data-to="acts">${box('people', BLUE)}<h3>活動</h3><p>${next ? `${next.md}（${next.wd}）${next.name}` : a.ok ? '這兩週沒有場次' : '暫時抓不到'}</p></button><button data-a="page" data-to="bikes">${box('bike', GREEN)}<h3>單車</h3><p>打開看即時車數</p></button>
 <button class="wide" data-a="page" data-to="tools"><span class="top">${box('timer', ORANGE)}${study.on ? h`<span class="num" style="font-size:24px;font-weight:700" data-t="${study.to}">0:00</span>` : h`<span class="mini">${(study.week || []).map((d) => h`<i class="${d.today ? 'on' : ''}" style="height:${Math.round((d.min / top) * 40)}px"></i>`)}</span>`}</span><h3>工具</h3><p>${join([study.today ? `今天讀了 ${study.today} 分` : '讀書計時', '今晚吃什麼', `打王記分 Lv.${g.level || 1}`])}</p></button><button class="wide low" data-a="page" data-to="settings">${box('gear', GRAY)}<span class="ti"><h3>設定</h3><p>${m.style.name ? `今天的風格：${m.style.name}` : '風格、通知、走路時間'}</p></span>${ic('right', 20)}</button></div>`]];
   }
@@ -229,14 +229,19 @@ module.exports = function views(K, D) {
     if (!n || !n.ok) return [title('公告'), ['sorry', sorry('mega', (n && n.text) || '公告暫時抓不到', '', again)]];
     const q = String(s.q || '').trim().toLowerCase();
     const hit = (x) => !q || `${x.full} ${x.from}`.toLowerCase().includes(q);
-    const line = (x) => h`<button class="dl pl nt" data-a="open" data-url="${x.url || ''}">${x.fresh ? h`<i class="dotn"></i>` : h`<i class="o"></i>`}<span class="ti"><b>${x.title}</b><small>${join([x.from, x.date])}</small></span>${x.due ? h`<span class="x">${x.due} 截止</span>` : x.fresh ? h`<span class="x new">新的</span>` : ''}</button>`;
+    const line = (x) => h`<button class="dl pl nt" data-a="open" data-url="${x.url || ''}"><span class="ti"><b>${x.title}</b><small>${q && x.fresh ? h`<em>新的</em>・` : ''}${join([x.from, x.date])}</small></span>${x.due ? h`<span class="x">${x.due} 截止</span>` : ''}</button>`;
     const due = n.due.filter(hit);
     const list = n.list.filter(hit);
     const hidden = n.hidden.filter(hit);
     const out = [title('公告', join([n.checked])), ['find', h`<label class="find">${ic('search', 20)}<input id="q" type="search" enterkeyhint="search" autocomplete="off" autocorrect="off" placeholder="找公告" aria-label="找公告"></label>`]];
     if (n.errors.length && !q) out.push(['errors', h`<p class="note">${n.errors.join('；')}</p>`]);
     if (due.length) out.push(['due', h`${head('快截止')}<div class="card flat">${due.map((x) => h`<button class="dl nt" data-a="open" data-url="${x.url || ''}"><span class="db${x.hot ? ' hot' : ''}"><b>${x.md}</b><small>${x.wd}</small></span><span class="ti"><b>${x.title}</b><small>${x.from}</small></span><span class="x${x.hot ? ' hot' : ''}">${x.left}</span></button>`)}</div>`]);
-    out.push(['list', list.length ? h`${head(q ? '找到的公告' : '全部', `${list.length} 則`)}<div class="card flat">${list.slice(0, s.all ? 200 : 40).map(line)}${list.length > 40 && !s.all ? h`<button class="li blue no" data-a="all"><span class="ti"><b>再看 ${list.length - 40} 則</b></span></button>` : ''}</div>` : sorry('search', q ? '找不到這個詞' : '目前沒有公告')]);
+    // New ones have a heading of their own, so that nothing has to be said on every line.
+    const fresh = q ? [] : list.filter((x) => x.fresh);
+    const rest = q ? list : list.filter((x) => !x.fresh);
+    if (fresh.length) out.push(['fresh', h`${head('新的', `${fresh.length} 則`)}<div class="card flat">${fresh.map(line)}</div>`]);
+    if (rest.length) out.push(['list', h`${head(q ? '找到的公告' : fresh.length || due.length ? '其他' : '全部', `${rest.length} 則`)}<div class="card flat">${rest.slice(0, s.all ? 200 : 40).map(line)}${rest.length > 40 && !s.all ? h`<button class="li blue no" data-a="all"><span class="ti"><b>再看 ${rest.length - 40} 則</b></span></button>` : ''}</div>`]);
+    else if (!fresh.length) out.push(['list', sorry('search', q ? '找不到這個詞' : '目前沒有公告')]);
     if (hidden.length) out.push(['hidden', h`${head('收起來的', `${hidden.length} 則`, h`<button data-a="hidden">${s.hidden || q ? '收合' : '展開'}</button>`)}${s.hidden || q ? h`<div class="card flat">${hidden.map(line)}</div>` : h`<p class="note" style="margin-top:0">碩博士班、替代役、徵才這類，不通知也不放在小工具上。</p>`}`]);
     return out;
   }
@@ -246,7 +251,18 @@ module.exports = function views(K, D) {
     if (!a || !a.ok) return [title('活動'), ['sorry', sorry('people', '活動暫時抓不到', '', again)]];
     const out = [title('活動', 'EEARS，接下來 14 天')];
     if (a.opening) out.push(['opening', h`<button class="card um" style="width:calc(100% - 32px);background:linear-gradient(150deg,#7a4a00,#3a2300)" data-a="open" data-url="${a.url || ''}">${badge('bell', 'orange', 24)}<div><b>${a.opening.when} 開放預約</b><small>${a.opening.name}，${a.opening.slot}</small></div></button>`]);
-    out.push(['list', a.list.length ? h`<div class="card flat">${a.list.map((x) => dateRow({ md: x.md, wd: x.wd, title: x.name }, x.spots ? h`<span class="x${x.few ? ' hot' : ''}">${x.spots}</span>` : '', h`${join([x.time, x.place])}${x.no || x.clash || x.opens ? h`<br><span${raw(x.no || x.clash ? '' : ' style="color:#ffb340"')}>${x.no ? '這次不去' : x.clash ? `跟「${x.clash}」衝堂` : x.opens}</span>` : ''}`, a.url ? `data-a="open" data-url="${K.esc(a.url)}"${x.clash || x.full || x.no ? ' style="opacity:.5"' : ''}` : ''))}</div>` : sorry('leaf', '這兩週沒有場次')]);
+    // One card a day, times on the left. The bar says it at a glance: green = open now, orange = not yet, grey = no.
+    const slot = (x) => {
+      const off = x.clash || x.full || x.no;
+      const say = x.no ? '這次不去' : x.clash ? `跟「${x.clash}」衝堂` : x.opens;
+      return h`<${raw(a.url ? `button data-a="open" data-url="${K.esc(a.url)}"` : 'div')} class="dl so${off ? ' off' : ''}" style="--c:${off ? '#8e8e93' : x.opens ? '#ff9f0a' : '#30d158'}"><span class="tm"><b>${x.start}</b><small>${x.end}</small></span><i></i><span class="ti"><b>${x.name}</b><small>${x.place}</small>${say ? h`<small class="s">${say}</small>` : ''}</span>${x.spots ? h`<span class="x${x.few ? ' hot' : ''}">${x.spots}</span>` : ''}</${raw(a.url ? 'button' : 'div')}>`;
+    };
+    for (const k of new Set(a.list.map((x) => x.key))) {
+      const l = a.list.filter((x) => x.key === k);
+      const date = `${l[0].md}（${l[0].wd}）`;
+      out.push([`d-${k}`, h`${head(l[0].day || date, l[0].day ? date : '')}<div class="card flat">${l.map(slot)}</div>`]);
+    }
+    if (!a.list.length) out.push(['none', sorry('leaf', '這兩週沒有場次')]);
     out.push(['note', h`<p class="note">點一下打開預約網站。跟上課衝堂或額滿的會變淡。</p>`]);
     return out;
   }
@@ -257,7 +273,7 @@ module.exports = function views(K, D) {
     if (!b) return [...out, ['wait', sorry('bike', s.busy.bikes ? '抓資料中' : '還沒有資料', '全台資料約 6 MB，用行動網路會慢一點')]];
     if (b.error) out.push(['error', h`<p class="note" style="margin-bottom:10px">抓不到最新的：${b.error}</p>`]);
     out.push(['list', b.list.length ? h`<div class="card flat">${b.list.map((x) => h`<div class="bi${x.stale || x.closed ? ' old' : x.bikes != null && x.bikes <= 2 ? ' low' : ''}"><div class="n">${x.bikes == null ? '—' : x.bikes}<small>可借</small></div><div><b>${x.star ? h`<u>★</u>` : ''}${x.name}</b>${x.total ? bar((x.bikes || 0) / x.total) : ''}</div><small>${x.closed ? '暫停' : x.docks == null ? '' : `可還 ${x.docks}`}${x.time ? h`<br>${x.time}` : ''}</small></div>`)}</div>` : sorry('bike', '沒有站點資料')]);
-    out.push(['again', h`<div style="padding:4px 16px 0"><button class="btn" data-a="bikes" ${s.busy.bikes ? raw('disabled') : ''}>${ic('refresh', 19)}重新抓</button></div>`]);
+    out.push(['again', h`<div class="btns" style="margin:14px 16px 0"><button class="btn" data-a="bikes" ${s.busy.bikes ? raw('disabled') : ''}>${ic('refresh', 19)}${s.busy.bikes ? '正在抓' : '重新抓'}</button></div>`]);
     return out;
   }
 
@@ -298,7 +314,7 @@ module.exports = function views(K, D) {
     if (!d) return [title('設定'), ['sorry', sorry('gear', '設定暫時畫不出來', '', again)]];
     const flag = (k) => (k in s.sw ? s.sw[k] : d.flags[k]);
     const on = (k, v) => (k in s.sw ? s.sw[k] : v);
-    const thumb = (x) => h`<button data-a="preview" data-id="${x.id}" class="${x.id === st.id ? 'on' : ''}" aria-label="預覽${x.name}"><span>${D.scene(x.id, `t-${x.id}`, '09:10')}</span>${x.name}</button>`;
+    const thumb = (act, say) => (x) => h`<button data-a="${act}" data-id="${x.id}" class="${x.id === (s.wear || st.id) ? 'on' : ''}" aria-label="${say}${x.name}"><span>${D.scene(x.id, `t-${x.id}`, '09:10')}</span>${x.name}</button>`;
     const min = (b) => (b.id in s.walk ? s.walk[b.id] : b.min);
     const step = (b) => h`<div class="li no"><span class="ti"><b>${b.name}</b><small>${b.code}</small></span><span class="sp"><button data-a="step" data-id="${b.id}" data-n="-1" aria-label="${b.name}少一分鐘">${ic('minus', 18)}</button><b>${min(b)} 分</b><button data-a="step" data-id="${b.id}" data-n="1" aria-label="${b.name}多一分鐘">${ic('plus', 18)}</button></span></div>`;
     const mine = d.walk.filter((b) => b.mine);
@@ -306,8 +322,9 @@ module.exports = function views(K, D) {
     const dorm = d.dorm ? Math.max(0, d.dorm.list.findIndex((x) => x.id === (s.dorm || d.dorm.id))) : 0;
     const icons = { leave: ['walk', ORANGE], sunset: ['sunset', 'linear-gradient(#ff9a5a,#d8456f)'], close: ['chart', RED], word: ['cloudsun', BLUE], select: ['book', GREEN] };
     return [title('設定'),
-      ['style', h`${head('今天的風格', join([st.name, { 考試: '因為要考試', 下雨: '因為下雨', 節日: '因為是節日' }[st.reason]]))}<div class="card"><div class="sg">${st.list.map(thumb)}</div><div class="btns"><button class="btn" data-a="style">${ic('brush', 19)}換下一套</button></div></div>`],
-      ['special', h`${head('特別版', '點一下看大圖')}<div class="card"><div class="sg">${st.extra.map(thumb)}</div><div class="btns"><button class="btn" data-a="preview" data-id="medium">中尺寸</button><button class="btn" data-a="preview" data-id="small">小尺寸</button></div></div><div class="card flat">${toggle('data-a="sw" data-k="autoStyle"', on('autoStyle', d.auto), '風格跟著天氣或考試換', '下雨、考試前、節日會先換成那一套', si('brush', VIOLET))}${toggle('data-a="sw" data-k="ticket"', on('ticket', d.ticket), '高鐵車票畫面', '開車前一天換成車票', si('tram', ORANGE))}</div>`],
+      ['style', h`${head('今天的風格', s.wear ? '正在換…' : join([`${st.name || ''}${{ 考試: '（因為要考試）', 下雨: '（因為下雨）', 節日: '（因為是節日）' }[st.reason] || ''}`, '點一下就換']))}<div class="card"><div class="sg">${st.list.map(thumb('wear', '換成'))}</div></div>`],
+      ['special', h`${head('特別版', '點一下看大圖')}<div class="card"><div class="sg">${st.extra.map(thumb('preview', '看'))}</div></div><div class="card flat">${toggle('data-a="sw" data-k="autoStyle"', on('autoStyle', d.auto), '風格跟著天氣或考試換', '下雨、考前和節日自動換', si('brush', VIOLET))}${toggle('data-a="sw" data-k="ticket"', on('ticket', d.ticket), '高鐵車票畫面', '開車前一天換成車票', si('tram', ORANGE))}</div>`],
+      ['look', h`${head('小工具現在的樣子')}<div class="card"><div class="btns" style="margin-top:0">${[['large', '大'], ['medium', '中'], ['small', '小']].map(([id, t]) => h`<button class="btn" data-a="preview" data-id="${id}" aria-label="看${t}尺寸">${t}</button>`)}</div></div>`],
       ['notify', h`${head('通知')}<div class="card flat">${d.muted ? h`<div class="li"><span class="g" style="--gc:${RED}">${ic('warn', 20)}</span><span class="ti"><b>通知沒有打開</b><small>到 iPhone 設定 → Scriptable → 通知，打開才收得到</small></span></div>` : ''}${d.switches.map((x) => toggle(`data-a="sw" data-k="${x.key}"`, on(x.key, x.on), x.name, x.sub, si(...(icons[x.key] || ['bell', GRAY]))))}</div>`],
       ['walk', h`${head('走路時間')}<div class="card">${d.dorm ? seg(d.dorm.list.length, dorm, d.dorm.list.map((x, i) => h`<button class="${i === dorm ? 'on' : ''}" data-a="dorm" data-id="${x.id}">${x.name}</button>`)) : ''}<div style="margin:8px -16px -14px">${mine.map(step)}${s.moreWalk ? rest.map(step) : ''}${rest.length ? link('data-a="walks"', s.moreWalk ? '收合' : `其他 ${rest.length} 棟`) : ''}</div></div>`],
       ['phone', h`${head('小工具和 App')}<div class="card flat">${toggle('data-a="flag" data-k="remindersOn"', flag('remindersOn'), 'iPhone 提醒事項', '到期的會出現在「重點」，按圓圈就完成', si('tick', BLUE))}${toggle('data-a="flag" data-k="locationOn"', flag('locationOn'), '放假時天氣跟著我走', '寒暑假才用大概位置查天氣', si('loc', GREEN))}${toggle('data-a="flag" data-k="tapOpensApp"', flag('tapOpensApp'), '小工具按鈕改成打開 App', '按了沒反應時再打開', si('phone', GRAY))}${toggle('data-a="flag" data-k="classicLarge"', flag('classicLarge'), '大尺寸改回原本的版面', '不想每天換風格的時候', si('grid', GRAY))}${toggle('data-a="flag" data-k="classicApp"', flag('classicApp'), 'App 改回舊的清單', '下次打開 App 時生效', si('doc', GRAY))}</div>`],

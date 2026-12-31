@@ -91,13 +91,22 @@ function reminderPlan(ctx, opts = {}) {
       });
     }
   }
+  // Dates not to miss: course selection, tickets on sale, a bill. Ticked off means done with it.
   if (!off.select) {
     for (const d of keyDates(ctx.today, sem)) {
-      if (!d.remind || !d.time) continue;
-      const name = d.name.replace(/^選課\s*/, '');
-      const id = d.startKey.replace(/-/g, '');
-      plan.push({ id: `${PREFIX}select-${id}-open`, at: T.addMinutes(T.at(d.startKey, d.time), -10), title: `10 分鐘後開始選課：${name}`, body: `${d.time} 開始，到 ${T.mdw(d.endKey)}${d.endTime || ''}。按一下直接開選課系統`, url: d.url, tab: 'agenda' });
-      if (d.endTime) plan.push({ id: `${PREFIX}select-${id}-close`, at: T.addMinutes(T.at(d.endKey, d.endTime), -60), title: `${name} 1 小時後截止`, body: `今天 ${d.endTime} 截止，按一下直接開選課系統`, url: d.url, tab: 'agenda' });
+      if (!d.remind || ctx.done[d.id]) continue;
+      const name = d.name.replace(/^選課\s*/, '').replace(/開賣$/, '');
+      const id = `${d.startKey}${d.time || ''}`.replace(/\D/g, ''); // two things can open on one day
+      const add = (part, at, title, body) => plan.push({ id: `${PREFIX}select-${id}-${part}`, at, title, body: `${body}，按一下直接${/開賣$/.test(d.name) ? '開訂票網站，先登入好' : /^選課/.test(d.name) ? '開選課系統' : '開網頁'}`, url: d.url, tab: 'agenda' });
+      if (/開賣$/.test(d.name) && d.time) add('open', T.addMinutes(T.at(d.startKey, d.time), -10), `10 分鐘後開搶：${name}`, `${d.time} 開賣`);
+      else if (d.time) {
+        add('open', T.addMinutes(T.at(d.startKey, d.time), -10), `10 分鐘後開始選課：${name}`, `${d.time} 開始，到 ${T.mdw(d.endKey)}${d.endTime || ''}`);
+        if (d.endTime) add('close', T.addMinutes(T.at(d.endKey, d.endTime), -60), `${name} 1 小時後截止`, `今天 ${d.endTime} 截止`);
+      } else if (d.endKey > d.startKey) {
+        // A whole period to do it in: three days before it is over, and once more on the last morning.
+        add('soon', T.at(T.addDays(d.endKey, -3), '10:00'), `${name}剩 3 天`, `到 ${T.mdw(d.endKey)}`);
+        add('last', T.at(d.endKey, '10:00'), `${name}今天截止`, '還沒弄的話');
+      }
     }
   }
   // At home for the holidays the sunset at school is of no interest.

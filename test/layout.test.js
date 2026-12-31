@@ -30,8 +30,14 @@ test('every mode renders in every size without errors and within budget', async 
     const ctx = await ctxAt(t);
     modes.add(ctx.mode.mode);
     for (const fam of ['large', 'medium', 'small']) {
-      const l = buildLayout(ctx, fam);
-      assert.ok(!texts(l).includes('暫時無法顯示'), `${t} ${fam}`);
+      const drawn = buildLayout(ctx, fam);
+      if (fam !== 'large') {
+        assert.ok(drawn.compact.big && drawn.compact.label && drawn.compact.name, `${t} ${fam}`);
+        assert.equal(drawn.compact.items.length, fam === 'medium' ? 3 : 0);
+        assert.ok(renderText(drawn).includes(`【${ctx.focus.hero.big}`));
+      }
+      const l = buildLayout(ctx, fam, { plain: true }); // what is left if the drawing fails
+      assert.ok(!l.compact && !texts(l).includes('暫時無法顯示'), `${t} ${fam}`);
       if (fam === 'small') assert.ok(l.glance.length >= 2 && l.glance.length <= 3, `${t} small`);
       else {
         assert.ok(l.sections.length > 0);
@@ -49,7 +55,7 @@ test('an exam within 48 hours is pinned on top, in red, in any mode', async () =
     assert.equal(l.sections[0].id, 'alert', t);
     assert.equal(l.sections[0].tone, 'alert');
     assert.equal(l.sections[0].rows[0].left[0].c, 'red');
-    assert.equal(buildLayout(await ctxAt(t), 'small').glance[0].color, 'red');
+    assert.equal(buildLayout(await ctxAt(t), 'small', { plain: true }).glance[0].color, 'red');
   }
   // …and is not repeated in the countdown list right below it
   const morning = buildLayout(await ctxAt('2026-10-22 07:30'), 'large');
@@ -124,9 +130,35 @@ test('medium and small say what the large one does: selection, ticket sales, the
   const { renderText } = require('../src/widget/render-text');
   const say = async (at, family) => renderText(buildLayout(await contextAt(at, {}, (now) => require('../src/dev/scenario').scenarioAdapter(now, { calendar: [] })), family));
   for (const family of ['medium', 'small']) {
-    assert.match(await say('2027-02-01T15:00', family), /選課 初選一截止/);
+    assert.match(await say('2027-02-01T15:00', family), /初選一截止/);
     assert.match(await say('2027-01-05T00:20', family), /高鐵春節車票開賣/);
     assert.match(await say('2027-02-22T08:30', family), /繳學雜費截止/);
   }
   assert.ok(!/45 天內沒有/.test(await say('2027-01-30T10:00', 'medium')));
+});
+
+test('medium and small lead with what the large one leads with, and never call a holiday a deadline', async () => {
+  const { contextAt } = require('../scripts/preview-html');
+  const { drawCompact } = require('../src/widget/compact');
+  const { createScriptableEnv } = require('../src/dev/fake-scriptable');
+  const { widgetTexts } = require('../src/dev/fake-scriptable');
+  const nodes = (n, kind, out = []) => { if (n._kind === kind) out.push(n); for (const q of n._children || []) nodes(q, kind, out); return out; };
+  const at = async (when, family) => { const ctx = await contextAt(when, {}); return { ctx, m: buildLayout(ctx, family).compact }; };
+  const first = await at('2026-10-22T07:40', 'medium');
+  assert.deepEqual([first.m.label, first.m.big, first.m.name, first.m.sub, first.m.tone], ['第一堂', '09:10', '計算機程式', '工EC 3014', 'blue']);
+  assert.deepEqual(first.m.items.map((i) => i.when), ['明天', '2 天後', '約 3 天後']); // in the order they come
+  const small = (await at('2026-10-22T20:30', 'small')).m;
+  assert.deepEqual([small.big, small.after, small.items, small.note], ['後天', { title: '微積分', when: '明天 09:10' }, [], '']);
+  const off = (await at('2027-01-01T10:00', 'medium')).m;
+  assert.deepEqual([off.label, off.big, off.unit, off.name, off.tone], ['寒假還有', '52', '天', '今天元旦', 'green']);
+  assert.match(renderText(buildLayout((await at('2027-01-01T10:00', 'medium')).ctx, 'medium', { plain: true })), /寒假\s+還有 52 天/);
+  // Drawn: the number, the names and one live timer where something is about to start.
+  const { globals } = createScriptableEnv({ runsInWidget: true });
+  for (const [when, family, timers] of [['2026-10-22T07:40', 'medium', 1], ['2026-10-22T07:40', 'small', 1], ['2026-10-22T20:30', 'medium', 0], ['2027-01-04T20:00', 'small', 1]]) {
+    const { m } = await at(when, family);
+    const w = drawCompact(globals, m);
+    const said = widgetTexts(w);
+    for (const t of [m.label, m.big, m.name, ...m.items.map((i) => i.title)]) assert.ok(said.includes(t), `${when} ${family}: ${t}`);
+    assert.equal(nodes(w, 'date').length, timers, `${when} ${family}`);
+  }
 });

@@ -1,9 +1,9 @@
-// NSYSU-HUD 主程式 v1.0.0（build e3c4582d50）
+// NSYSU-HUD 主程式 v1.0.0（build 81fb2e96ea）
 // 這個檔案是 `npm run build` 自動產生的，請不要直接修改；原始碼在 src/。
 // 安裝：只要把 install/HUD-Loader.js 貼到 Scriptable，它會自動下載並每天更新這個檔案。
 // https://github.com/andrewlin9697/nsysu-hud
 'use strict';
-const __HUD_BUILD__ = {"version":"1.0.0","hash":"e3c4582d50"};
+const __HUD_BUILD__ = {"version":"1.0.0","hash":"81fb2e96ea"};
 const __HUD_MODULES__ = {
 "config/campus.json": [function (module, exports, require) {
 module.exports = {"_source":"大樓代號：教務處「各學院教室平面圖」https://oaa.nsysu.edu.tw/p/412-1003-27076.php（2026-12-25 查證：西SW 在圖資 10 樓、醫IL 在圖資 3 樓和 9 樓）。走路距離：Overture Maps 2026-12-16 的校園人行道與階梯（內含 OpenStreetMap，ODbL），以每分鐘 75 公尺、階梯加倍計算，再加進出大樓的時間。例如武嶺到電資大樓約 620 公尺，其中階梯 106 公尺。","_note":"walk 是走路分鐘數的預設值，在 App 的「設定」可以選宿舍、逐棟調整。spareMinutes 是提早多久叫你出門。翠亨各棟離電資大樓從 200 到 780 公尺都有，先取中間值。","dorms":{"wuling":"武嶺山莊","cuiheng":"翠亨山莊"},"defaultDorm":"wuling","spareMinutes":3,"buildings":{"EC":{"name":"電資大樓","codes":["工EC"],"walk":{"wuling":9,"cuiheng":6}},"CM":{"name":"管理學院","codes":["管CM"],"walk":{"wuling":8,"cuiheng":9}},"SS":{"name":"社科院","codes":["社SS"],"walk":{"wuling":8,"cuiheng":9}},"IL":{"name":"圖資大樓","codes":["醫IL","圖IL","圖資"],"walk":{"wuling":7,"cuiheng":8}},"SW":{"name":"圖資 10 樓","codes":["西SW"],"walk":{"wuling":10,"cuiheng":11}},"SC":{"name":"理學院","codes":["理SC","理PH","理CH","理BI","工MS"],"walk":{"wuling":9,"cuiheng":7}},"EN":{"name":"機電大樓","codes":["工EN","工EV"],"walk":{"wuling":8,"cuiheng":8}},"GE":{"name":"通識中心","codes":["通GE"],"walk":{"wuling":5,"cuiheng":11}},"MA":{"name":"海科院","codes":["海MA","海MB","海ME"],"walk":{"wuling":7,"cuiheng":14}},"IR":{"name":"國研大樓","codes":["國IR"],"walk":{"wuling":12,"cuiheng":10}},"LA":{"name":"文學院","codes":["文LA"],"walk":{"wuling":13,"cuiheng":19}},"FA":{"name":"藝術大樓","codes":["文FA"],"walk":{"wuling":10,"cuiheng":18}},"GM":{"name":"體育館","codes":["體GM","體育館"],"walk":{"wuling":11,"cuiheng":10}}}};
@@ -34,7 +34,7 @@ module.exports = {"_source":"中山大學教務處 115 學年度行事曆中文�
 }, {}],
 
 "config/semester.json": [function (module, exports, require) {
-module.exports = {"_source":"中山大學教務處 115 學年度行事曆中文版 ICAL（115.11.12 更新），https://oaa.nsysu.edu.tw/p/406-1003-386121,r1896.php","semester":"1151","classesStart":"2026-09-07","midtermWeek":{"start":"2026-10-27","end":"2026-10-30","note":"期中考試（授課教師另有規定者依其規定）"},"finalWeek":{"start":"2026-12-21","end":"2026-12-24","note":"期末考試"},"winterBreakStart":"2026-12-28","semesterEnd":"2027-01-31","noClassDays":[{"date":"2026-09-25","name":"中秋節放假"},{"date":"2026-09-28","name":"教師節放假"},{"date":"2026-10-09","name":"國慶紀念日補假"},{"date":"2026-10-10","name":"國慶紀念日放假"},{"date":"2026-10-25","name":"臺灣光復節放假"},{"date":"2026-10-26","name":"臺灣光復節補假"},{"date":"2026-12-25","name":"行憲紀念日放假"},{"date":"2027-01-01","name":"元旦放假"}],"events":[{"start":"2026-11-02","end":"2026-11-13","name":"校慶系列活動（照常上課）"}],"nextSemesterStart":"2027-02-22","_keyDatesSource":"2026-12-24 查證。繳學雜費（1/15 開放列印繳費單、2/22 截止）：上面那份 115.11.12 更新的行事曆。選課四個階段的日期、起訖時間和結果公布時間：教務處 12/24 公布的 115-2 學生選課須知（https://oaa.nsysu.edu.tw/p/406-1003-388390,r701.php 的 PDF，115.12.8 教務會議通過），行事曆上「暫訂」的日期已經過時（初選二、加退選一各晚一天，加退選二多一天）；初選一只有學士班選通識。繳費單網址取自 115 新生手冊（https://selcrs.nsysu.edu.tw/stu_enroll/115newstu_note.pdf）。高鐵：官網疏運日程表（https://www.thsrc.com.tw/ArticleContent/60dbfb79-ac20-4280-8ffb-b09e7c94f043）寫 1/5 開放預售 2/2–2/11 的車票；官網沒寫幾點，0 點是媒體報導（三立新聞）。宿舍寒假不清宿、過年不關宿，續住不用申請（https://housing-osa.nsysu.edu.tw/p/406-1092-385966,r3512.php），所以沒有列。","keyDates":[{"start":"2027-01-05","time":"00:00","name":"高鐵春節車票開賣","note":"1/4 晚上 12 點開搶","url":"https://irs.thsrc.com.tw/IMINT/?locale=tw"},{"start":"2027-01-15","end":"2027-02-22","name":"繳學雜費","url":"https://tfstu.nsysu.edu.tw/tfstu/tfstu_login2.asp"},{"start":"2027-01-29","time":"00:00","name":"高鐵 228 車票開賣","note":"1/28 晚上 12 點","url":"https://irs.thsrc.com.tw/IMINT/?locale=tw"},{"start":"2027-01-29","time":"09:00","end":"2027-02-01","endTime":"17:00","result":"2027-02-02 14:00","name":"選課 初選一","remind":true,"url":"https://selcrs.nsysu.edu.tw/"},{"start":"2027-02-11","time":"09:00","end":"2027-02-12","endTime":"17:00","result":"2027-02-15 14:00","name":"選課 初選二","remind":true,"url":"https://selcrs.nsysu.edu.tw/"},{"start":"2027-02-16","time":"09:00","end":"2027-02-17","endTime":"17:00","result":"2027-02-18 14:00","name":"選課 加退選一","remind":true,"url":"https://selcrs.nsysu.edu.tw/"},{"start":"2027-02-24","time":"09:00","end":"2027-02-26","endTime":"22:00","result":"2027-03-02 14:00","name":"選課 加退選二","remind":true,"url":"https://selcrs.nsysu.edu.tw/"}]};
+module.exports = {"_source":"中山大學教務處 115 學年度行事曆中文版 ICAL（115.11.12 更新），https://oaa.nsysu.edu.tw/p/406-1003-386121,r1896.php","semester":"1151","classesStart":"2026-09-07","midtermWeek":{"start":"2026-10-27","end":"2026-10-30","note":"期中考試（授課教師另有規定者依其規定）"},"finalWeek":{"start":"2026-12-21","end":"2026-12-24","note":"期末考試"},"winterBreakStart":"2026-12-28","semesterEnd":"2027-01-31","noClassDays":[{"date":"2026-09-25","name":"中秋節放假"},{"date":"2026-09-28","name":"教師節放假"},{"date":"2026-10-09","name":"國慶紀念日補假"},{"date":"2026-10-10","name":"國慶紀念日放假"},{"date":"2026-10-25","name":"臺灣光復節放假"},{"date":"2026-10-26","name":"臺灣光復節補假"},{"date":"2026-12-25","name":"行憲紀念日放假"},{"date":"2027-01-01","name":"元旦放假"}],"events":[{"start":"2026-11-02","end":"2026-11-13","name":"校慶系列活動（照常上課）"}],"nextSemesterStart":"2027-02-22","_festivals":"放假時會說「今天除夕」；countdown 的那一天也會出現在接下來的清單。農曆丁未年正月初一是 2027-02-06。","festivals":[{"date":"2027-02-05","name":"除夕","countdown":true},{"date":"2027-02-06","name":"大年初一"},{"date":"2027-02-07","name":"初二"},{"date":"2027-02-08","name":"初三"},{"date":"2027-02-20","name":"元宵節"}],"_keyDatesSource":"2026-12-24 查證。繳學雜費（1/15 開放列印繳費單、2/22 截止）：上面那份 115.11.12 更新的行事曆。選課四個階段的日期、起訖時間和結果公布時間：教務處 12/24 公布的 115-2 學生選課須知（https://oaa.nsysu.edu.tw/p/406-1003-388390,r701.php 的 PDF，115.12.8 教務會議通過），行事曆上「暫訂」的日期已經過時（初選二、加退選一各晚一天，加退選二多一天）；初選一只有學士班選通識。繳費單網址取自 115 新生手冊（https://selcrs.nsysu.edu.tw/stu_enroll/115newstu_note.pdf）。高鐵：官網疏運日程表（https://www.thsrc.com.tw/ArticleContent/60dbfb79-ac20-4280-8ffb-b09e7c94f043）寫 1/5 開放預售 2/2–2/11 的車票；官網沒寫幾點，0 點是媒體報導（三立新聞）。宿舍寒假不清宿、過年不關宿，續住不用申請（https://housing-osa.nsysu.edu.tw/p/406-1092-385966,r3512.php），所以沒有列。","keyDates":[{"start":"2027-01-05","time":"00:00","name":"高鐵春節車票開賣","note":"1/4 晚上 12 點開搶","remind":true,"url":"https://irs.thsrc.com.tw/IMINT/?locale=tw"},{"start":"2027-01-15","end":"2027-02-22","name":"繳學雜費","remind":true,"url":"https://tfstu.nsysu.edu.tw/tfstu/tfstu_login2.asp"},{"start":"2027-01-29","time":"00:00","name":"高鐵 228 車票開賣","note":"1/28 晚上 12 點","remind":true,"url":"https://irs.thsrc.com.tw/IMINT/?locale=tw"},{"start":"2027-01-29","time":"09:00","end":"2027-02-01","endTime":"17:00","result":"2027-02-02 14:00","name":"選課 初選一","remind":true,"url":"https://selcrs.nsysu.edu.tw/"},{"start":"2027-02-11","time":"09:00","end":"2027-02-12","endTime":"17:00","result":"2027-02-15 14:00","name":"選課 初選二","remind":true,"url":"https://selcrs.nsysu.edu.tw/"},{"start":"2027-02-16","time":"09:00","end":"2027-02-17","endTime":"17:00","result":"2027-02-18 14:00","name":"選課 加退選一","remind":true,"url":"https://selcrs.nsysu.edu.tw/"},{"start":"2027-02-24","time":"09:00","end":"2027-02-26","endTime":"22:00","result":"2027-03-02 14:00","name":"選課 加退選二","remind":true,"url":"https://selcrs.nsysu.edu.tw/"}]};
 }, {}],
 
 "config/styles.json": [function (module, exports, require) {
@@ -1094,8 +1094,7 @@ function createApp(deps) {
     if (w.sun) item({ title: w.sun.text, titleColor: w.sun.kind === 'strong' ? 'orange' : 'primary' });
     if (ctx.airNow) item({ title: `空氣品質：${ctx.airNow.level.label}`, subtitle: `AQI ${ctx.airNow.aqi}${ctx.airNow.pm25 != null ? ` · PM2.5 ${Math.round(ctx.airNow.pm25)}` : ''}（模式推估，不是測站實測）` });
     if (ctx.sun) item({ title: `${ctx.sun.next === 'sunset' ? '日落' : '日出'} ${T.hm(ctx.sun.nextAt)}`, subtitle: ctx.sun.cloud != null ? `雲量約 ${Math.round(ctx.sun.cloud)}%` : null });
-    const plan = w.notification;
-    if (plan) item({ title: plan.action === 'schedule' ? `已排 ${plan.dayWord} 07:30 帶傘提醒` : '明早不需要帶傘提醒', titleColor: 'secondary' });
+    if (w.notification) item({ title: W.umbrellaNote(w.notification), titleColor: 'secondary' });
     section('逐時預報（溫度 · 降雨機率 · 雨量 · UV）');
     const hours = W.hoursBetween(w.wx, ctx.now, new Date(ctx.now.getTime() + 24 * 3600000));
     for (const h of hours) {
@@ -1145,10 +1144,10 @@ function createApp(deps) {
         section('提醒和自動換畫面');
         const auto = (key, title, subtitle) => item({ title, subtitle, value: st.off[key] ? '關' : '開', valueColor: st.off[key] ? 'gray' : 'blue', onSelect: () => deps.saveSettings({ off: { ...st.off, [key]: !st.off[key] } }) });
         auto('leave', '該出門了', '每天第一堂或考試，算好走路時間提醒');
-        auto('select', '選課提醒', '開始前 10 分鐘、截止前 1 小時');
+        auto('select', '選課、搶票、繳費', '開始前 10 分鐘，快截止時再一次');
         auto('sunset', '夕陽預報', '70 分以上，日落前 40 分鐘');
         auto('close', '收盤小卡', '收盤後第一次更新時傳一則');
-        auto('word', '天氣一句話', '前一晚 20:30，明天特別不一樣才傳');
+        auto('word', '天氣一句話', '前一晚 20:30，會變天才說');
         auto('autoStyle', '風格跟著日子換', '考試前換成打王，節日換成當天的畫面');
         const campus = ctx.cfg.campus || { dorms: {} };
         const dorms = Object.keys(campus.dorms);
@@ -1356,6 +1355,120 @@ function closeCard(ctx) {
 
 module.exports = { closeCard, FROM, UNTIL };
 }, {"../lib/time":"src/lib/time.js","./stocks":"src/widget/stocks.js"}],
+
+"src/widget/compact.js": [function (module, exports, require) {
+'use strict';
+// The medium and the small home-screen widget. One thing in large type, the same one the large widget
+// leads with; the medium one lists what comes next beside it. Native look: system font, light and dark,
+// and a single colour that says how urgent it is.
+
+const T = require('../lib/time');
+const { createUi } = require('./ui');
+const { makeTheme } = require('./theme');
+const { fitSize } = require('./draw');
+const { brief, itemName, whenLeft } = require('./styles/shorten');
+
+const TONES = new Set(['red', 'orange', 'blue', 'green']);
+const toneOf = (color) => (TONES.has(color) ? color : 'gray');
+const LEFT = 146; // width of the medium widget's left half; the narrowest iPhone leaves 137 for the right one
+
+/** What is on it, as plain data. → { family, tone, icon, label, big, unit, name, sub, target, verb, progress, note, … } */
+function compactModel(ctx, family) {
+  const f = ctx.focus;
+  const h = f.hero;
+  const courses = (ctx.courses && ctx.courses.courses) || [];
+  const small = family === 'small';
+  const w = f.weather;
+  // The three that matter most, in the order they come.
+  const next = f.items.slice(0, 3).sort((a, b) => a.at - b.at).map((i) => ({ title: itemName(i, 11, courses), when: [i.when, i.place].filter(Boolean).join('・'), tone: toneOf(i.color) }));
+  const after = small && f.items[0] ? { title: itemName(f.items[0], 5.6, courses), when: f.items[0].when } : null;
+  return {
+    family,
+    tone: h.rest || h.id === 'done:exams' ? 'green' : toneOf(h.color),
+    icon: h.icon, label: h.label, big: h.big, unit: h.unit || '',
+    name: brief(h.title, 8.6, courses),
+    sub: [h.place, h.note].filter(Boolean).join('・') || whenLeft(h),
+    target: h.target || null, verb: h.verb || '', 
+    // How far a break or a deadline has come. For an exam the days say it all.
+    progress: h.kind === 'exam' && !h.target || h.progress == null ? null : h.progress, note: h.kind === 'exam' ? '' : h.progressLabel || '', after,
+    date: small ? '' : f.date, temp: f.temp || (w && w.range) || '', tempIcon: f.tempIcon || (w && w.icon) || null,
+    rain: !small && w && w.need && !w.stale ? '要帶傘' : '', stale: !!(w && w.stale), // grey: hours old
+    items: small ? [] : next, updated: small ? '' : `更新 ${T.hm(ctx.now)}`,
+    now: ctx.now,
+  };
+}
+
+function header(ui, theme, w, m) {
+  const r = ui.row(w, { gap: 5 });
+  ui.icon(r, m.icon, 13, theme(m.tone));
+  ui.text(r, m.label, 13, theme(m.tone === 'gray' ? 'secondary' : m.tone), { weight: 'semibold', scale: 0.7 });
+  ui.fill(r);
+  if (m.date) ui.text(r, m.date, 12, theme('secondary'), { weight: 'medium' });
+  if (m.tempIcon) ui.icon(r, m.tempIcon, 13, theme('secondary'));
+  if (m.temp) ui.text(r, m.temp, 12.5, theme(m.stale ? 'gray' : 'primary'), { weight: 'semibold' });
+  if (m.rain) ui.text(r, m.rain, 12, theme('orange'), { weight: 'semibold' });
+}
+
+// The big line, what it is about and where, and at the bottom how long it still takes.
+function lead(ui, theme, col, m, width) {
+  const cjk = /[\u3400-\u9fff]/.test(m.big);
+  const line = ui.row(col, { gap: 3, align: 'bottom' });
+  const room = width - (m.unit ? 24 : 0);
+  ui.text(line, m.big, fitSize(m.big, room, cjk ? 38 : 46, 24, 'bold'), theme('primary'), { weight: 'bold', scale: 0.6 });
+  if (m.unit) { const u = ui.row(line, { pad: [0, 0, 6, 0] }); ui.text(u, m.unit, 17, theme('secondary'), { weight: 'semibold' }); }
+  ui.fill(line);
+  ui.text(col, m.name, 15.5, theme('primary'), { weight: 'semibold', scale: 0.7 });
+  if (m.sub) { ui.space(col, 1); ui.text(col, m.sub, 12, theme('secondary'), { scale: 0.7 }); }
+  ui.fill(col);
+  const foot = ui.row(col, { gap: 5 });
+  if (m.target) {
+    ui.timer(foot, m.target, m.now, 13.5, theme('primary'), { weight: 'semibold', design: 'Rounded', h: 17 });
+    ui.text(foot, m.verb, 12, theme('secondary'), { scale: 0.7 });
+  } else if (m.after) { // small: what comes after it
+    ui.text(foot, m.after.title, 12, theme('primary'), { weight: 'medium', scale: 0.7 });
+    ui.text(foot, m.after.when, 12, theme('secondary'), { scale: 0.7 });
+  } else if (m.note) ui.text(foot, m.note, 12, theme('secondary'), { scale: 0.7 });
+  ui.fill(foot);
+  if (m.progress != null && m.family !== 'small' && !(m.target - m.now >= 36000000)) ui.meter(foot, m.progress, { w: m.target ? 44 : 56, h: 4, color: theme(m.tone), track: theme('track') });
+}
+
+function list(ui, theme, col, m) {
+  if (!m.items.length) { ui.fill(col); ui.text(col, '接下來沒有別的事', 13, theme('secondary')); }
+  m.items.forEach((i, n) => {
+    if (n) ui.fill(col);
+    const r = ui.row(col, { gap: 8 });
+    ui.block(r, 3, 27, theme(i.tone === 'gray' ? 'tint:gray' : i.tone), 1.5);
+    const t = ui.col(r);
+    ui.text(t, i.title, 13.5, theme('primary'), { weight: 'medium', scale: 0.7 });
+    ui.text(t, i.when, 11.5, theme(['red', 'orange'].includes(i.tone) ? i.tone : 'secondary'), { weight: ['red', 'orange'].includes(i.tone) ? 'semibold' : 'regular', scale: 0.7 });
+    ui.fill(r);
+  });
+  ui.fill(col);
+  const foot = ui.row(col);
+  ui.fill(foot);
+  ui.text(foot, m.updated, 9, theme('tertiary'));
+}
+
+function drawCompact(sc, m) {
+  const ui = createUi(sc);
+  const theme = makeTheme(sc);
+  const w = new sc.ListWidget();
+  w.backgroundColor = theme('bg');
+  const small = m.family === 'small';
+  w.setPadding(...(small ? [14, 15, 14, 14] : [14, 16, 14, 16]));
+  header(ui, theme, w, m);
+  ui.space(w, small ? 5 : 6);
+  if (small) lead(ui, theme, ui.col(w), m, 126);
+  else {
+    const body = ui.row(w, { gap: 14, align: 'top' });
+    lead(ui, theme, ui.col(body, { w: LEFT }), m, LEFT);
+    list(ui, theme, ui.col(body), m);
+  }
+  return w;
+}
+
+module.exports = { compactModel, drawCompact };
+}, {"../lib/time":"src/lib/time.js","./ui":"src/widget/ui.js","./theme":"src/widget/theme.js","./draw":"src/widget/draw.js","./styles/shorten":"src/widget/styles/shorten.js"}],
 
 "src/widget/config-defaults.js": [function (module, exports, require) {
 'use strict';
@@ -1704,9 +1817,9 @@ function urgency(days, uncertain, kind) {
 function labelFor(item, now) {
   const today = T.dateKey(now);
   const ongoing = item.start <= now && now < item.end;
-  const prefix = item.uncertain ? '約 ' : '';
-  if (ongoing) return prefix + (item.allDay ? '今天' : '進行中');
   const days = T.diffDays(today, item.startKey);
+  const prefix = !item.uncertain ? '' : days > 1 ? '約 ' : '可能';
+  if (ongoing) return prefix + (item.allDay ? '今天' : '進行中');
   if (days === 0) return prefix + (item.allDay ? '今天' : `今天 ${T.hm(item.start)}`);
   if (days === 1) return prefix + (item.allDay ? '明天' : `明天 ${T.hm(item.start)}`);
   return `${prefix}D-${days}`;
@@ -2404,7 +2517,7 @@ const isTonight = (days, time) => days === 1 && /^0[0-4]:/.test(time || '');
 // "今天 14:00" / "明天" / "今晚 00:00" / "5 天後"
 function whenText(key, time, today, tentative) {
   const days = T.diffDays(today, key);
-  const pre = tentative ? '約 ' : '';
+  const pre = !tentative ? '' : days > 1 ? '約 ' : '可能'; // "約 3 天後", but "可能明天"
   if (days <= 0) return `${pre}今天${time ? ` ${time}` : ''}`;
   if (days === 1) return `${pre}${isTonight(days, time) ? '今晚' : '明天'}${time ? ` ${time}` : ''}`;
   return `${pre}${days} 天後`;
@@ -2468,7 +2581,7 @@ function listItems(ctx, counted) {
   const off = restInfo(ctx.today, sem) || restInfo(ctx.tomorrow, sem);
   for (const d of keyDates(ctx.today, sem)) {
     // Free days that lead into the break already are the break.
-    if (T.diffDays(ctx.today, d.startKey) > 62 || (d.id === 'date:break' && (d.startKey <= ctx.today || (off && off.long)))) continue;
+    if (T.diffDays(ctx.today, d.startKey) > 62 || (d.id === 'date:break' && (d.startKey <= ctx.today || (off && off.long))) || (d.festival && d.startKey <= ctx.today)) continue; // on the day itself the headline says it
     const long = d.endKey > d.startKey;
     const startAt = d.time ? T.at(d.startKey, d.time) : null;
     const endAt = long && d.endTime ? T.at(d.endKey, d.endTime) : null;
@@ -2483,7 +2596,7 @@ function listItems(ctx, counted) {
       id: d.id, kind: lastDay ? 'deadline' : 'date', short: lastDay ? `${d.name}截止` : d.name, key: running ? ctx.today : d.startKey, time,
       title: lastDay ? `${d.name}截止` : d.name,
       until: open ? '現在' : running && !lastDay ? `到 ${T.md(d.endKey)}` : null, from: long && !d.time && !running ? `${T.md(d.startKey)} 起` : null, color: open || opened ? 'orange' : undefined, opened: opened ? d.time : null, at: running ? endAt || T.at(d.endKey, '23:59') : open ? new Date(startAt.getTime() + HOUR) : startAt || T.at(d.startKey, '23:59'),
-      tentative: d.tentative, url: d.url, note: lastDay ? null : running ? (d.endTime ? `${T.md(d.endKey)} ${d.endTime} 截止` : null) : d.note || (long ? `到 ${T.md(d.endKey)}` : null), done: d.id !== 'date:term' && d.id !== 'date:break',
+      tentative: d.tentative, url: d.url, note: lastDay ? null : running ? (d.endTime ? `${T.md(d.endKey)} ${d.endTime} 截止` : null) : d.note || (long ? `到 ${T.md(d.endKey)}` : null), done: d.id !== 'date:term' && d.id !== 'date:break' && !d.festival,
     }, ctx));
   }
   if (ctx.todayInfo.afterTerm) out.push(makeItem({ id: 'setup:term', kind: 'todo', title: '新學期課表還沒設定', key: ctx.today, at: ctx.now, color: 'orange', note: '選完課把課號給 Claude' }, ctx));
@@ -2605,7 +2718,7 @@ function restHero(ctx, items) {
   const base = { kind: 'term', id: r.long ? 'date:term' : 'rest:days', color: 'blue', icon: 'flag.fill', days: r.days, tab: 'agenda', progress: r.progress, progressLabel: r.stage, nth: now ? r.gone + 1 : 0, restName: r.name };
   if (r.last) {
     const one = r.days === 1;
-    return hero({ ...base, label: `${r.name}最後${one ? '一天' : '一週'}`, name: '開學', big: one ? '明天' : String(r.days), unit: one ? '' : '天', day: dayWord(r.days), when: T.mdw(T.addDays(r.to, 1)) }, ctx);
+    return hero({ ...base, label: `${r.name}最後${one ? '一天' : '一週'}`, name: '開學', big: one ? '明天' : String(r.days), unit: one ? '' : '天', day: dayWord(r.days), when: T.mdw(T.addDays(r.to, 1)), progressLabel: one ? '今晚早點睡' : '快開學了' }, ctx);
   }
   const next = ctx.status.next;
   const back = !r.long && next ? `${T.relDayLabel(ctx.today, next.dateKey)} ${next.start} ${T.diffDays(ctx.today, next.dateKey) > 1 ? '才' : ''}有課` : `放到 ${T.mdw(r.to)}`;
@@ -2721,7 +2834,7 @@ function buildFocus(ctx) {
   const listed = listItems(ctx, counted);
   const all = listed.filter((i) => !i.overdue);
   const h = pickHero(ctx, counted, all);
-  const items = all.filter((i) => i.id !== h.id && !(h.rest && i.kind === 'class') && !(h.kind === 'exam' && i.kind === 'class' && h.course && i.title === (h.course.short || h.course.name) && h.days === i.days));
+  const items = all.filter((i) => i.id !== h.id && !(h.rest && (i.kind === 'class' || h.name.includes(i.title))) && !(h.kind === 'exam' && i.kind === 'class' && h.course && i.title === (h.course.short || h.course.name) && h.days === i.days));
   const cur = ctx.weather.current;
   return {
     hero: h,
@@ -2932,6 +3045,17 @@ function currentStyle(ctx, state, forced) {
   return s;
 }
 
+// What to save so that the large widget wears `name` today: as many taps on 換風格 as it takes to get there,
+// with the dim night view or a special view put away. null: that one can't be shown today.
+function wearing(ctx, state, name) {
+  const patch = { awake: ctx.focus.night ? ctx.today : state.awake, hidden: currentStyle(ctx, state).view || state.hidden, play: null, tab: 'main', tabAt: null };
+  for (let n = 0; n < 40; n++) {
+    const p = { ...patch, style: { date: ctx.today, n } };
+    if (currentStyle(ctx, { ...state, ...p }).name === name) return p;
+  }
+  return null;
+}
+
 /**
  * opts: { state, style: { name, day }, art: { file: Image }, link(tab) → url }
  * env, as styles and pages see it: { ctx, now, day, tab, art, state, link, bar(widget, look) }
@@ -2965,7 +3089,7 @@ function renderLarge(sc, ctx, opts = {}) {
   return pages.render(ui, env, m.skin(ui, env));
 }
 
-module.exports = { STYLES, currentStyle, makeEnv, neededArt, renderLarge };
+module.exports = { STYLES, currentStyle, wearing, makeEnv, neededArt, renderLarge };
 }, {"../lib/time":"src/lib/time.js","./ui":"src/widget/ui.js","./bar":"src/widget/bar.js","./rotation":"src/widget/rotation.js","./special":"src/widget/special.js","./pages":"src/widget/pages.js","./styles/aurora":"src/widget/styles/aurora.js","./styles/wave":"src/widget/styles/wave.js","./styles/orbit":"src/widget/styles/orbit.js","./styles/bay":"src/widget/styles/bay.js","./styles/rpg":"src/widget/styles/rpg.js","./styles/play":"src/widget/styles/play.js","./styles/poster":"src/widget/styles/poster.js","./styles/bento":"src/widget/styles/bento.js","./styles/night":"src/widget/styles/night.js","./styles/campus":"src/widget/styles/campus.js","./styles/metro":"src/widget/styles/metro.js","./styles/neon":"src/widget/styles/neon.js","./styles/ticket":"src/widget/styles/ticket.js","./styles/festival":"src/widget/styles/festival.js"}],
 
 "src/widget/layout.js": [function (module, exports, require) {
@@ -2973,7 +3097,8 @@ module.exports = { STYLES, currentStyle, makeEnv, neededArt, renderLarge };
 // Builds a renderer-independent layout model for each mode and widget size.
 // The Scriptable renderer (render-widget.js) and the text preview (render-text.js) both draw this model.
 //
-// layout  = { family, mode, title, subtitle, symbol, headerRight, sections, glance, footer, refreshAt }
+// layout  = { family, mode, title, subtitle, symbol, headerRight, sections, glance, footer, refreshAt }, or with
+//           `compact` for the medium and small widgets (compact.js)
 // section = { id, title, titleRight: [seg], rows: [row], tone }
 // row     = { icon, iconColor, left: [seg], right: [seg], big, muted, url }
 // seg     = { t: text, c: colour token, b: bold }
@@ -2985,6 +3110,7 @@ const F = require('./feeds');
 const W = require('./weather');
 const { nextBoundary } = require('./mode');
 const A = require('./activities-view');
+const { compactModel } = require('./compact');
 
 // Space budget in "row units" (one 13 pt row). Medium has no section titles and at most 2 rows per
 // section so that more kinds of information fit.
@@ -3184,9 +3310,9 @@ function otherDates(ctx, listed) {
   const known = new Set(listed.flatMap((e) => [e.title, e.display]));
   return [f.hero, ...f.items].filter((i) => WORTH.has(i.kind) && i.id !== 'setup:term' && !known.has(i.title) && !known.has(String(i.id).replace(/^cal:|\|.*$/g, '')));
 }
-const dateWhen = (i) => (i.unit === '天' ? `${i.big} 天後` : i.when);
+const dateWhen = (i) => (i.rest ? `還有 ${i.big}${i.unit ? ` ${i.unit}` : ''}` : i.unit === '天' ? `${i.big} 天後` : i.when);
 const dateRow = (i, big) => row({
-  icon: i.icon, iconColor: ['red', 'orange'].includes(i.color) ? i.color : 'secondary', left: [seg(i.title)], big: !!big,
+  icon: i.icon, iconColor: ['red', 'orange'].includes(i.color) ? i.color : 'secondary', left: [seg(i.rest ? i.restName || i.label : i.title)], big: !!big,
   right: [i.color === 'orange' || i.color === 'red' ? pill(dateWhen(i), i.color) : seg(dateWhen(i), 'secondary')],
 });
 
@@ -3604,7 +3730,8 @@ function accessoryContent(ctx) {
   return { icon: first.icon || ctx.mode.symbol, lines, circular, inline };
 }
 
-function buildLayout(ctx, family = 'large') {
+// plain: the list of old instead of the medium and small widgets' own drawing, in case that one fails.
+function buildLayout(ctx, family = 'large', opts = {}) {
   if (ACCESSORY.has(family)) {
     return { family, mode: ctx.mode.mode, title: ctx.mode.title, symbol: ctx.mode.symbol, accessory: accessoryContent(ctx), sections: [], glance: [], footer: { right: [] }, refreshAt: refreshAt(ctx) };
   }
@@ -3627,6 +3754,11 @@ function buildLayout(ctx, family = 'large') {
     footer: footerFor(ctx),
     refreshAt: refreshAt(ctx),
   };
+  if (fam !== 'large' && !opts.plain) {
+    try {
+      return { ...layout, compact: compactModel(ctx, fam) };
+    } catch (e) { /* the plain list still says something */ }
+  }
   if (fam === 'small') {
     try {
       layout.glance = glanceItems(ctx);
@@ -3663,7 +3795,7 @@ module.exports = {
   seg,
   row,
 };
-}, {"../lib/time":"src/lib/time.js","../lib/macro":"src/lib/macro.js","./stocks":"src/widget/stocks.js","./feeds":"src/widget/feeds.js","./weather":"src/widget/weather.js","./mode":"src/widget/mode.js","./activities-view":"src/widget/activities-view.js"}],
+}, {"../lib/time":"src/lib/time.js","../lib/macro":"src/lib/macro.js","./stocks":"src/widget/stocks.js","./feeds":"src/widget/feeds.js","./weather":"src/widget/weather.js","./mode":"src/widget/mode.js","./activities-view":"src/widget/activities-view.js","./compact":"src/widget/compact.js"}],
 
 "src/widget/leave.js": [function (module, exports, require) {
 'use strict';
@@ -3890,7 +4022,7 @@ const { buildLayout } = require('./layout');
 const { renderWidget, renderError, makeTheme } = require('./render-widget');
 const { createApp } = require('./app');
 const { createScriptableAdapter } = require('./adapter-scriptable');
-const { currentStyle, neededArt, renderLarge } = require('./large');
+const { currentStyle, neededArt, renderLarge, wearing } = require('./large');
 const { loadArt } = require('./art');
 const { renderLock } = require('./lock');
 const { cleanState, applyAction } = require('./state');
@@ -4241,7 +4373,12 @@ function drawOther(sc, adapter, ctx, family, param) {
       if (adapter.log) adapter.log(`鎖定畫面畫不出來，先用原本的版面：${e.message}`);
     }
   }
-  return renderWidget(buildLayout(ctx, family), sc);
+  try {
+    return renderWidget(buildLayout(ctx, family), sc);
+  } catch (e) {
+    if (adapter.log) adapter.log(`${family} 畫不出來，先用文字版：${e.message}`);
+    return renderWidget(buildLayout(ctx, family, { plain: true }), sc);
+  }
 }
 
 async function downloadBundle(sc, adapter, path) {
@@ -4343,6 +4480,13 @@ async function run(opts = {}) {
       styleName: () => currentStyle(state.ctx, state.state).name,
       styleReason: () => currentStyle(state.ctx, state.state).reason || null,
       nextStyle: () => after('style:next'),
+      wearStyle: async (name) => {
+        const s = readState(adapter);
+        const patch = wearing(state.ctx, s, name);
+        if (!patch) return { ok: false, message: s.classicLarge ? '先關掉下面的「大尺寸改回原本的版面」' : '這一套今天畫不出來，明天再試' };
+        await save(patch);
+        return { ok: true };
+      },
       previewWidget: async (family) => {
         const w = STYLE_NAMES[family] || family === 'large' ? (await drawLarge(sc, adapter, state, { forced: STYLE_NAMES[family] ? family : null })).widget : renderWidget(buildLayout(state.ctx, family), sc);
         if (family === 'large' || STYLE_NAMES[family]) await w.presentLarge();
@@ -6059,7 +6203,7 @@ function breakModel(ctx) {
 /** Key dates that are still ahead (course selection, train tickets…), soonest first, as list items. */
 function comingDates(ctx, max = 5) {
   const own = heroItem(ctx.focus.hero, ctx);
-  const items = [...(own ? [own] : []), ...ctx.focus.items].filter((i) => i.kind === 'date' && i.id !== 'date:term' && i.id !== 'date:break');
+  const items = [...(own ? [own] : []), ...ctx.focus.items].filter((i) => i.kind === 'date' && i.canDone); // things to do, not 除夕 or the first day of term
   return items.sort((a, b) => a.at - b.at).slice(0, max);
 }
 
@@ -7360,13 +7504,22 @@ function reminderPlan(ctx, opts = {}) {
       });
     }
   }
+  // Dates not to miss: course selection, tickets on sale, a bill. Ticked off means done with it.
   if (!off.select) {
     for (const d of keyDates(ctx.today, sem)) {
-      if (!d.remind || !d.time) continue;
-      const name = d.name.replace(/^選課\s*/, '');
-      const id = d.startKey.replace(/-/g, '');
-      plan.push({ id: `${PREFIX}select-${id}-open`, at: T.addMinutes(T.at(d.startKey, d.time), -10), title: `10 分鐘後開始選課：${name}`, body: `${d.time} 開始，到 ${T.mdw(d.endKey)}${d.endTime || ''}。按一下直接開選課系統`, url: d.url, tab: 'agenda' });
-      if (d.endTime) plan.push({ id: `${PREFIX}select-${id}-close`, at: T.addMinutes(T.at(d.endKey, d.endTime), -60), title: `${name} 1 小時後截止`, body: `今天 ${d.endTime} 截止，按一下直接開選課系統`, url: d.url, tab: 'agenda' });
+      if (!d.remind || ctx.done[d.id]) continue;
+      const name = d.name.replace(/^選課\s*/, '').replace(/開賣$/, '');
+      const id = `${d.startKey}${d.time || ''}`.replace(/\D/g, ''); // two things can open on one day
+      const add = (part, at, title, body) => plan.push({ id: `${PREFIX}select-${id}-${part}`, at, title, body: `${body}，按一下直接${/開賣$/.test(d.name) ? '開訂票網站，先登入好' : /^選課/.test(d.name) ? '開選課系統' : '開網頁'}`, url: d.url, tab: 'agenda' });
+      if (/開賣$/.test(d.name) && d.time) add('open', T.addMinutes(T.at(d.startKey, d.time), -10), `10 分鐘後開搶：${name}`, `${d.time} 開賣`);
+      else if (d.time) {
+        add('open', T.addMinutes(T.at(d.startKey, d.time), -10), `10 分鐘後開始選課：${name}`, `${d.time} 開始，到 ${T.mdw(d.endKey)}${d.endTime || ''}`);
+        if (d.endTime) add('close', T.addMinutes(T.at(d.endKey, d.endTime), -60), `${name} 1 小時後截止`, `今天 ${d.endTime} 截止`);
+      } else if (d.endKey > d.startKey) {
+        // A whole period to do it in: three days before it is over, and once more on the last morning.
+        add('soon', T.at(T.addDays(d.endKey, -3), '10:00'), `${name}剩 3 天`, `到 ${T.mdw(d.endKey)}`);
+        add('last', T.at(d.endKey, '10:00'), `${name}今天截止`, '還沒弄的話');
+      }
     }
   }
   // At home for the holidays the sunset at school is of no interest.
@@ -7397,43 +7550,8 @@ module.exports = { PREFIX, reminderPlan, planSignature };
 // Draws the layout model with Scriptable's ListWidget. All Scriptable classes come in through `sc`
 // (the real globals on the phone, fakes in Node tests).
 
-// [light, dark] — iOS system colours
-const PALETTE = {
-  bg: ['#FFFFFF', '#1C1C1E'],
-  card: ['#F2F2F7', '#2C2C2E'],
-  alertCard: ['#FFECEB', '#3A1F1D'],
-  primary: ['#000000', '#FFFFFF'],
-  secondary: ['#3C3C43', '#EBEBF5', 0.6],
-  tertiary: ['#3C3C43', '#EBEBF5', 0.35],
-  gray: ['#8E8E93', '#8E8E93'],
-  red: ['#FF3B30', '#FF453A'],
-  orange: ['#FF9500', '#FF9F0A'],
-  yellow: ['#FFCC00', '#FFD60A'],
-  green: ['#34C759', '#30D158'],
-  blue: ['#007AFF', '#0A84FF'],
-  track: ['#E5E5EA', '#3A3A3C'],
-};
-const ALIASES = { up: 'red', down: 'green' };
-
-function makeTheme(sc) {
-  const cache = {};
-  return (token) => {
-    // "tint:red" → the same hue, translucent, for capsule and bar backgrounds.
-    const tint = /^tint:(.+)$/.exec(String(token || ''));
-    if (tint) {
-      const base = ALIASES[tint[1]] || (PALETTE[tint[1]] ? tint[1] : 'gray');
-      const k = `tint:${base}`;
-      if (!cache[k]) cache[k] = sc.Color.dynamic(new sc.Color(PALETTE[base][0], 0.16), new sc.Color(PALETTE[base][1], 0.3));
-      return cache[k];
-    }
-    const key = ALIASES[token] || (PALETTE[token] ? token : 'primary');
-    if (!cache[key]) {
-      const [light, dark, alpha] = PALETTE[key];
-      cache[key] = sc.Color.dynamic(new sc.Color(light, alpha == null ? 1 : alpha), new sc.Color(dark, alpha == null ? 1 : alpha));
-    }
-    return cache[key];
-  };
-}
+const { PALETTE, makeTheme } = require('./theme');
+const { drawCompact } = require('./compact');
 
 const SIZES = {
   large: { pad: [12, 14, 10, 14], title: 15, sub: 12, header: 11, row: 13, big: 18, foot: 9, cardPad: [5, 9, 5, 9], gap: 5, rowGap: 2 },
@@ -7639,6 +7757,11 @@ function renderAccessory(layout, sc) {
 
 function renderWidget(layout, sc) {
   if (/^accessory/.test(layout.family)) return renderAccessory(layout, sc);
+  if (layout.compact) {
+    const w = drawCompact(sc, layout.compact);
+    if (layout.refreshAt) w.refreshAfterDate = layout.refreshAt;
+    return w;
+  }
   const theme = makeTheme(sc);
   const family = layout.family;
   const z = SIZES[family] || SIZES.small;
@@ -7681,7 +7804,7 @@ function renderError(sc, message, now) {
 }
 
 module.exports = { renderWidget, renderError, makeTheme, PALETTE };
-}, {}],
+}, {"./theme":"src/widget/theme.js","./compact":"src/widget/compact.js"}],
 
 "src/widget/rest.js": [function (module, exports, require) {
 'use strict';
@@ -7690,7 +7813,7 @@ module.exports = { renderWidget, renderError, makeTheme, PALETTE };
 // in the last week of the long break, and from 17:00 on the last evening of a weekend. Pure.
 
 const T = require('../lib/time');
-const { dayInfo, breakNameOf } = require('./semester');
+const { dayInfo, breakNameOf, festivalOf } = require('./semester');
 
 const LAST_WEEK = 7;
 
@@ -7752,6 +7875,21 @@ function restInfo(key, sem, now = T.at(key)) {
 // Kinds that make a day "not free". Notices, the markets and the timetable's own dates don't.
 const PLANS = new Set(['exam', 'deadline', 'review', 'event', 'ride', 'todo', 'opening', 'activity']);
 
+// A long break has weeks with nothing on. Saying so in the same words every day gets dull.
+const FREE_DAY = ['今天沒事', '睡飽一點', '慢慢來就好', '做點喜歡的事', '今天沒事', '好好放空', '休息也是正事'];
+const FREE_NIGHT = ['明天也沒事', '明天不用早起', '明天睡到自然醒'];
+function freeWords(ctx, evening) {
+  const n = Math.abs(T.diffDays('2026-12-28', ctx.today));
+  if (evening) return FREE_NIGHT[n % FREE_NIGHT.length];
+  const w = ctx.weather || {};
+  // Only where the forecast is for the place the user is at, not for the campus while they are at home.
+  if ((ctx.place || ctx.located) && w.ok && !w.stale && w.umbrellaToday && w.today) {
+    if (w.umbrellaToday.need) return '下雨天，待在家';
+    if (n % 3 === 1 && w.today.max >= 18 && w.today.max <= 31 && w.today.popMax <= 20) return '天氣不錯，出去走走';
+  }
+  return FREE_DAY[n % FREE_DAY.length];
+}
+
 /** What today (from 18:00: tomorrow) looks like, in one short sentence. items: the ranked list. */
 function daySaid(ctx, items) {
   if (ctx.countdown.error) return '放假中'; // the calendar can't be read: don't claim the day is free
@@ -7762,9 +7900,11 @@ function daySaid(ctx, items) {
   if (!evening && hadClass) return '今天沒課了';
   const [n, word, key] = evening ? [1, '明天', ctx.tomorrow] : [0, '今天', ctx.today];
   if (busy(n)) return `${word}有安排`;
-  const holiday = holidayName(dayInfo(key, sem).holiday);
+  const holiday = festivalOf(key, sem) || holidayName(dayInfo(key, sem).holiday);
   if (holiday) return `${word}${holiday}`;
-  return evening ? (hadClass || busy(0) ? '明天沒事' : '明天也沒事') : '今天沒事';
+  if (evening && (hadClass || busy(0))) return '明天沒事';
+  if (dayInfo(key, sem).winterBreak) return freeWords(ctx, evening);
+  return evening ? '明天也沒事' : '今天沒事';
 }
 
 module.exports = { LAST_WEEK, stageOf, restInfo, daySaid, holidayName };
@@ -8062,12 +8202,18 @@ function keyDates(key, sem) {
     const m = d && d.name && /^(\d{4}-\d{2}-\d{2})(?:[ T](\d{1,2}:\d{2}))?$/.exec(String(d.result || ''));
     if (m && key > String(d.end || d.start)) list.push({ id: `date:${d.start}:${d.name}:result`, name: `${String(d.name).replace(/^選課\s*/, '')}結果公布`, startKey: m[1], endKey: m[1], time: m[2] || null, endTime: null, tentative: !!d.tentative, note: null, url: d.url || null });
   }
+  for (const d of Array.isArray(sem.festivals) ? sem.festivals : []) {
+    if (d && d.countdown && d.name && /^\d{4}-\d{2}-\d{2}$/.test(String(d.date || ''))) list.push({ id: `date:${d.date}:${d.name}`, name: d.name, startKey: d.date, endKey: d.date, time: null, endTime: null, tentative: false, note: null, url: null, festival: true });
+  }
   if (sem.winterBreakStart) list.push({ id: 'date:break', name: `${breakNameOf(sem)}開始`, startKey: sem.winterBreakStart, endKey: sem.winterBreakStart, time: null, tentative: false, note: null, url: null });
   if (sem.nextSemesterStart) list.push({ id: 'date:term', name: '開學', startKey: sem.nextSemesterStart, endKey: sem.nextSemesterStart, time: null, tentative: false, note: null, url: null });
   return list.filter((d) => d.endKey >= key).sort((a, b) => a.startKey.localeCompare(b.startKey) || String(a.time || '').localeCompare(String(b.time || '')));
 }
 
-module.exports = { dayInfo, breakNameOf, examWeekOf, inRange, termProgress, keyDates };
+// "除夕" on that day, or null.
+const festivalOf = (key, sem) => (((sem && sem.festivals) || []).find((d) => d && d.date === key) || {}).name || null;
+
+module.exports = { dayInfo, festivalOf, breakNameOf, examWeekOf, inRange, termProgress, keyDates };
 }, {"../lib/time":"src/lib/time.js"}],
 
 "src/widget/special.js": [function (module, exports, require) {
@@ -10036,7 +10182,8 @@ function heroPanel(ui, w, f, env, s) {
     ui.text(q, h.verb, 12, c(look.sec), { weight: 'medium' });
   };
   const title = (row, size, room, weight) => {
-    const name = brief(h.title, room / size, courses, weight);
+    // The picture says which day it is already.
+    const name = brief(h.rest && h.name.includes(s.words) ? '好好過年' : h.title, room / size, courses, weight);
     ui.text(estimate(name, size, weight) > room ? ui.row(row, { w: room }) : row, name, size, c(look.fg), { weight, scale: 0.6 });
   };
   if (!strong && one >= 72) {
@@ -13487,7 +13634,7 @@ function namesOf(i, courses) {
 }
 
 // First column of the timetable: "23:59", "明天", "5 天", "過期".
-const rowOf = (i) => ({ a: i.overdue ? '過期' : i.until || i.from ? i.until || i.from : i.days >= 2 ? `${i.tentative ? '約 ' : ''}${i.days} 天` : i.tentative ? `約${i.days ? '明天' : '今天'}` : i.days === 1 ? dayOf(i) : i.time || '今天' });
+const rowOf = (i) => ({ a: i.overdue ? '過期' : i.until || i.from ? i.until || i.from : i.days >= 2 ? `${i.tentative ? '約 ' : ''}${i.days} 天` : i.tentative ? `可能${i.days ? '明天' : '今天'}` : i.days === 1 ? dayOf(i) : i.time || '今天' });
 
 // ---------------------------------------------------------------- blocks of text
 
@@ -15679,6 +15826,52 @@ function sunsetNotes(info, today, free = (at) => at) {
 module.exports = { NOTIFY_FROM, LEAD_MIN, judge, labelOf, sunsetInfo, sunsetNotes };
 }, {"../lib/time":"src/lib/time.js"}],
 
+"src/widget/theme.js": [function (module, exports, require) {
+'use strict';
+// iOS system colours that follow light and dark mode, for the medium and small widgets, the plain list
+// and error messages. (The styles of the large widget bring their own.)
+
+// [light, dark, opacity]
+const PALETTE = {
+  bg: ['#FFFFFF', '#1C1C1E'],
+  card: ['#F2F2F7', '#2C2C2E'],
+  alertCard: ['#FFECEB', '#3A1F1D'],
+  primary: ['#000000', '#FFFFFF'],
+  secondary: ['#3C3C43', '#EBEBF5', 0.6],
+  tertiary: ['#3C3C43', '#EBEBF5', 0.35],
+  gray: ['#8E8E93', '#8E8E93'],
+  red: ['#FF3B30', '#FF453A'],
+  orange: ['#FF9500', '#FF9F0A'],
+  yellow: ['#FFCC00', '#FFD60A'],
+  green: ['#34C759', '#30D158'],
+  blue: ['#007AFF', '#0A84FF'],
+  track: ['#E5E5EA', '#3A3A3C'],
+};
+const ALIASES = { up: 'red', down: 'green' };
+
+function makeTheme(sc) {
+  const cache = {};
+  return (token) => {
+    // "tint:red" → the same hue, translucent, for capsule and bar backgrounds.
+    const tint = /^tint:(.+)$/.exec(String(token || ''));
+    if (tint) {
+      const base = ALIASES[tint[1]] || (PALETTE[tint[1]] ? tint[1] : 'gray');
+      const k = `tint:${base}`;
+      if (!cache[k]) cache[k] = sc.Color.dynamic(new sc.Color(PALETTE[base][0], 0.16), new sc.Color(PALETTE[base][1], 0.3));
+      return cache[k];
+    }
+    const key = ALIASES[token] || (PALETTE[token] ? token : 'primary');
+    if (!cache[key]) {
+      const [light, dark, alpha] = PALETTE[key];
+      cache[key] = sc.Color.dynamic(new sc.Color(light, alpha == null ? 1 : alpha), new sc.Color(dark, alpha == null ? 1 : alpha));
+    }
+    return cache[key];
+  };
+}
+
+module.exports = { PALETTE, makeTheme };
+}, {}],
+
 "src/widget/ticket.js": [function (module, exports, require) {
 'use strict';
 // 高鐵車票: one calendar line, "高鐵 0653 左營 14:55　7車12A", becomes a ticket on the widget. Pure.
@@ -16198,11 +16391,11 @@ function notificationPlan(wx, now, timeOf = () => '07:30') {
   const today = T.dateKey(now);
   const key = timeOf(today) && now < T.at(today, timeOf(today)) ? today : T.addDays(today, 1);
   const time = timeOf(key);
-  if (!time) return { action: 'cancel', id: UMBRELLA_NOTIFICATION_ID };
+  const dayWord = key === today ? '今天' : '明天';
+  if (!time) return { action: 'cancel', id: UMBRELLA_NOTIFICATION_ID, dayWord, idle: true };
   const u = umbrellaForDay(wx, key, time > '07:30' ? time : '07:00');
   if (!u) return null;
-  if (!u.need) return { action: 'cancel', id: UMBRELLA_NOTIFICATION_ID };
-  const dayWord = key === today ? '今天' : '明天';
+  if (!u.need) return { action: 'cancel', id: UMBRELLA_NOTIFICATION_ID, dayWord };
   return {
     action: 'schedule',
     id: UMBRELLA_NOTIFICATION_ID,
@@ -16212,6 +16405,13 @@ function notificationPlan(wx, now, timeOf = () => '07:30') {
     forDate: key,
     dayWord,
   };
+}
+
+// What the plan above means, in one line.
+function umbrellaNote(plan) {
+  if (!plan) return null;
+  if (plan.action === 'schedule') return `${plan.dayWord} ${T.hm(plan.at)} 會提醒你帶傘`;
+  return plan.idle ? `${plan.dayWord}沒有行程，下雨也不吵你` : `${plan.dayWord}不用帶傘，不會提醒`;
 }
 
 // WMO weather codes → Chinese text and SF Symbol.
@@ -16289,6 +16489,7 @@ module.exports = {
   sunWindow,
   sunTimes,
   notificationPlan,
+  umbrellaNote,
   describeCode,
   daySummary,
   currentConditions,
@@ -16385,6 +16586,7 @@ function createWebApp(deps) {
     undo: () => deps.undo(),
     clear: () => deps.clearDone(),
     style: () => deps.nextStyle(),
+    wear: (e) => deps.wearStyle(String(e.name)),
     act: (e) => (/^(?:study:(?:\d{1,3}|stop)|food:next)$/.test(e.id) ? deps.act(e.id) : null),
     flag: (e) => deps.toggleFlag(String(e.key)),
     save: (e) => deps.saveSettings(e.patch),
@@ -16517,7 +16719,7 @@ module.exports = function client(win, K, D, V, boot) {
   const LINKS = { agenda: 'main', schedule: 'class', activities: 'acts', youbike: 'bikes' }; // old names
 
   let M = boot.model;
-  const S = { tab: 'main', page: null, week: null, q: '', all: false, hidden: false, late: false, moreWalk: false, len: 25, gone: {}, sw: {}, off: null, walk: {}, dorm: null, foods: null, bikes: null, busy: {}, sheet: null, form: null, hold: 0, asked: 0, w: Math.min(win.innerWidth || 390, 640) };
+  const S = { tab: 'main', page: null, week: null, q: '', all: false, hidden: false, late: false, moreWalk: false, len: 25, gone: {}, sw: {}, off: null, walk: {}, dorm: null, wear: null, foods: null, bikes: null, busy: {}, sheet: null, form: null, hold: 0, asked: 0, w: Math.min(win.innerWidth || 390, 640) };
 
   // ------------------------------------------------------------ bridge: page → script
 
@@ -16583,26 +16785,7 @@ module.exports = function client(win, K, D, V, boot) {
 
   // ------------------------------------------------------------ springs
 
-  // From x to `to`, starting at v points per second. → stop(). Critically damped unless a flick started it.
-  function spring(x, to, v, set, done, o = {}) {
-    if (calm || !win.requestAnimationFrame) { set(to); if (done) done(); return () => {}; }
-    const w = (2 * Math.PI) / (o.response || 0.38);
-    const z = o.damping || 1;
-    const d0 = x - to;
-    const wd = w * Math.sqrt(Math.max(0, 1 - z * z));
-    const from = win.performance.now();
-    let id = 0;
-    const step = (t) => {
-      const s = Math.max(0, (t - from) / 1000);
-      const e = Math.exp(-z * w * s);
-      const d = z < 1 ? e * (d0 * Math.cos(wd * s) + ((v + z * w * d0) / wd) * Math.sin(wd * s)) : e * (d0 + (v + w * d0) * s);
-      if (s > 0.12 && Math.abs(d) < 0.5 && e < 0.02) { set(to); if (done) done(); return; }
-      set(to + d);
-      id = win.requestAnimationFrame(step);
-    };
-    id = win.requestAnimationFrame(step);
-    return () => win.cancelAnimationFrame(id);
-  }
+  const { spring, still } = K.springs(win, calm);
 
   // A drag along one axis that hands over its speed. o: { axis, ok(e), start(), move(d), end(d, v), hold: nothing
   // in it can be tapped }
@@ -16655,21 +16838,24 @@ module.exports = function client(win, K, D, V, boot) {
     frame();
   }
 
-  let slide = () => {};
-  const shift = (x, w) => { $(`p-${S.page}`).style.transform = `translateX(${x}px)`; $('p-more').style.transform = `translateX(${(-0.28 * (w - x)).toFixed(1)}px)`; };
+  let slide = still();
+  let X = 0; // how far the open page is to the right
+  const shift = (x, w) => { X = x; $(`p-${S.page}`).style.transform = `translateX(${x}px)`; $('p-more').style.transform = `translateX(${(-0.28 * (w - x)).toFixed(1)}px)`; };
   function push(id) {
+    const back = S.tab === 'more' && S.page === id; // on its way out: turn round where it is
+    const w = win.innerWidth;
+    const [x, v] = back ? [X, slide.speed] : [w, 0];
     S.page = id;
     S.tab = 'more';
     if (id === 'bikes' && !S.bikes) bikes(false);
     render();
     frame();
-    $(`p-${id}`).scrollTop = 0;
-    const w = win.innerWidth;
+    if (!back) $(`p-${id}`).scrollTop = 0;
     slide();
-    shift(w, w);
-    slide = spring(w, 0, 0, (x) => S.page && shift(x, w), () => { $('p-more').style.transform = ''; });
+    shift(x, w);
+    slide = spring(x, 0, v, (n) => S.page && shift(n, w), () => { $('p-more').style.transform = ''; });
   }
-  function pop(x = 0, v = 0) {
+  function pop(x = X, v = slide.speed) {
     if (!S.page) return;
     const w = win.innerWidth;
     slide();
@@ -16691,8 +16877,8 @@ module.exports = function client(win, K, D, V, boot) {
 
   let Y = 0; // how far the open sheet is pulled down
   let H = 1;
-  let stop = () => {};
-  let glide = () => {};
+  let stop = still();
+  let glide = still();
   function setY(y) {
     Y = y;
     const p = clamp(1 - y / H, 0, 1);
@@ -16738,15 +16924,15 @@ module.exports = function client(win, K, D, V, boot) {
     paintSheet();
     $('body').scrollTop = 0;
     const el = $('sheet');
+    const seen = el.style.visibility === 'visible'; // open, or still on its way down
     el.style.visibility = 'visible';
     $('dim').style.pointerEvents = 'auto';
-    const from0 = was ? Y : 1e4;
     H = el.offsetHeight || 600;
     stop();
-    stop = spring(Math.min(from0, H), 0, 0, setY, null, { response: 0.42 });
+    stop = spring(seen ? Math.min(Y, H) : H, 0, seen ? stop.speed : 0, setY, null, { response: 0.42 });
     sky();
   }
-  function close(v = 0) {
+  function close(v = stop.speed) {
     if (!S.sheet) return;
     if (doc.activeElement && doc.activeElement.blur) doc.activeElement.blur();
     $('dim').style.pointerEvents = 'none';
@@ -16928,6 +17114,7 @@ module.exports = function client(win, K, D, V, boot) {
     fooddel: (d) => foods((S.foods || M.tools.food.list).filter((x) => x !== d.id)),
     foodreset: () => patch({ foods: null }, () => { S.foods = null; }),
     style: async () => { haptic(); await call('style'); toast(`換成「${M.style.name}」`, { kind: 'ok', ms: 2000 }); },
+    wear: async (d) => { const id = d.id; if (id === M.style.id) return; haptic(); S.wear = id; render(); const r = await call('wear', { name: id }); if (S.wear === id) S.wear = null; render(); if (r && r.ok === false) toast(r.message, { kind: 'bad', ms: 5000 }); else toast(`換成「${M.style.name}」`, { kind: 'ok', ms: 2000 }); },
     preview: (d) => { toast('正在畫…', { ms: 1600 }); send('preview', { name: d.id }); },
     flag: async (d) => { const k = d.k; S.sw[k] = !(k in S.sw ? S.sw[k] : M.settings.flags[k]); haptic(); render(); const r = await call('flag', { key: k }); delete S.sw[k]; render(); if (r && r.ok === false) toast(r.message, { kind: 'bad', ms: 6000 }); },
     sw: (d) => {
@@ -16995,17 +17182,18 @@ module.exports = function client(win, K, D, V, boot) {
   TABS.concat(['notices', 'acts', 'bikes', 'tools', 'settings']).forEach((id) => { const el = $(`p-${id}`); el.addEventListener('scroll', () => { if (here() === id) scrolled(el); }, { passive: true }); });
   doc.addEventListener('touchend', () => { if (S.pull && !S.busy.refresh) { S.pull = 0; haptic(); refresh(); } }, { passive: true });
 
+  let held = 0;
   pan($('grab'), {
     axis: 'y', ok: (e) => !!S.sheet && !e.target.closest('button'),
-    start: () => { stop(); H = $('sheet').offsetHeight || H; },
-    move: (d) => setY(d > 0 ? d : (d * 60) / (60 + Math.abs(d))),
-    end: (d, v) => { if (d + v * 0.18 > H * 0.42 || v > 900) close(Math.max(v, 0)); else stop = spring(Y, 0, v, setY, null, { response: 0.36, damping: 0.86 }); },
+    start: () => { stop(); held = Y; H = $('sheet').offsetHeight || H; }, // caught where it is, also on its way up
+    move: (d) => { const y = held + d; setY(y > 0 ? y : (y * 60) / (60 + Math.abs(y))); },
+    end: (d, v) => { if (held + d + v * 0.18 > H * 0.42 || v > 900) close(Math.max(v, 0)); else stop = spring(Y, 0, v, setY, null, { response: 0.36, damping: 0.86 }); },
   });
   pan($('edge'), {
     axis: 'x', hold: true, ok: () => !!S.page && S.tab === 'more',
-    start: () => { slide(); paint('more'); },
-    move: (d) => shift(Math.max(0, d), win.innerWidth),
-    end: (d, v) => { const w = win.innerWidth; if (d + v * 0.18 > w * 0.42) pop(Math.max(0, d), v); else slide = spring(Math.max(0, d), 0, v, (x) => S.page && shift(x, w), () => { $('p-more').style.transform = ''; }); },
+    start: () => { slide(); held = X; paint('more'); },
+    move: (d) => shift(Math.max(0, held + d), win.innerWidth),
+    end: (d, v) => { const w = win.innerWidth; if (held + d + v * 0.18 > w * 0.42) pop(X, v); else slide = spring(X, 0, v, (x) => S.page && shift(x, w), () => { $('p-more').style.transform = ''; }); },
   });
   $('dim').addEventListener('click', () => close());
 
@@ -17244,8 +17432,8 @@ button.ck:active>i{transform:scale(.86)}.ck.on>i{background:var(--green);box-sha
 /* ---- 重點 */
 .hero{position:relative;display:flex;flex-direction:column;min-height:calc(var(--sat) + 486px)}
 .art{position:absolute;left:0;right:0;top:0;height:100%;overflow:hidden;transform-origin:50% 0;will-change:transform;-webkit-mask:linear-gradient(#000 58%,transparent 97%);mask:linear-gradient(#000 58%,transparent 97%)}
-.art .scene,.pic{position:absolute;inset:0;width:100%;height:100%}.pic{background-size:cover;background-position:50% 0;opacity:0;transition:opacity .6s}.turn .scene,.turn .pic{transform:rotate(180deg)}.wave .scene{opacity:.55}.soft{position:absolute;inset:-40px;filter:blur(26px) saturate(1.25)}.pic.fit{height:80%;-webkit-mask:linear-gradient(#000 66%,transparent);mask:linear-gradient(#000 66%,transparent)}.px{image-rendering:pixelated}
-.scrim{position:absolute;inset:0;pointer-events:none;background:linear-gradient(rgba(0,0,0,.5),rgba(0,0,0,.05) 26%,rgba(0,0,0,.02) 38%,rgba(0,0,0,.58) 68%,#000 98%)}
+.art .scene,.pic{position:absolute;inset:0;width:100%;height:100%}.pic{background-size:cover;background-position:50% 0;opacity:0;transition:opacity .6s}.turn .scene,.turn .pic{transform:rotate(180deg)}.wave .scene{opacity:.55}.soft{position:absolute;inset:-40px;filter:blur(26px) saturate(1.25)}.pic.flip{transform:scaleX(-1)}.pic.fit{top:-22px;height:80%;-webkit-mask:linear-gradient(#000 66%,transparent);mask:linear-gradient(#000 66%,transparent)}.px{image-rendering:pixelated}
+.scrim{position:absolute;inset:0;pointer-events:none;background:linear-gradient(rgba(0,0,0,.5),rgba(0,0,0,.05) 26%,rgba(0,0,0,.02) 38%,rgba(0,0,0,.58) 68%,#000 98%)}.scrim.dusk{background:radial-gradient(310px calc(var(--sat) + 132px) at 0 0,rgba(4,2,12,.92) 44%,rgba(4,2,12,0)),linear-gradient(rgba(0,0,0,.5),rgba(0,0,0,.05) 26%,rgba(0,0,0,.02) 38%,rgba(0,0,0,.58) 68%,#000 98%)}
 .front{position:absolute;right:14px;top:calc(var(--sat) + 92px);width:148px;height:148px;background-size:contain;background-position:50% 100%;background-repeat:no-repeat;opacity:0;transition:opacity .6s}.f-play{width:126px;height:126px;right:22px;border-radius:16px;background-size:cover;box-shadow:0 16px 44px rgba(0,0,0,.5)}
 .hero .lt p,.hero .lt h1{text-shadow:0 1px 12px rgba(0,0,0,.55)}.hero .lt p{color:rgba(255,255,255,.9)}.gl{display:flex;align-items:center;gap:4px}
 .hb{position:relative;margin-top:auto;padding:30px 20px 18px;display:block;width:100%}
@@ -17272,7 +17460,7 @@ button.ck:active>i{transform:scale(.86)}.ck.on>i{background:var(--green);box-sha
 .nl{position:absolute;left:0;right:-1px;height:2px;margin-top:-1px;background:#ff453a;border-radius:1px;z-index:2;pointer-events:none}.nl::before{content:"";position:absolute;left:-4px;top:-3px;width:8px;height:8px;border-radius:50%;background:#ff453a}
 .wait{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:18px;background:linear-gradient(150deg,#1b3f86,#1a1f4a);padding:20px}.wait .rg>b{font-size:44px;font-weight:700;letter-spacing:-1px}.wait h3{font-size:24px;font-weight:700}.wait p{color:rgba(255,255,255,.82);font-size:16px}
 .db{width:46px;flex:none;text-align:center;border-radius:13px;background:rgba(118,118,128,.22);padding:6px 0 5px;line-height:1.1}.db b{display:block;font:700 16px/1.15 var(--num);letter-spacing:-.3px}.db small{font-size:12px;color:var(--sec)}.db.hot{background:rgba(255,159,10,.2)}.db.hot b,.db.hot small{color:#ffb84d}
-.dl{display:flex;align-items:center;gap:13px;padding:10px 16px;min-height:62px;position:relative;width:100%}.dl+.dl::before{content:"";position:absolute;left:75px;right:0;top:0;height:.5px;background:var(--sep)}button.dl:active{background:rgba(118,118,128,.2)}.dl .ti b{font-size:16px}.dl .ti small{white-space:normal}.dl .x{flex:none;font-size:15px;font-weight:600;color:var(--sec);text-align:right}.dl .x.hot{color:#ffb340}.dl .x.new{color:var(--blu)}
+.dl{display:flex;align-items:center;gap:13px;padding:10px 16px;min-height:62px;position:relative;width:100%}.dl+.dl::before{content:"";position:absolute;left:75px;right:0;top:0;height:.5px;background:var(--sep)}button.dl:active{background:rgba(118,118,128,.2)}.dl .ti b{font-size:16px}.dl .ti small{white-space:normal}.dl .x{flex:none;font-size:15px;font-weight:600;color:var(--sec);text-align:right}.dl .x.hot{color:#ffb340}
 
 /* ---- 台股 */
 .up{--q:#ff6a60;--qb:255,69,58}.down{--q:#3ddc6c;--qb:48,209,88}.flat{--q:rgba(235,235,245,.7);--qb:142,142,147}
@@ -17301,9 +17489,10 @@ button.ck:active>i{transform:scale(.86)}.ck.on>i{background:var(--green);box-sha
 .sn{display:flex;justify-content:space-between;font-size:15px;color:var(--sec)}.sn b{display:block;color:#fff;font:600 20px var(--num)}
 
 /* ---- 更多 and its pages */
-.mo{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:0 16px}.mo button{position:relative;border-radius:24px;padding:15px;min-height:132px;display:flex;flex-direction:column;background:var(--card);overflow:hidden;transition:transform .18s}.mo button:active{transform:scale(.97)}.mo .wide{grid-column:span 2}.mo .top{display:flex;align-items:center;justify-content:space-between}.mo .g{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;background:var(--gc);box-shadow:inset 0 .5px 0 rgba(255,255,255,.35)}.mo h3{font-size:19px;font-weight:700;margin-top:auto;padding-top:12px}.mo p{font-size:15px;color:var(--sec);line-height:1.35;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}.mo .n{font-size:14px;font-weight:700;background:var(--red);border-radius:13px;min-width:26px;height:26px;padding:0 8px;display:grid;place-items:center}.mo .ln{display:flex;gap:9px;font-size:15px;color:var(--sec);margin-top:5px;width:100%;min-width:0}.mo .ln b{flex:none;color:#ffb340;font-family:var(--num);font-variant-numeric:tabular-nums}.mo .ln b.f{color:var(--blu)}.mo .ln span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.mo .mini{display:flex;align-items:flex-end;gap:5px;height:40px}.mo .mini i{width:9px;border-radius:4px;background:rgba(255,159,10,.4);min-height:4px}.mo .mini i.on{background:var(--orange)}.mo .low{min-height:0;flex-direction:row;align-items:center;gap:14px}.mo .low h3{margin:0;padding:0}.mo .low .ti{min-width:0}
+.mo{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:0 16px}.mo button{position:relative;border-radius:24px;padding:15px;min-height:132px;display:flex;flex-direction:column;background:var(--card);overflow:hidden;transition:transform .18s}.mo button:active{transform:scale(.97)}.mo .wide{grid-column:span 2}.mo .top{display:flex;align-items:center;justify-content:space-between}.mo .g{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;background:var(--gc);box-shadow:inset 0 .5px 0 rgba(255,255,255,.35)}.mo h3{font-size:19px;font-weight:700;margin-top:auto;padding-top:12px}.mo p{font-size:15px;color:var(--sec);line-height:1.35;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}.mo .n{font-size:14px;font-weight:700;background:var(--red);border-radius:13px;min-width:26px;height:26px;padding:0 8px;display:grid;place-items:center}.mo .ln{display:flex;gap:9px;font-size:15px;color:var(--sec);margin-top:5px;width:100%;min-width:0}.mo .ln b{flex:none;color:#ffb340;font-family:var(--num);font-variant-numeric:tabular-nums}.mo .ln i{flex:none;width:8px;height:8px;border-radius:50%;background:var(--blu);margin:7px 1px 0}.mo .ln span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.mo .mini{display:flex;align-items:flex-end;gap:5px;height:40px}.mo .mini i{width:9px;border-radius:4px;background:rgba(255,159,10,.4);min-height:4px}.mo .mini i.on{background:var(--orange)}.mo .low{min-height:0;flex-direction:row;align-items:center;gap:14px}.mo .low h3{margin:0;padding:0}.mo .low .ti{min-width:0}
 .find{display:flex;align-items:center;gap:8px;margin:0 16px 4px;height:44px;border-radius:22px;padding:0 14px;background:var(--fill)}.find .i{color:var(--ter)}.find input{flex:1;height:100%}
-.nt b{font-size:16px!important;-webkit-line-clamp:3!important}.dotn{width:9px;height:9px;border-radius:50%;background:var(--blue);flex:none;margin-left:-2px}.dl.pl{padding-left:20px}.dl.pl+.dl.pl::before{left:40px}.dl.pl .o{width:9px;flex:none}
+.nt b{font-size:16px!important;-webkit-line-clamp:3!important}.dl.pl+.dl.pl::before{left:16px}.nt em{font-style:normal;font-weight:600;color:var(--blu)}
+.so{align-items:stretch}.so+.so::before{left:81px}.so .tm{width:46px;flex:none;text-align:right;font-family:var(--num);font-variant-numeric:tabular-nums}.so .tm b{display:block;font-size:16px;font-weight:700}.so .tm small{font-size:13px;color:var(--sec)}.so>i{width:4px;flex:none;margin:2px -4px 2px -3px;border-radius:2px;background:var(--c)}.so .ti{align-self:center}.so .ti .s{color:var(--c)}.so .x{align-self:center}.so.off .tm,.so.off .ti,.so.off .x{opacity:.5}
 .bi{display:grid;grid-template-columns:64px 1fr auto;align-items:center;gap:14px;padding:12px 16px;position:relative}.bi+.bi::before{content:"";position:absolute;left:94px;right:0;top:0;height:.5px;background:var(--sep)}.bi .n{font:700 34px/1 var(--num);text-align:center}.bi .n small{display:block;font:500 12px/1.4 -apple-system,Inter,sans-serif;color:var(--sec)}.bi b{font-size:17px}.bi .pb{margin-top:8px;height:5px;--pc:var(--green)}.bi.low .n{color:#ffb340}.bi.low .pb{--pc:#ff9f0a}.bi.old{opacity:.5}.bi>small{font-size:13px;color:var(--sec);text-align:right}.bi u{color:var(--yellow);text-decoration:none;margin-right:4px}
 .sy{display:grid;justify-items:center;padding:22px 16px 18px}.sy .rg>div{position:absolute;text-align:center}.sy .rg .num{font-size:54px;font-weight:700;letter-spacing:-1.500px;line-height:1.1}.sy .rg small{font-size:15px;color:var(--sec)}.sy .btns{width:100%;margin-top:18px}
 .wb{display:grid;grid-template-columns:repeat(7,1fr);gap:8px;height:104px;margin-top:4px}.wb div{display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:5px;font-size:13px;color:var(--sec)}.wb i{width:100%;max-width:26px;border-radius:7px;background:rgba(255,159,10,.42);min-height:4px}.wb .on{color:#fff;font-weight:600}.wb .on i{background:var(--orange)}.wb b{font:600 12px var(--num);color:#fff}
@@ -17331,6 +17520,7 @@ button.ck:active>i{transform:scale(.86)}.ck.on>i{background:var(--green);box-sha
 #toast{position:absolute;left:16px;right:16px;bottom:calc(max(calc(var(--sab) - 10px),12px) + 76px);z-index:20;display:flex;justify-content:center;pointer-events:none;opacity:0;transform:translateY(24px) scale(.96);transition:opacity .2s,transform .42s var(--ease)}#toast.on{opacity:1;transform:none}#toast>div{display:flex;align-items:center;gap:12px;max-width:440px;min-height:50px;padding:8px 18px;border-radius:25px;background:rgba(58,58,62,.92);-webkit-backdrop-filter:blur(24px) saturate(180%);backdrop-filter:blur(24px) saturate(180%);box-shadow:inset 0 0 0 .5px rgba(255,255,255,.18),0 12px 34px rgba(0,0,0,.5);font-size:16px;font-weight:500}#toast.on>div{pointer-events:auto}#toast button{color:#ffd23f;font-weight:700;padding:10px 4px 10px 8px;margin:-6px -4px -6px 0;white-space:nowrap}#toast .bad{color:#ff8a80}#toast .ok{color:#4be07a}
 #edge{position:absolute;left:0;top:calc(var(--sat) + 70px);bottom:120px;width:18px;z-index:7;touch-action:pan-y;display:none}.sub #edge{display:block}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition-duration:.01ms!important}.panel,#toast,.pic,.front{transition:opacity .2s!important}}
+@media (prefers-contrast:more){:root{--sec:rgba(255,255,255,.88);--ter:rgba(255,255,255,.8);--sep:rgba(255,255,255,.42)}.card,.mo button,.qa button,.btn,.tag{box-shadow:inset 0 0 0 1px rgba(255,255,255,.4)!important}}
 @media (prefers-reduced-transparency:reduce){#tabs nav,#toast>div,.lv,.cd,.tag{-webkit-backdrop-filter:none;backdrop-filter:none;background:#2c2c2e}}
 `;
 }, {}],
@@ -17478,10 +17668,10 @@ module.exports = function draw(K, PX) {
 
   const SCENES = {
     aurora: (u) => `<defs>${grad(`${u}a`, [[0, '#051320'], [0.55, '#0a3a3c'], [1, '#03100f']])}${grad(`${u}b`, [[0, '#2affc0', 0], [0.55, '#2affa8', 0.75], [1, '#46ffc4', 0]])}</defs><rect width="100" height="100" fill="url(#${u}a)"/>${stars([[12, 9, 0.5], [31, 14, 0.4], [58, 7, 0.5], [81, 12, 0.4], [92, 22, 0.5]])}${[[4, 9, 0.35], [15, 12, 0.6], [30, 7, 0.45], [40, 14, 0.8], [57, 9, 0.5], [68, 13, 0.75], [84, 10, 0.4]].map(([x, w, a]) => `<path d="M${x} 0q7 30-3 60h${w}q8-30 3-60z" fill="url(#${u}b)" opacity="${a}"/>`).join('')}<path d="M0 63 12 55l10 6 15-12 14 12 12-8 13 9 12-10 12 7v41H0Z" fill="#06191b"/><path d="M0 75l20-7 26 8 24-9 30 8v25H0Z" fill="#030c0d"/>`,
-    wave: (u) => `<defs>${grad(`${u}a`, [[0, '#0b2028'], [1, '#050e14']])}</defs><rect width="100" height="100" fill="url(#${u}a)"/><path d="M20 0V100M40 0V100M60 0V100M80 0V100M0 20H100M0 40H100M0 60H100M0 80H100" stroke="#8fd3e6" stroke-width=".4" opacity=".16"/><path d="M8 28V18h6v10h6V18h6v10h6V18h6v10h6V18h6v10h6V18h6v10h6V18h6v10h6V18h6v10h6" fill="none" stroke="#7f9ba6" stroke-width="1.200"/>${glow('M8 46H38V34H60V46H94', '#FF3D77', 1.7)}${glow('M8 62H30V50H72V62H94', '#FFC24B', 1.7)}${glow('M8 78V66H66V78H94', '#3FE0C8', 1.7)}<path d="M38 10V92" stroke="#FF3D77" stroke-width=".8" stroke-dasharray="2 2"/>`,
+    wave: (u) => `<defs>${grad(`${u}a`, [[0, '#0b2028'], [1, '#050e14']])}</defs><rect width="100" height="100" fill="url(#${u}a)"/><path d="M20 0V100M40 0V100M60 0V100M80 0V100M0 20H100M0 40H100M0 60H100M0 80H100" stroke="#8fd3e6" stroke-width=".4" opacity=".16"/><path d="${u === 'hero' ? 'M38 28V18' : 'M8 28V18h6v10h6V18h6v10h6V18h6v10h6V18'}h6v10h6V18h6v10h6V18h6v10h6V18h6v10h6V18h6" fill="none" stroke="#7f9ba6" stroke-width="1.200"/>${glow('M8 46H38V34H60V46H94', '#FF3D77', 1.7)}${glow('M8 62H30V50H72V62H94', '#FFC24B', 1.7)}${glow('M8 78V66H66V78H94', '#3FE0C8', 1.7)}<path d="M38 10V92" stroke="#FF3D77" stroke-width=".8" stroke-dasharray="2 2"/>`,
     orbit: (u) => `<defs><radialGradient id="${u}a" cx=".75" cy=".25" r=".9"><stop offset="0" stop-color="#274a9c"/><stop offset=".5" stop-color="#2a1550"/><stop offset="1" stop-color="#070512"/></radialGradient><radialGradient id="${u}b" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#FFE9A0"/><stop offset=".6" stop-color="#FF9D2E"/><stop offset="1" stop-color="#D4480F"/></radialGradient><radialGradient id="${u}c" cx=".35" cy=".3" r=".9"><stop offset="0" stop-color="#ffb19a"/><stop offset="1" stop-color="#5b1420"/></radialGradient></defs><rect width="100" height="100" fill="url(#${u}a)"/>${stars([[14, 16, 0.6], [32, 30, 0.4], [57, 11, 0.5], [88, 14, 0.7], [71, 45, 0.4], [92, 62, 0.6], [44, 52, 0.4]])}<g fill="none" stroke="#fff" stroke-dasharray="1.500 2.500" opacity=".35"><circle cx="8" cy="96" r="48"/><circle cx="8" cy="96" r="74"/></g><circle cx="8" cy="96" r="38" fill="#FF9D2E" opacity=".16"/><circle cx="8" cy="96" r="26" fill="url(#${u}b)"/><circle cx="47" cy="66" r="10" fill="url(#${u}c)"/><circle cx="74" cy="34" r="6" fill="#e9d2a6"/><ellipse cx="74" cy="34" rx="12" ry="3" fill="none" stroke="#cfae78" stroke-width="1.600" transform="rotate(-18 74 34)"/>`,
     campus: (u) => `<defs>${grad(`${u}a`, [[0, '#0b2430'], [1, '#061019']])}${grad(`${u}b`, [[0, '#FFD98A', 0], [1, '#FFE7A8', 0.75]])}</defs><rect width="100" height="100" fill="url(#${u}a)"/><path d="M0 52Q24 60 42 74T70 100H0Z" fill="#0b2340"/><path d="M0 52Q24 60 42 74T70 100" fill="none" stroke="#C79A5B" stroke-width="2.400"/><path d="M0 56Q22 64 39 77T64 100" fill="none" stroke="#fff" stroke-width=".6" opacity=".4"/>${house(26, 34, 14, 12, 11)}${house(76, 28, 15, 13, 10)}${house(84, 62, 14, 14, 11)}<path d="M50 0h7v38h-7z" fill="url(#${u}b)"/>${house(54, 48, 16, 15, 14)}<circle cx="17" cy="84" r="1.300" fill="#FFD98A"/><path d="M12 86h11l-2 3h-7z" fill="#2c3f52"/>`,
-    metro: () => `<rect width="100" height="100" fill="#101d3a"/><path d="M0 74H34L62 100H0Z" fill="#16305c"/><g fill="none" stroke-width="8" stroke-linejoin="round"><path d="M-6 34H16L74 92V110" stroke="#13B37E"/><path d="M78 110V62L110 30" stroke="#F0384F"/><path d="M62 110L88 78H110" stroke="#2E7BFF"/><path d="M-6 58H12L30 40H46L70 70H110" stroke="#FF9F1C" stroke-width="10"/></g><g fill="#fff" stroke="#101d3a" stroke-width="2.200"><circle cx="38" cy="40" r="7.500"/><circle cx="60" cy="57.500" r="4.600"/><circle cx="83" cy="70" r="4.600"/></g><circle cx="38" cy="40" r="3.400" fill="#101d3a"/>`,
+    metro: (u) => `<rect width="100" height="100" fill="#101d3a"/><g transform="translate(0 ${u === 'hero' ? -9 : 0})"><path d="M0 74H34L62 110H0Z" fill="#16305c"/><g fill="none" stroke-width="8" stroke-linejoin="round"><path d="M-6 34H16L74 92V110" stroke="#13B37E"/><path d="M78 110V62L110 30" stroke="#F0384F"/><path d="M62 110L88 78H110" stroke="#2E7BFF"/><path d="M-6 58H12L30 40H46L70 70H110" stroke="#FF9F1C" stroke-width="10"/></g><g fill="#fff" stroke="#101d3a" stroke-width="2.200"><circle cx="38" cy="40" r="7.500"/><circle cx="60" cy="57.500" r="4.600"/><circle cx="83" cy="70" r="4.600"/></g><circle cx="38" cy="40" r="3.400" fill="#101d3a"/></g>`,
     neon: (u) => `<defs>${grad(`${u}a`, [[0, '#1d0d33'], [0.62, '#0b0716'], [1, '#150a28']])}${grad(`${u}b`, [[0, '#FF3D9A', 0.55], [1, '#FF3D9A', 0]])}${grad(`${u}c`, [[0, '#29E6E0', 0.5], [1, '#29E6E0', 0]])}</defs><rect width="100" height="100" fill="url(#${u}a)"/><path d="M0 0h16l22 62H0ZM100 0H84L62 62h38Z" fill="#160b28"/><path d="M36 62h28l24 38H12Z" fill="#0a0613"/><path d="M12 66h13v34H12z" fill="url(#${u}c)"/><path d="M46 66h34v30H46z" fill="url(#${u}b)"/>${glow('M12 13h12v42H12z', '#29E6E0', 1.6)}${glow('M42 12h42v18H42z', '#FF3D9A', 1.8)}${glow('M70 38h9v20h-9z', '#FFB13D', 1.4)}${glow('M34 40h8v14h-8z', '#7CFF6B', 1.2)}<path d="M8 6l-3 9M30 20l-3 9M54 36l-3 9M66 8l-3 9M92 40l-3 9M20 62l-3 9M86 70l-3 9M58 80l-3 9" stroke="#cfe6ff" stroke-width=".7" opacity=".45"/>`,
     bay: (u) => `<defs>${grad(`${u}a`, [[0, '#26235e'], [0.45, '#a2446f'], [0.62, '#ff9b5c'], [0.63, '#33376d'], [1, '#0d1330']])}</defs><rect width="100" height="100" fill="url(#${u}a)"/><circle cx="68" cy="54" r="7" fill="#FFE1A3"/><circle cx="68" cy="54" r="15" fill="#FFC477" opacity=".28"/><path d="M61 66h14M58 71h20M62 76h12M60 82h16M64 88h8" stroke="#FFD08A" stroke-width="1.600" stroke-linecap="round" opacity=".75"/><path d="M0 63c8-9 18-14 27-14 6 0 14 8 22 14Z" fill="#1c1733"/><path d="M22 50l1-8h3l1 8Z" fill="#efe5f0"/><circle cx="24.500" cy="41" r="2" fill="#FFF1B8"/><path d="M24.500 41 0 34v11z" fill="#FFF1B8" opacity=".3"/><path d="M0 92q26-7 50-3t50-2v13H0Z" fill="#070918"/>`,
     rpg: () => `<rect width="100" height="100" fill="#2f1f5c"/><path d="M0 14H100M0 30H100M0 46H100M0 62H100M20 0V14M62 0V14M40 14V30M84 14V30M18 30V46M64 30V46M42 46V62M86 46V62" stroke="#1b1138" stroke-width="2"/><rect y="68" width="100" height="32" fill="#1a1035"/><ellipse cx="50" cy="80" rx="38" ry="8" fill="#7a3cf0" opacity=".5"/><svg x="21" y="16" width="60" height="60" viewBox="0 0 16 16" shape-rendering="crispEdges">${pixel('chest', 16).html.replace(/^<svg[^>]*>|<\/svg>$/g, '')}</svg><path d="M8 88h84v6H8z" fill="#fff"/><path d="M10 90h52v2H10z" fill="#FF3B5C"/>`,
@@ -17590,7 +17780,38 @@ module.exports = function kit() {
   const slug = (file) => String(file || '').replace(/[^a-z0-9]+/gi, '-');
   // Is dark text easier to read on this colour?
   const light = (hex) => { const n = parseInt(String(hex).slice(1), 16); return 0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255) > 145; };
-  return { h, raw, esc, show, ic, clock, wd, md, left, rel, clamp, ratio, slug, light, p2 };
+  // From x to `to`, starting at v points per second. → stop(), with the speed it has right now in .speed, so
+  // that whatever takes over can go on from there. Critically damped unless a flick started it.
+  function springs(win, calm) {
+    const still = () => Object.assign(() => {}, { speed: 0 });
+    function spring(x, to, v, set, done, o = {}) {
+      if (calm || !win.requestAnimationFrame) { set(to); if (done) done(); return still(); }
+      const w = (2 * Math.PI) / (o.response || 0.38);
+      const z = o.damping || 1;
+      const d0 = x - to;
+      const wd = w * Math.sqrt(Math.max(0, 1 - z * z));
+      const from = win.performance.now();
+      let id = 0;
+      let was = [0, d0];
+      const stop = () => win.cancelAnimationFrame(id);
+      stop.speed = v;
+      const step = (t) => {
+        const s = Math.max(0, (t - from) / 1000);
+        const e = Math.exp(-z * w * s);
+        const d = z < 1 ? e * (d0 * Math.cos(wd * s) + ((v + z * w * d0) / wd) * Math.sin(wd * s)) : e * (d0 + (v + w * d0) * s);
+        if (s > was[0]) stop.speed = (d - was[1]) / (s - was[0]);
+        was = [s, d];
+        if (s > 0.12 && Math.abs(d) < 0.5 && e < 0.02) { stop.speed = 0; set(to); if (done) done(); return; }
+        set(to + d);
+        id = win.requestAnimationFrame(step);
+      };
+      id = win.requestAnimationFrame(step);
+      return stop;
+    }
+    return { spring, still };
+  }
+
+  return { h, raw, esc, show, ic, clock, wd, md, left, rel, clamp, ratio, slug, light, p2, springs };
 };
 }, {}],
 
@@ -17633,10 +17854,17 @@ const toneOf = (color) => (['red', 'orange', 'blue', 'gray'].includes(color) ? c
 // ---------------------------------------------------------------- today's style and its picture
 
 // How a style's picture sits behind the big card: turn = upside down (the star of 星球軌道 goes to the
-// top right), pixel = keep hard edges, y / zoom = which part is shown, fit = smaller, so that the lettering in
-// the festival pictures stays above the big number.
+// top right), pixel = keep hard edges, x = which part of it across (%), up = moved up by so many points,
+// fit = smaller, so that the lettering in the festival pictures stays above the big number.
 const FEST = { fit: true };
-const SET = { orbit: { turn: true }, rpg: { pixel: true, y: 60 }, neon: { zoom: 2.7, y: 100 }, xmas: FEST, fire: FEST, spring: FEST, school: FEST };
+const SET = { orbit: { turn: true }, rpg: { pixel: true, x: 100, up: 56 }, xmas: FEST, fire: FEST, spring: FEST, school: FEST };
+// 雨夜霓虹: so large that the one with the umbrella walks on the right, between the title and the number.
+// Two are mirrored, or their signs, empty here, would hang behind the title.
+const WALK = {
+  'neon-alley-1.jpg': { tall: 1000, left: -150, up: 517 },
+  'neon-harbour-1.jpg': { tall: 1000, left: -205, up: 520, flip: true },
+  'neon-roof-1.jpg': { tall: 1000, left: -209, up: 545, flip: true },
+};
 
 // The variant counter isn't passed on by main.js, but rotation.js tells which tap gives this style.
 function dayOf(name, ctx) {
@@ -17652,7 +17880,7 @@ function artOf(name, ctx) {
   const files = safe(() => neededArt(ctx, { name, day: dayOf(name, ctx) }, 'main', { done: {} })) || [];
   const back = files.find((f) => /-(?:bg|sky)-/.test(f)) || files.find((f) => /\.jpg$/.test(f)) || null;
   const front = name === 'play' ? files.find((f) => f !== back && /\.jpg$/.test(f)) : name === 'rpg' ? files.find((f) => f !== back && /\.png$/.test(f)) : null;
-  return { back, front: front || null, ...(SET[name] || {}) };
+  return { back, front: front || null, ...(SET[name] || {}), ...(WALK[back] || {}) };
 }
 
 function styleModel(ctx, x) {
@@ -17958,7 +18186,6 @@ function weatherModel(ctx) {
   const a = ctx.airNow;
   const s = ctx.sun;
   const t = w.tomorrow;
-  const plan = w.notification;
   return {
     ok: w.ok, error: w.error ? String(w.error) : null, place: ctx.place && ctx.place.name ? ctx.place.name : '西子灣', here: !!(ctx.place && ctx.place.name),
     updated: w.fetchedAt ? `${T.dateKey(w.fetchedAt) === ctx.today ? '' : `${T.md(T.dateKey(w.fetchedAt))} `}${T.hm(w.fetchedAt)} 更新` : '', stale: !!w.stale,
@@ -17968,7 +18195,7 @@ function weatherModel(ctx) {
     sun: s ? { rise: T.hm(s.sunrise), set: T.hm(s.sunset), up: s.isUp, from: ms(s.sunrise), to: ms(s.sunset), next: s.next === 'sunset' ? '日落' : '日出', nextAt: ms(s.nextAt), cloud: s.cloud } : null,
     sunset: safe(() => sunsetModel(ctx)),
     days: safe(() => w.wx.days.filter((d) => d.key >= ctx.today).map((d) => ({ d: W.daySummary(w.wx, d.key), key: d.key })).filter(({ d }) => span(d)).slice(0, 6).map(({ d, key }) => ({ name: key === ctx.today ? '今天' : key === ctx.tomorrow ? '明天' : `週${T.weekdayName(key)}`, ...span(d), icon: d.symbol, pop: Math.round(d.popMax || 0) }))) || [],
-    plan: plan ? (plan.action === 'schedule' ? `${plan.dayWord} 07:30 會提醒你帶傘` : '明早不用帶傘，不會提醒') : null,
+    plan: W.umbrellaNote(w.notification),
   };
 }
 
@@ -17994,7 +18221,7 @@ function activityModel(ctx) {
     ok: !!a.feed, url: isWeb(a.booking), opening: o ? { name: o.name, at: ms(o.openAt), when: `${T.mdw(T.dateKey(o.openAt))}${T.hm(o.openAt)}`, slot: `${T.mdw(o.dateKey)}${o.start}` } : null,
     list: (a.upcoming || []).slice(0, 60).map((s) => {
       const opened = !s.openAt || s.openAt <= ctx.now;
-      return { name: s.name, no: !!s.declined, md: T.md(s.dateKey), wd: T.weekdayName(s.dateKey), time: `${s.start}${s.end ? `–${s.end}` : ''}`, place: s.location || '', clash: s.conflict || null, spots: opened ? A.spotsText(s) || null : null, full: s.avail === 0, few: s.avail != null && s.avail > 0 && s.avail <= 3, opens: opened ? null : `${T.mdw(T.dateKey(s.openAt))}${T.hm(s.openAt)} 開放預約` };
+      return { name: s.name, no: !!s.declined, key: s.dateKey, day: s.dateKey === ctx.today ? '今天' : s.dateKey === ctx.tomorrow ? '明天' : null, md: T.md(s.dateKey), wd: T.weekdayName(s.dateKey), start: s.start, end: s.end || '', place: s.location || '', clash: s.conflict || null, spots: opened ? A.spotsText(s) || null : null, full: s.avail === 0, few: s.avail != null && s.avail > 0 && s.avail <= 3, opens: opened ? null : `${T.mdw(T.dateKey(s.openAt))}${T.hm(s.openAt)} 開放預約` };
     }),
   };
 }
@@ -18008,7 +18235,7 @@ function bikeModel(live, now) {
     error: live && live.error ? String(live.error) : null, updated: at ? `${T.hm(at)} 更新` : '',
     list: list.slice().sort((a, b) => Number(!!b.favorite) - Number(!!a.favorite)).map((s) => {
       const upd = F.stationUpdatedAt(s, live);
-      return { name: F.shortStationName(s.name), star: !!s.favorite, bikes: num(s.bikes), docks: num(s.docks), total: num(s.total), stale: F.isStationStale(s, live, now), closed: s.status != null && s.status !== 1, time: upd ? T.hm(upd) : '' };
+      return { name: F.shortStationName(s.name), star: !!s.favorite, bikes: num(s.bikes), docks: num(s.docks), total: num(s.total), stale: F.isStationStale(s, live, now), closed: s.status != null && s.status !== 1, time: upd && !(at && T.hm(upd) === T.hm(at)) ? `${T.hm(upd)} 的資料` : '' }; // the page says when, once
     }),
   };
 }
@@ -18030,7 +18257,7 @@ function toolsModel(ctx, settings) {
 
 const SWITCHES = [
   ['leave', '該出門了', '每天第一堂或考試，算好走路時間'], ['sunset', '夕陽', '70 分以上，日落前 40 分鐘'], ['close', '收盤小卡', '收盤後第一次更新時傳一則'],
-  ['word', '天氣一句話', '前一晚 20:30，明天特別不一樣才傳'], ['select', '選課提醒', '開始前 10 分鐘、截止前 1 小時'],
+  ['word', '天氣一句話', '前一晚 20:30，會變天才說'], ['select', '選課、搶票、繳費', '開始前 10 分鐘，快截止時再一次'],
 ];
 
 function statusOf(ctx, last) {
@@ -18177,8 +18404,8 @@ module.exports = function views(K, D) {
     const a = m.style.art || {};
     const g = m.main.glance;
     const big = String(d.big || '');
-    const at = `${a.zoom ? `background-size:auto ${a.zoom * 100}%;` : ''}${a.y != null ? `background-position:50% ${a.y}%;` : ''}`;
-    return h`<div class="hero"><div class="art${a.turn ? ' turn' : ''}${m.style.look === 'wave' ? ' wave' : ''}" data-art>${/^(?:wave|metro|night)$/.test(m.style.look) ? D.scene(m.style.look, 'hero', big) : h`<div class="soft">${D.scene(m.style.look, 'hero', big)}</div>`}${picture(a.back, `pic${a.pixel ? ' px' : ''}${a.fit ? ' fit' : ''}`, at)}</div>${m.leave || m.ticket ? '' : picture(a.front, `front f-${m.style.look}${a.pixel ? ' px' : ''}`)}<div class="scrim"></div>
+    const at = a.tall ? `background-size:auto ${a.tall}px;background-position:${a.flip ? 'right' : 'left'} ${a.left}px top calc(var(--sat) - ${a.up}px);` : a.x != null ? `background-position:${a.x}% ${-(a.up || 0)}px;` : '';
+    return h`<div class="hero"><div class="art${a.turn ? ' turn' : ''}${m.style.look === 'wave' ? ' wave' : ''}" data-art>${/^(?:wave|metro|night)$/.test(m.style.look) ? D.scene(m.style.look, 'hero', big) : h`<div class="soft">${D.scene(m.style.look, 'hero', big)}</div>`}${picture(a.back, `pic${a.pixel ? ' px' : ''}${a.fit ? ' fit' : ''}${a.flip ? ' flip' : ''}`, at)}</div>${m.leave || m.ticket ? '' : picture(a.front, `front f-${m.style.look}${a.pixel ? ' px' : ''}`)}<div class="scrim${m.style.look === 'neon' ? ' dusk' : ''}"></div>
 <div class="lt"><p>${m.main.line}${g ? h`<span class="gl">${D.wx(g.icon, 19)}${g.temp}${g.text ? ` ${g.text}` : ''}</span>` : ''}</p><h1>重點</h1></div>${m.leave ? leaveCard(m.leave) : ''}${m.ticket ? ticketCard(m.ticket) : ''}
 <div class="hb t-${d.tone === 'sec' ? 'blue' : d.tone}" data-a="hero" role="button" style="${done ? 'opacity:.45' : ''}"><span class="tag">${ic(d.icon, 17)}${d.label}</span><div class="big${/[\u3400-\u9fff]/.test(big) ? ' cjk' : ''}">${big}${d.unit ? h`<em>${d.unit}</em>` : ''}</div><h2>${d.title}</h2>${d.place || d.when ? h`<p>${join([d.at || !d.when ? null : d.when, d.place, d.note])}</p>` : ''}${d.at || d.bar || d.p ? h`<div class="cd">${d.at ? h`${count(d.at)}<span>${d.verb}</span>` : d.bar ? h`<span style="margin:0">${d.bar}</span>` : ''}${bar(d.p, d.at && d.from ? [d.from, d.at] : null)}</div>` : ''}${d.tick ? h`<button class="okb" data-a="tick" data-id="${d.id}" data-name="${d.title}" aria-label="完成">${ic('check', 26)}</button>` : ''}</div></div>`;
   }
@@ -18348,9 +18575,9 @@ module.exports = function views(K, D) {
     const next = a.list.find((x) => !x.clash && !x.full && !x.no);
     const study = t.study || {};
     const g = t.game || {};
-    const lines = [...(n.due || []).slice(0, 2).map((x) => [x.md, `${x.title} 截止`]), ...(n.list || []).filter((x) => x.fresh).map((x) => ['新的', x.title, true])].slice(0, 3);
+    const lines = [...(n.due || []).slice(0, 2).map((x) => [x.md, `${x.title} 截止`]), ...(n.list || []).filter((x) => x.fresh).map((x) => [null, x.title])].slice(0, 3);
     const top = Math.max(30, ...(study.week || []).map((d) => d.min));
-    return [title('更多', '', '#7d7aff'), ['cards', h`<div class="mo"><button class="wide" data-a="page" data-to="notices"><span class="top">${box('mega', RED)}${n.fresh ? h`<span class="n">${n.fresh}</span>` : ''}</span><h3>公告</h3>${lines.length ? lines.map(([k, t, f]) => h`<span class="ln"><b class="${f ? 'f' : ''}">${k}</b><span>${t}</span></span>`) : h`<p>${n.text || '沒有新的，也沒有快截止的'}</p>`}</button>
+    return [title('更多', '', '#7d7aff'), ['cards', h`<div class="mo"><button class="wide" data-a="page" data-to="notices"><span class="top">${box('mega', RED)}${n.fresh ? h`<span class="n">${n.fresh}</span>` : ''}</span><h3>公告</h3>${lines.length ? lines.map(([k, t]) => h`<span class="ln">${k ? h`<b>${k}</b>` : h`<i></i>`}<span>${t}</span></span>`) : h`<p>${n.text || '沒有新的，也沒有快截止的'}</p>`}</button>
 <button data-a="page" data-to="acts">${box('people', BLUE)}<h3>活動</h3><p>${next ? `${next.md}（${next.wd}）${next.name}` : a.ok ? '這兩週沒有場次' : '暫時抓不到'}</p></button><button data-a="page" data-to="bikes">${box('bike', GREEN)}<h3>單車</h3><p>打開看即時車數</p></button>
 <button class="wide" data-a="page" data-to="tools"><span class="top">${box('timer', ORANGE)}${study.on ? h`<span class="num" style="font-size:24px;font-weight:700" data-t="${study.to}">0:00</span>` : h`<span class="mini">${(study.week || []).map((d) => h`<i class="${d.today ? 'on' : ''}" style="height:${Math.round((d.min / top) * 40)}px"></i>`)}</span>`}</span><h3>工具</h3><p>${join([study.today ? `今天讀了 ${study.today} 分` : '讀書計時', '今晚吃什麼', `打王記分 Lv.${g.level || 1}`])}</p></button><button class="wide low" data-a="page" data-to="settings">${box('gear', GRAY)}<span class="ti"><h3>設定</h3><p>${m.style.name ? `今天的風格：${m.style.name}` : '風格、通知、走路時間'}</p></span>${ic('right', 20)}</button></div>`]];
   }
@@ -18360,14 +18587,19 @@ module.exports = function views(K, D) {
     if (!n || !n.ok) return [title('公告'), ['sorry', sorry('mega', (n && n.text) || '公告暫時抓不到', '', again)]];
     const q = String(s.q || '').trim().toLowerCase();
     const hit = (x) => !q || `${x.full} ${x.from}`.toLowerCase().includes(q);
-    const line = (x) => h`<button class="dl pl nt" data-a="open" data-url="${x.url || ''}">${x.fresh ? h`<i class="dotn"></i>` : h`<i class="o"></i>`}<span class="ti"><b>${x.title}</b><small>${join([x.from, x.date])}</small></span>${x.due ? h`<span class="x">${x.due} 截止</span>` : x.fresh ? h`<span class="x new">新的</span>` : ''}</button>`;
+    const line = (x) => h`<button class="dl pl nt" data-a="open" data-url="${x.url || ''}"><span class="ti"><b>${x.title}</b><small>${q && x.fresh ? h`<em>新的</em>・` : ''}${join([x.from, x.date])}</small></span>${x.due ? h`<span class="x">${x.due} 截止</span>` : ''}</button>`;
     const due = n.due.filter(hit);
     const list = n.list.filter(hit);
     const hidden = n.hidden.filter(hit);
     const out = [title('公告', join([n.checked])), ['find', h`<label class="find">${ic('search', 20)}<input id="q" type="search" enterkeyhint="search" autocomplete="off" autocorrect="off" placeholder="找公告" aria-label="找公告"></label>`]];
     if (n.errors.length && !q) out.push(['errors', h`<p class="note">${n.errors.join('；')}</p>`]);
     if (due.length) out.push(['due', h`${head('快截止')}<div class="card flat">${due.map((x) => h`<button class="dl nt" data-a="open" data-url="${x.url || ''}"><span class="db${x.hot ? ' hot' : ''}"><b>${x.md}</b><small>${x.wd}</small></span><span class="ti"><b>${x.title}</b><small>${x.from}</small></span><span class="x${x.hot ? ' hot' : ''}">${x.left}</span></button>`)}</div>`]);
-    out.push(['list', list.length ? h`${head(q ? '找到的公告' : '全部', `${list.length} 則`)}<div class="card flat">${list.slice(0, s.all ? 200 : 40).map(line)}${list.length > 40 && !s.all ? h`<button class="li blue no" data-a="all"><span class="ti"><b>再看 ${list.length - 40} 則</b></span></button>` : ''}</div>` : sorry('search', q ? '找不到這個詞' : '目前沒有公告')]);
+    // New ones have a heading of their own, so that nothing has to be said on every line.
+    const fresh = q ? [] : list.filter((x) => x.fresh);
+    const rest = q ? list : list.filter((x) => !x.fresh);
+    if (fresh.length) out.push(['fresh', h`${head('新的', `${fresh.length} 則`)}<div class="card flat">${fresh.map(line)}</div>`]);
+    if (rest.length) out.push(['list', h`${head(q ? '找到的公告' : fresh.length || due.length ? '其他' : '全部', `${rest.length} 則`)}<div class="card flat">${rest.slice(0, s.all ? 200 : 40).map(line)}${rest.length > 40 && !s.all ? h`<button class="li blue no" data-a="all"><span class="ti"><b>再看 ${rest.length - 40} 則</b></span></button>` : ''}</div>`]);
+    else if (!fresh.length) out.push(['list', sorry('search', q ? '找不到這個詞' : '目前沒有公告')]);
     if (hidden.length) out.push(['hidden', h`${head('收起來的', `${hidden.length} 則`, h`<button data-a="hidden">${s.hidden || q ? '收合' : '展開'}</button>`)}${s.hidden || q ? h`<div class="card flat">${hidden.map(line)}</div>` : h`<p class="note" style="margin-top:0">碩博士班、替代役、徵才這類，不通知也不放在小工具上。</p>`}`]);
     return out;
   }
@@ -18377,7 +18609,18 @@ module.exports = function views(K, D) {
     if (!a || !a.ok) return [title('活動'), ['sorry', sorry('people', '活動暫時抓不到', '', again)]];
     const out = [title('活動', 'EEARS，接下來 14 天')];
     if (a.opening) out.push(['opening', h`<button class="card um" style="width:calc(100% - 32px);background:linear-gradient(150deg,#7a4a00,#3a2300)" data-a="open" data-url="${a.url || ''}">${badge('bell', 'orange', 24)}<div><b>${a.opening.when} 開放預約</b><small>${a.opening.name}，${a.opening.slot}</small></div></button>`]);
-    out.push(['list', a.list.length ? h`<div class="card flat">${a.list.map((x) => dateRow({ md: x.md, wd: x.wd, title: x.name }, x.spots ? h`<span class="x${x.few ? ' hot' : ''}">${x.spots}</span>` : '', h`${join([x.time, x.place])}${x.no || x.clash || x.opens ? h`<br><span${raw(x.no || x.clash ? '' : ' style="color:#ffb340"')}>${x.no ? '這次不去' : x.clash ? `跟「${x.clash}」衝堂` : x.opens}</span>` : ''}`, a.url ? `data-a="open" data-url="${K.esc(a.url)}"${x.clash || x.full || x.no ? ' style="opacity:.5"' : ''}` : ''))}</div>` : sorry('leaf', '這兩週沒有場次')]);
+    // One card a day, times on the left. The bar says it at a glance: green = open now, orange = not yet, grey = no.
+    const slot = (x) => {
+      const off = x.clash || x.full || x.no;
+      const say = x.no ? '這次不去' : x.clash ? `跟「${x.clash}」衝堂` : x.opens;
+      return h`<${raw(a.url ? `button data-a="open" data-url="${K.esc(a.url)}"` : 'div')} class="dl so${off ? ' off' : ''}" style="--c:${off ? '#8e8e93' : x.opens ? '#ff9f0a' : '#30d158'}"><span class="tm"><b>${x.start}</b><small>${x.end}</small></span><i></i><span class="ti"><b>${x.name}</b><small>${x.place}</small>${say ? h`<small class="s">${say}</small>` : ''}</span>${x.spots ? h`<span class="x${x.few ? ' hot' : ''}">${x.spots}</span>` : ''}</${raw(a.url ? 'button' : 'div')}>`;
+    };
+    for (const k of new Set(a.list.map((x) => x.key))) {
+      const l = a.list.filter((x) => x.key === k);
+      const date = `${l[0].md}（${l[0].wd}）`;
+      out.push([`d-${k}`, h`${head(l[0].day || date, l[0].day ? date : '')}<div class="card flat">${l.map(slot)}</div>`]);
+    }
+    if (!a.list.length) out.push(['none', sorry('leaf', '這兩週沒有場次')]);
     out.push(['note', h`<p class="note">點一下打開預約網站。跟上課衝堂或額滿的會變淡。</p>`]);
     return out;
   }
@@ -18388,7 +18631,7 @@ module.exports = function views(K, D) {
     if (!b) return [...out, ['wait', sorry('bike', s.busy.bikes ? '抓資料中' : '還沒有資料', '全台資料約 6 MB，用行動網路會慢一點')]];
     if (b.error) out.push(['error', h`<p class="note" style="margin-bottom:10px">抓不到最新的：${b.error}</p>`]);
     out.push(['list', b.list.length ? h`<div class="card flat">${b.list.map((x) => h`<div class="bi${x.stale || x.closed ? ' old' : x.bikes != null && x.bikes <= 2 ? ' low' : ''}"><div class="n">${x.bikes == null ? '—' : x.bikes}<small>可借</small></div><div><b>${x.star ? h`<u>★</u>` : ''}${x.name}</b>${x.total ? bar((x.bikes || 0) / x.total) : ''}</div><small>${x.closed ? '暫停' : x.docks == null ? '' : `可還 ${x.docks}`}${x.time ? h`<br>${x.time}` : ''}</small></div>`)}</div>` : sorry('bike', '沒有站點資料')]);
-    out.push(['again', h`<div style="padding:4px 16px 0"><button class="btn" data-a="bikes" ${s.busy.bikes ? raw('disabled') : ''}>${ic('refresh', 19)}重新抓</button></div>`]);
+    out.push(['again', h`<div class="btns" style="margin:14px 16px 0"><button class="btn" data-a="bikes" ${s.busy.bikes ? raw('disabled') : ''}>${ic('refresh', 19)}${s.busy.bikes ? '正在抓' : '重新抓'}</button></div>`]);
     return out;
   }
 
@@ -18429,7 +18672,7 @@ module.exports = function views(K, D) {
     if (!d) return [title('設定'), ['sorry', sorry('gear', '設定暫時畫不出來', '', again)]];
     const flag = (k) => (k in s.sw ? s.sw[k] : d.flags[k]);
     const on = (k, v) => (k in s.sw ? s.sw[k] : v);
-    const thumb = (x) => h`<button data-a="preview" data-id="${x.id}" class="${x.id === st.id ? 'on' : ''}" aria-label="預覽${x.name}"><span>${D.scene(x.id, `t-${x.id}`, '09:10')}</span>${x.name}</button>`;
+    const thumb = (act, say) => (x) => h`<button data-a="${act}" data-id="${x.id}" class="${x.id === (s.wear || st.id) ? 'on' : ''}" aria-label="${say}${x.name}"><span>${D.scene(x.id, `t-${x.id}`, '09:10')}</span>${x.name}</button>`;
     const min = (b) => (b.id in s.walk ? s.walk[b.id] : b.min);
     const step = (b) => h`<div class="li no"><span class="ti"><b>${b.name}</b><small>${b.code}</small></span><span class="sp"><button data-a="step" data-id="${b.id}" data-n="-1" aria-label="${b.name}少一分鐘">${ic('minus', 18)}</button><b>${min(b)} 分</b><button data-a="step" data-id="${b.id}" data-n="1" aria-label="${b.name}多一分鐘">${ic('plus', 18)}</button></span></div>`;
     const mine = d.walk.filter((b) => b.mine);
@@ -18437,8 +18680,9 @@ module.exports = function views(K, D) {
     const dorm = d.dorm ? Math.max(0, d.dorm.list.findIndex((x) => x.id === (s.dorm || d.dorm.id))) : 0;
     const icons = { leave: ['walk', ORANGE], sunset: ['sunset', 'linear-gradient(#ff9a5a,#d8456f)'], close: ['chart', RED], word: ['cloudsun', BLUE], select: ['book', GREEN] };
     return [title('設定'),
-      ['style', h`${head('今天的風格', join([st.name, { 考試: '因為要考試', 下雨: '因為下雨', 節日: '因為是節日' }[st.reason]]))}<div class="card"><div class="sg">${st.list.map(thumb)}</div><div class="btns"><button class="btn" data-a="style">${ic('brush', 19)}換下一套</button></div></div>`],
-      ['special', h`${head('特別版', '點一下看大圖')}<div class="card"><div class="sg">${st.extra.map(thumb)}</div><div class="btns"><button class="btn" data-a="preview" data-id="medium">中尺寸</button><button class="btn" data-a="preview" data-id="small">小尺寸</button></div></div><div class="card flat">${toggle('data-a="sw" data-k="autoStyle"', on('autoStyle', d.auto), '風格跟著天氣或考試換', '下雨、考試前、節日會先換成那一套', si('brush', VIOLET))}${toggle('data-a="sw" data-k="ticket"', on('ticket', d.ticket), '高鐵車票畫面', '開車前一天換成車票', si('tram', ORANGE))}</div>`],
+      ['style', h`${head('今天的風格', s.wear ? '正在換…' : join([`${st.name || ''}${{ 考試: '（因為要考試）', 下雨: '（因為下雨）', 節日: '（因為是節日）' }[st.reason] || ''}`, '點一下就換']))}<div class="card"><div class="sg">${st.list.map(thumb('wear', '換成'))}</div></div>`],
+      ['special', h`${head('特別版', '點一下看大圖')}<div class="card"><div class="sg">${st.extra.map(thumb('preview', '看'))}</div></div><div class="card flat">${toggle('data-a="sw" data-k="autoStyle"', on('autoStyle', d.auto), '風格跟著天氣或考試換', '下雨、考前和節日自動換', si('brush', VIOLET))}${toggle('data-a="sw" data-k="ticket"', on('ticket', d.ticket), '高鐵車票畫面', '開車前一天換成車票', si('tram', ORANGE))}</div>`],
+      ['look', h`${head('小工具現在的樣子')}<div class="card"><div class="btns" style="margin-top:0">${[['large', '大'], ['medium', '中'], ['small', '小']].map(([id, t]) => h`<button class="btn" data-a="preview" data-id="${id}" aria-label="看${t}尺寸">${t}</button>`)}</div></div>`],
       ['notify', h`${head('通知')}<div class="card flat">${d.muted ? h`<div class="li"><span class="g" style="--gc:${RED}">${ic('warn', 20)}</span><span class="ti"><b>通知沒有打開</b><small>到 iPhone 設定 → Scriptable → 通知，打開才收得到</small></span></div>` : ''}${d.switches.map((x) => toggle(`data-a="sw" data-k="${x.key}"`, on(x.key, x.on), x.name, x.sub, si(...(icons[x.key] || ['bell', GRAY]))))}</div>`],
       ['walk', h`${head('走路時間')}<div class="card">${d.dorm ? seg(d.dorm.list.length, dorm, d.dorm.list.map((x, i) => h`<button class="${i === dorm ? 'on' : ''}" data-a="dorm" data-id="${x.id}">${x.name}</button>`)) : ''}<div style="margin:8px -16px -14px">${mine.map(step)}${s.moreWalk ? rest.map(step) : ''}${rest.length ? link('data-a="walks"', s.moreWalk ? '收合' : `其他 ${rest.length} 棟`) : ''}</div></div>`],
       ['phone', h`${head('小工具和 App')}<div class="card flat">${toggle('data-a="flag" data-k="remindersOn"', flag('remindersOn'), 'iPhone 提醒事項', '到期的會出現在「重點」，按圓圈就完成', si('tick', BLUE))}${toggle('data-a="flag" data-k="locationOn"', flag('locationOn'), '放假時天氣跟著我走', '寒暑假才用大概位置查天氣', si('loc', GREEN))}${toggle('data-a="flag" data-k="tapOpensApp"', flag('tapOpensApp'), '小工具按鈕改成打開 App', '按了沒反應時再打開', si('phone', GRAY))}${toggle('data-a="flag" data-k="classicLarge"', flag('classicLarge'), '大尺寸改回原本的版面', '不想每天換風格的時候', si('grid', GRAY))}${toggle('data-a="flag" data-k="classicApp"', flag('classicApp'), 'App 改回舊的清單', '下次打開 App 時生效', si('doc', GRAY))}</div>`],

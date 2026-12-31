@@ -80,8 +80,8 @@ test('during an exam the hero counts down to its end', () => {
 
 test('the long break says how much holiday is left, not how soon school starts, until its last week', () => {
   const said = (now, events = []) => { const h = focus(now, events).hero; return [h.label, h.big + h.unit, h.name, h.when, h.progressLabel]; };
-  assert.deepEqual(said('2027-01-02 10:00'), ['寒假還有', '51天', '今天沒事', '放到 2/21（日）', '才剛開始']);
-  assert.equal(said('2027-01-02 19:00')[2], '明天也沒事');
+  assert.deepEqual(said('2027-01-02 10:00'), ['寒假還有', '51天', '好好放空', '放到 2/21（日）', '才剛開始']);
+  assert.equal(said('2027-01-02 19:00')[2], '明天睡到自然醒');
   assert.deepEqual(['2026-12-28', '2027-01-15', '2027-01-22', '2027-01-26', '2027-02-03', '2027-02-08', '2027-02-09'].map((d) => said(`${d} 10:00`)[4]), ['開始放假了', '還早得很', '快放一半了', '放一半了', '過一半了', '剩兩個禮拜', '剩不到兩個禮拜']);
   assert.deepEqual(said('2027-02-16 20:00').slice(0, 4), ['寒假最後一週', '6天', '開學', '2/22（一）']);
   assert.deepEqual(said('2027-02-21 10:00').slice(0, 4), ['寒假最後一天', '明天', '開學', '2/22（一）']);
@@ -185,7 +185,7 @@ test('term progress and key dates come from semester.json', () => {
   assert.equal(termProgress('2026-12-23', sem).text, '期末考週');
   assert.equal(termProgress('2026-12-28', sem), null);
   assert.equal(termProgress('2026-09-01', sem), null);
-  assert.deepEqual(keyDates('2027-01-30', sem).map((d) => d.name), ['初選', '開學']);
+  assert.deepEqual(keyDates('2027-01-30', sem).map((d) => d.name), ['初選', '除夕', '開學']);
   assert.equal(dayInfo('2027-02-22', sem).classDay, false);
 });
 
@@ -211,7 +211,7 @@ test('該出門了 takes the place of the 10-minute reminder for the first class
 });
 
 test('course selection: ten minutes before it opens and an hour before it closes, with the link', () => {
-  const plan = reminderPlan(ctxAt('2027-01-20 10:00', [])).map((n) => [T.mdw(T.dateKey(n.at)), T.hm(n.at), n.title, n.url]);
+  const plan = reminderPlan(ctxAt('2027-01-20 10:00', [])).filter((n) => /selcrs/.test(n.url)).map((n) => [T.mdw(T.dateKey(n.at)), T.hm(n.at), n.title, n.url]);
   assert.deepEqual(plan.slice(0, 2), [['1/29（五）', '08:50', '10 分鐘後開始選課：初選一', 'https://selcrs.nsysu.edu.tw/'], ['2/1（一）', '16:00', '初選一 1 小時後截止', 'https://selcrs.nsysu.edu.tw/']]);
   assert.equal(plan.length, 8);
   assert.deepEqual(plan[7].slice(0, 3), ['2/26（五）', '21:00', '加退選二 1 小時後截止']);

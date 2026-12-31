@@ -2,7 +2,8 @@
 // Builds a renderer-independent layout model for each mode and widget size.
 // The Scriptable renderer (render-widget.js) and the text preview (render-text.js) both draw this model.
 //
-// layout  = { family, mode, title, subtitle, symbol, headerRight, sections, glance, footer, refreshAt }
+// layout  = { family, mode, title, subtitle, symbol, headerRight, sections, glance, footer, refreshAt }, or with
+//           `compact` for the medium and small widgets (compact.js)
 // section = { id, title, titleRight: [seg], rows: [row], tone }
 // row     = { icon, iconColor, left: [seg], right: [seg], big, muted, url }
 // seg     = { t: text, c: colour token, b: bold }
@@ -14,6 +15,7 @@ const F = require('./feeds');
 const W = require('./weather');
 const { nextBoundary } = require('./mode');
 const A = require('./activities-view');
+const { compactModel } = require('./compact');
 
 // Space budget in "row units" (one 13 pt row). Medium has no section titles and at most 2 rows per
 // section so that more kinds of information fit.
@@ -213,9 +215,9 @@ function otherDates(ctx, listed) {
   const known = new Set(listed.flatMap((e) => [e.title, e.display]));
   return [f.hero, ...f.items].filter((i) => WORTH.has(i.kind) && i.id !== 'setup:term' && !known.has(i.title) && !known.has(String(i.id).replace(/^cal:|\|.*$/g, '')));
 }
-const dateWhen = (i) => (i.unit === '天' ? `${i.big} 天後` : i.when);
+const dateWhen = (i) => (i.rest ? `還有 ${i.big}${i.unit ? ` ${i.unit}` : ''}` : i.unit === '天' ? `${i.big} 天後` : i.when);
 const dateRow = (i, big) => row({
-  icon: i.icon, iconColor: ['red', 'orange'].includes(i.color) ? i.color : 'secondary', left: [seg(i.title)], big: !!big,
+  icon: i.icon, iconColor: ['red', 'orange'].includes(i.color) ? i.color : 'secondary', left: [seg(i.rest ? i.restName || i.label : i.title)], big: !!big,
   right: [i.color === 'orange' || i.color === 'red' ? pill(dateWhen(i), i.color) : seg(dateWhen(i), 'secondary')],
 });
 
@@ -633,7 +635,8 @@ function accessoryContent(ctx) {
   return { icon: first.icon || ctx.mode.symbol, lines, circular, inline };
 }
 
-function buildLayout(ctx, family = 'large') {
+// plain: the list of old instead of the medium and small widgets' own drawing, in case that one fails.
+function buildLayout(ctx, family = 'large', opts = {}) {
   if (ACCESSORY.has(family)) {
     return { family, mode: ctx.mode.mode, title: ctx.mode.title, symbol: ctx.mode.symbol, accessory: accessoryContent(ctx), sections: [], glance: [], footer: { right: [] }, refreshAt: refreshAt(ctx) };
   }
@@ -656,6 +659,11 @@ function buildLayout(ctx, family = 'large') {
     footer: footerFor(ctx),
     refreshAt: refreshAt(ctx),
   };
+  if (fam !== 'large' && !opts.plain) {
+    try {
+      return { ...layout, compact: compactModel(ctx, fam) };
+    } catch (e) { /* the plain list still says something */ }
+  }
   if (fam === 'small') {
     try {
       layout.glance = glanceItems(ctx);
