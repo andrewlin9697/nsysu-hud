@@ -90,7 +90,7 @@ iPhone（Scriptable 小工具，直接抓）            GitHub Actions（排程�
 
 **H. 手機本機提醒**：每天第一堂課或考試是「該出門了」（走路時間在 `config/campus.json`），其他堂上課前 10 分鐘；選課開始前 10 分鐘、截止前 1 小時；夕陽 70 分以上；明天天氣特別不一樣；收盤數字（不做判斷）；考試前一晚 21:00 和考前 10 分鐘；07:30 帶傘。課表或行事曆改了要換掉舊的提醒。下學期的日期和課表放在 `semester-next.json`、`courses-next.json`，開學日 0 點自動接手；課表還沒設定時不顯示、也不提醒舊課表。
 
-**I. 寒假**（`winterBreakStart` 到 `nextSemesterStart` 前）：開學倒數、當天行程、`semester.json` 的 `keyDates`（選課、高鐵開賣）、所在位置的天氣（只在寒假、使用者允許時，位置取到約 1 公里）。
+**I. 寒假**（`winterBreakStart` 到 `nextSemesterStart` 前）：有安排先講安排，沒有就講假期還剩幾天，最後一週才倒數開學（2026-12-31 使用者要「人性化更多」後改的，規則在 `src/widget/rest.js`）；當天行程、`semester.json` 的 `keyDates`（選課、高鐵開賣）、所在位置的天氣（只在寒假、使用者允許時，位置取到約 1 公里）。
 
 **F. 公告（讀 GitHub Pages 的 JSON）**
 - `config/notices.json` 的 `filter.hide`（碩博士班、替代役、徵才…）收起來不推播、不顯示；標題或內文的截止日存進 `deadline`，小工具加進倒數。

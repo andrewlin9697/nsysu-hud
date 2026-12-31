@@ -6,7 +6,7 @@ const T = require('../lib/time');
 const { createUi } = require('./ui');
 const { addBar } = require('./bar');
 const { styleFor } = require('./rotation');
-const { autoStyle, specialView } = require('./special');
+const { autoStyle, specialView, newYearNight } = require('./special');
 const pages = require('./pages');
 
 const STYLES = {
@@ -42,7 +42,8 @@ function currentStyle(ctx, state, forced) {
   if (s.name === 'classic') return s;
   const fine = (name) => !(state && ((state.badStyles || {})[name] || '') >= ctx.today);
   const day = Math.abs(T.diffDays('2026-12-23', ctx.today)); // another tint every night
-  if (ctx.focus.night && !(state && state.awake === ctx.today) && fine('night')) return { ...s, name: 'night', base: s.name, day };
+  const party = s.first && s.name === 'fire' && newYearNight(ctx.now);
+  if (ctx.focus.night && !party && !(state && state.awake === ctx.today) && fine('night')) return { ...s, name: 'night', base: s.name, day };
   const v = specialView(ctx, state);
   if (v && fine(v.name)) return { ...s, name: v.name, base: s.name, view: v.id, day };
   return s;

@@ -29,7 +29,7 @@ function shortWhen(h) {
   return h.when || h.label;
 }
 
-const SHORT_VERB = { 後上課: '上課', 後下課: '下課', 後開始: '開始', 後結束: '結束', 後開放: '開放', 後到: '到期', 後開車: '開車' };
+const SHORT_VERB = { 後上課: '上課', 後下課: '下課', 後開始: '開始', 後結束: '結束', 後開放: '開放', 後到: '到期', 後開車: '開車', 後開賣: '開賣' };
 
 // → { value 0–1, big, small, target? } for the circular widget.
 function circleContent(ctx, param) {
@@ -55,7 +55,7 @@ function circleContent(ctx, param) {
     return { value: 0, big: '—', small: '沒有考試', name: '下一場考試' };
   }
   if (h.target) return { value: h.progress, target: h.target, big: h.big, small: SHORT_VERB[h.verb] || '', name: h.title };
-  return { value: h.progress, big: h.big, small: h.unit === '天' ? `天${h.kind === 'term' ? '開學' : '後'}` : h.name.slice(0, 4), name: h.title };
+  return { value: h.progress, big: h.big, small: h.unit === '天' ? `天${h.rest ? '假期' : h.kind === 'term' ? '開學' : '後'}` : h.name.slice(0, 4), name: h.rest ? h.label : h.title };
 }
 
 function circular(ui, w, ctx, param) {
@@ -83,7 +83,7 @@ function rectangular(ui, w, ctx) {
   w.setPadding(0, 2, 0, 2);
   const head = ui.row(w, { gap: 4 });
   ui.icon(head, h.icon, 14, c('#FFFFFF'));
-  ui.text(head, h.title, 14.5, c('#FFFFFF'), { weight: 'semibold', scale: 0.7 });
+  ui.text(head, h.rest ? `${h.label} ${h.big} ${h.unit}` : h.title, 14.5, c('#FFFFFF'), { weight: 'semibold', scale: 0.7 });
   ui.fill(head);
   ui.space(w, 1);
   const place = h.place ? ` · ${h.place}` : '';
@@ -103,7 +103,8 @@ function rectangular(ui, w, ctx) {
 function inlineText(ctx) {
   const h = ctx.focus.hero;
   if (h.kind === 'now') return `${h.big} 下課 · ${h.name}`;
-  if (h.kind === 'term') return `${h.name}還有 ${h.big} 天`;
+  if (h.rest) return `${h.label} ${h.big} 天`;
+  if (h.kind === 'term') return h.unit ? `${h.big} 天後${h.name}` : `${h.big}${h.name}`; // "5 天後開學", "明天開學"
   const room = h.kind === 'class' && h.day === '今天' && h.place ? ` ${h.place}` : '';
   return `${shortWhen(h)} ${h.name}${room}`.trim();
 }

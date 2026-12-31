@@ -6,7 +6,7 @@ const T = require('../../lib/time');
 const { createCanvas, estimate, clip } = require('../draw');
 const { formatPrice, formatPct, trendColor, limitText } = require('../stocks');
 const { hueOf } = require('../pages/look');
-const { brief, itemName } = require('./shorten');
+const { brief, itemName, dayOf } = require('./shorten');
 
 // The picture an instrument is drawn on. It sits flush in the tile's upper right corner, so glows can
 // run to the edge while the drawing itself keeps to RIGHT.
@@ -209,8 +209,8 @@ function itemTile(i, ctx, m) {
   if (i.overdue) Object.assign(t, { big: '過期', label: i.note || i.dateText, bigHue: RED });
   else if (i.until === '現在') Object.assign(t, { big: '現在', label: '開始了' });
   else if (i.until) Object.assign(t, { pre: '到', big: i.until.replace(/^到 /, ''), label: '進行中', draw: (cv, c) => calendarDots(cv, c, hue, ctx.today, Math.max(0, T.diffDays(ctx.today, T.dateKey(i.at)))) });
-  else if (near && timed(i.time)) Object.assign(t, { big: i.time, label: i.days ? '明天' : '今天', draw: (cv, c) => clock(cv, c, hue, i.time) });
-  else if (near) Object.assign(t, { big: i.days ? '明天' : '今天' });
+  else if (near && timed(i.time)) Object.assign(t, { big: i.time, label: dayOf(i), draw: (cv, c) => clock(cv, c, hue, i.time) });
+  else if (near) Object.assign(t, { big: dayOf(i) });
   else Object.assign(t, { big: String(i.days), unit: '天後' });
   if (i.tentative) t.pre = near ? '可能' : '約';
   if (!t.draw && !i.overdue) t.draw = (cv, c) => calendarDots(cv, c, hue, ctx.today, i.days);

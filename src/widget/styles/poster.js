@@ -7,7 +7,7 @@
 
 const T = require('../../lib/time');
 const { createCanvas, estimate, clip } = require('../draw');
-const { brief, itemName } = require('./shorten');
+const { brief, itemName, dayOf } = require('./shorten');
 const GLYPHS = require('./poster-digits');
 
 // The user's widget. Others are narrower for their height, so the picture is a little taller than
@@ -259,18 +259,20 @@ function content(f, env) {
   if (place) facts.push(place);
   if (h.placeNote && h.placeNote !== '平常教室') facts.push(h.placeNote);
   const p = split(h.big, h.unit);
-  if (p.kind === 'days') facts.push(h.when);
+  if (h.rest) facts.push(h.when, h.name);
+  else if (p.kind === 'days') facts.push(h.when);
   else if (p.kind === 'date' && h.when !== f.date) facts.push(`${h.day} ${f.date}`.trim(), h.when);
   else if (h.kind === 'class' || h.kind === 'now') facts.push(rest);
   else if (h.kind === 'exam' && p.kind === 'time') facts.push(h.when, md ? T.mdw(T.addDays(ctx.today, h.days)) : null);
-  else facts.push(h.when);
+  else if (h.when !== `${h.day} ${h.big}` || !h.label.startsWith(h.day)) facts.push(h.when); // "今晚 12 點" is over it already
   const type = h.type === '考試' && /考|駕照|測/.test(h.name) ? '' : h.type;
-  const name = aside ? aside[1] : h.name;
+  // The number stands apart from the words here, so "寒假還有" is the headline and not a line above another one.
+  const name = aside ? aside[1] : h.rest ? h.label : h.name;
   // "期末考" and "明天 09:10" already say it all; "後天的考試" is said when the day is the big word.
-  const obvious = (!!type && p.kind !== 'word') || h.kind === 'event' || h.label === '接下來';
+  const obvious = h.rest || (!!type && p.kind !== 'word') || h.kind === 'event' || h.label === '接下來';
   const kicker = obvious && h.verb !== '後結束' ? '' : h.label;
   const told = [kicker, name, ...facts].join('|');
-  const plain = p.kind === 'days' ? `${h.big} ${h.unit}後` : (p.kind === 'word' || p.kind === 'other') && !told.includes(h.big) ? (h.big === '過期' ? '已過期' : h.big) : '';
+  const plain = h.rest ? h.progressLabel : p.kind === 'days' ? `${h.big} ${h.unit}後` : (p.kind === 'word' || p.kind === 'other') && !told.includes(h.big) ? (h.big === '過期' ? '已過期' : h.big) : '';
   return {
     ...p,
     kicker, name, type, place,
@@ -290,7 +292,7 @@ function namesOf(i, courses) {
 }
 
 // First column of the timetable: "23:59", "明天", "5 天", "過期".
-const rowOf = (i) => ({ a: i.overdue ? '過期' : i.until ? i.until : i.days >= 2 ? `${i.tentative ? '約 ' : ''}${i.days} 天` : i.tentative ? `約${i.days ? '明天' : '今天'}` : i.days === 1 ? '明天' : i.time || '今天' });
+const rowOf = (i) => ({ a: i.overdue ? '過期' : i.until ? i.until : i.days >= 2 ? `${i.tentative ? '約 ' : ''}${i.days} 天` : i.tentative ? `約${i.days ? '明天' : '今天'}` : i.days === 1 ? dayOf(i) : i.time || '今天' });
 
 // ---------------------------------------------------------------- blocks of text
 

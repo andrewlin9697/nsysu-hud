@@ -143,8 +143,8 @@ test('treasures stand where the picture has room: in class and on holiday, not b
   const first = await names('2026-10-23T08:20', { loot: [] });
   assert.ok(first.includes('明天打開') && !first.includes('計概期中'));
   assert.ok(!(await names('2026-12-23T19:50')).includes('計概期中')); // a boss
-  assert.ok((await names('2026-12-28T10:00')).includes('普物期中')); // no exam ahead: only treasures
-  const { ctx } = await draw({ at: '2026-12-28T10:00', style: 'rpg', state: scored('2026-12-28T10:00', { loot: [] }) });
+  assert.ok((await names('2027-01-13T10:00')).includes('普物期中')); // no exam ahead: only treasures
+  const { ctx } = await draw({ at: '2027-01-13T10:00', style: 'rpg', state: scored('2027-01-13T10:00', { loot: [] }) });
   assert.deepEqual(rpg.slotsOf(ctx.focus.hero, rpg.stage(ctx.focus.hero, 0), { ctx, now: ctx.now }), []); // nothing to show, no empty row
 });
 

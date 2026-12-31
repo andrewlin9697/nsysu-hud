@@ -52,14 +52,17 @@ function itemName(i, max, courses) {
   return brief(base, max, courses);
 }
 
-// "今天 14:00" / "明天" / "5 天" / "約 5 天" / "可能明天"
+// The day of something close: "今天", "明天", and "今晚" for what starts between midnight and 05:00.
+const dayOf = (i) => (i.days <= 0 ? '今天' : i.tonight ? '今晚' : '明天');
+
+// "今天 14:00" / "明天" / "今晚 00:00" / "5 天" / "約 5 天" / "可能明天"
 function whenShort(i) {
   if (i.until) return i.until;
   if (i.days >= 2) return `${i.tentative ? '約 ' : ''}${i.days} 天`;
-  return `${i.tentative ? '可能' : ''}${i.days === 1 ? '明天' : '今天'}${i.time ? ` ${i.time}` : ''}`;
+  return `${i.tentative ? '可能' : ''}${dayOf(i)}${i.time ? ` ${i.time}` : ''}`;
 }
 
 // Which of `n` looks a style wears this time: env.day counts how often it has come back.
 const variantOf = (env, n) => Math.abs(env.day || 0) % n;
 
-module.exports = { brief, itemName, whenShort, variantOf, em, CJK_RE };
+module.exports = { brief, itemName, dayOf, whenShort, variantOf, em, CJK_RE };

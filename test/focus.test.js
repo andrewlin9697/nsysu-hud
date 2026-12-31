@@ -76,13 +76,35 @@ test('during an exam the hero counts down to its end', () => {
   assert.deepEqual([h.label, h.big, h.verb], ['考試中', '12:00', '後結束']);
 });
 
-test('winter break: days until term, except when something on the calendar is close', () => {
+test('the long break says how much holiday is left, not how soon school starts, until its last week', () => {
+  const said = (now, events = []) => { const h = focus(now, events).hero; return [h.label, h.big + h.unit, h.name, h.when, h.progressLabel]; };
+  assert.deepEqual(said('2027-01-02 10:00'), ['寒假還有', '51天', '今天沒事', '放到 2/21（日）', '才剛開始']);
+  assert.equal(said('2027-01-02 19:00')[2], '明天也沒事');
+  assert.deepEqual(['2026-12-28', '2027-01-15', '2027-01-22', '2027-01-26', '2027-02-03', '2027-02-08', '2027-02-09'].map((d) => said(`${d} 10:00`)[4]), ['開始放假了', '還早得很', '快放一半了', '放一半了', '過一半了', '剩兩個禮拜', '剩不到兩個禮拜']);
+  assert.deepEqual(said('2027-02-16 20:00').slice(0, 4), ['寒假最後一週', '6天', '開學', '2/22（一）']);
+  assert.deepEqual(said('2027-02-21 10:00').slice(0, 4), ['寒假最後一天', '明天', '開學', '2/22（一）']);
+  // The calendar can't be read: nothing is claimed about the day.
+  assert.equal(buildContext(tp('2027-01-02 10:00'), cfg, { calendar: { events: [], error: '讀不到' } }).focus.hero.name, '放假中');
+});
+
+test('in the break whatever is planned comes first: all of today, tomorrow from 18:00, a midnight sale all day', () => {
+  const dentist = { title: '看牙醫', start: '2027-01-08T14:00:00+08:00', end: '2027-01-08T15:00:00+08:00', allDay: false };
+  assert.equal(focus('2027-01-07 12:00', [dentist]).hero.kind, 'term');
+  const eve = focus('2027-01-07 18:30', [dentist]).hero;
+  assert.deepEqual([eve.name, eve.when, eve.label], ['看牙醫', '明天 14:00', '明天行程']);
+  const sale = focus('2027-01-04 09:00', []).hero;
+  assert.deepEqual([sale.label, sale.when, sale.big, sale.verb], ['今晚 12 點', '今晚 00:00', '00:00', '後開賣']);
+  assert.equal(focus('2027-01-03 20:00', []).items.find((i) => /春節車票/.test(i.title)).when, '2 天後');
+  // Something without a time that is due today, but not a whole week away from home.
+  assert.equal(focus('2027-01-08 09:00', [{ title: '回診拿藥', start: '2027-01-08', end: '2027-01-09', allDay: true }]).hero.name, '回診拿藥');
+  assert.equal(focus('2027-01-08 09:00', [{ title: '回家', start: '2027-01-05', end: '2027-01-15', allDay: true }]).hero.kind, 'term');
+});
+
+test('winter break: days left, except when something on the calendar is close', () => {
   const lunch = { title: '跟同學吃飯', start: '2026-12-28T14:00:00+08:00', end: '2026-12-28T16:00:00+08:00', allDay: false };
   const h = focus('2026-12-28 10:00', [lunch]).hero;
-  assert.deepEqual([h.label, h.name, h.big, h.unit, h.when], ['寒假第 1 天', '開學', '56', '天', '2/22（一）']);
-  assert.ok(ids(focus('2026-12-28 10:00', [lunch])).includes('跟同學吃飯'));
-  assert.equal(focus('2026-12-28 12:30', [lunch]).hero.name, '跟同學吃飯');
-  assert.equal(focus('2027-02-21 20:00', []).hero.name, '明天開學');
+  assert.deepEqual([h.label, h.name, h.big], ['今天行程', '跟同學吃飯', '14:00']);
+  assert.deepEqual([h, focus('2026-12-28 16:30', [lunch]).hero].map((x) => x.kind), ['event', 'term']);
   const after = focus('2027-03-04 08:00', []);
   assert.equal(after.hero.title, '新學期課表還沒設定');
 });

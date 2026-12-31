@@ -16,7 +16,9 @@ const nodes = (n, kind, out = []) => { if (n._kind === kind) out.push(n); for (c
 test('the countdown goes to the next 1 January in Taipei', () => {
   assert.equal(newYear(T.parseTime('2026-12-31T19:50')).at.toISOString(), '2026-12-31T16:00:00.000Z');
   assert.equal(newYear(T.parseTime('2026-12-31T23:59')).year, 2027);
-  assert.equal(newYear(T.parseTime('2027-01-01T00:00')).year, 2028);
+  // On the day itself it is here: the same year, and no countdown.
+  assert.deepEqual([newYear(T.parseTime('2027-01-01T00:00')).year, newYear(T.parseTime('2027-01-01T00:00')).here], [2027, true]);
+  assert.equal(newYear(T.parseTime('2027-01-02T00:00')).year, 2028);
 });
 
 test('the zodiac animal follows the year', () => {

@@ -33,5 +33,7 @@ test('inline text is one short sentence', async () => {
   assert.equal(await at('2026-10-23T10:35'), '12:00 下課 · 微積分');
   assert.equal(await at('2026-10-23T08:20'), '09:10 微積分 工EC 2011');
   assert.equal(await at('2026-10-18T20:30'), '明天 09:10 數位系統設計');
-  assert.equal(await at('2026-12-28T10:00'), '開學還有 56 天');
+  assert.equal(await at('2026-12-28T10:00'), '今天 14:00 跟同學吃飯');
+  assert.equal(await at('2027-01-20T10:00'), '寒假還有 33 天');
+  assert.equal(await at('2027-02-19T10:00'), '3 天後開學');
 });

@@ -338,7 +338,7 @@ function render(ui, f, env) {
   const what = ui.row(line, { gap: 5, h: 16 });
   ui.tap(what, open, h.title);
   ui.icon(what, h.icon, 13, c(tint));
-  ui.text(what, h.label, 12.5, c(tint), { weight: 'semibold' });
+  ui.text(what, h.rest ? h.name : h.label, 12.5, c(tint), { weight: 'semibold' }); // the number is far from here: "寒假還有" stands alone as the title
   ui.fill(line);
   const right = ui.row(line, { gap: 4, h: 16 });
   ui.tap(right, { url: env.link('weather') }, '天氣');
@@ -351,7 +351,7 @@ function render(ui, f, env) {
   ui.space(w, 3);
   const title = ui.row(w, { h: 30, pad: [0, IN, 0, IN] });
   ui.tap(title, open, h.title);
-  ui.text(title, h.type ? `${h.name} ${h.type}` : h.name, 24, white(1), { weight: 'bold', scale: 0.5, shadow: { color: c('#000000', 0.5), radius: 5 } });
+  ui.text(title, h.rest ? h.label : h.type ? `${h.name} ${h.type}` : h.name, 24, white(1), { weight: 'bold', scale: 0.5, shadow: { color: c('#000000', 0.5), radius: 5 } });
   ui.fill(title);
   const sub = ui.row(w, { h: 18, gap: 10, pad: [0, IN, 0, IN] });
   ui.tap(sub, open, h.title);

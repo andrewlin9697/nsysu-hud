@@ -4,7 +4,7 @@
 // Latin words lying on their side). Pure: everything is worked out in points, nothing is drawn here.
 
 const T = require('../../lib/time');
-const { brief, itemName } = require('./shorten');
+const { brief, itemName, dayOf } = require('./shorten');
 const tubes = require('./neon-tubes');
 
 const CAP = 0.74; // height of a tube letter next to a Chinese character of size 1
@@ -23,7 +23,7 @@ function whenOf(i, today) {
   }
   const about = i.tentative ? '約' : '';
   if (i.days >= 2) return `${about}${i.days}天`;
-  if (i.days === 1) return `${about}明天`;
+  if (i.days === 1) return `${about}${dayOf(i)}`;
   const m = /^(\d\d):(00|30)$/.exec(i.time || '');
   return m && i.kind !== 'todo' && i.kind !== 'deadline' ? `${Number(m[1])}點${m[2] === '30' ? '半' : ''}` : '今天';
 }

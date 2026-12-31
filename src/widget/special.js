@@ -11,12 +11,18 @@ const isDay = (d, today) => {
   const s = String(d || '');
   return s === today || s === today.slice(5);
 };
+// 跨年 goes on through New Year's Day: the moment it counts down to has to be there too.
+const isOn = (x, today) => isDay(x.date, today) || (x.style === 'fire' && isDay(x.date, T.addDays(today, -1)));
+
+// The first hours of the year: too late for the dim night view, people are still up.
+const NEW_YEAR_UNTIL = 3 * 60;
+const newYearNight = (now) => { const p = T.parts(now); return p.m === 1 && p.d === 1 && p.minutes < NEW_YEAR_UNTIL; };
 
 // config/styles.json: { special: [{ date: '12-31' | '2027-02-06', style }], rules: { exam: 'rpg', rain: 'neon' } }
 function autoStyle(ctx, state) {
   const cfg = ctx.cfg.styles || {};
   if (ctx.settings && ctx.settings.off && ctx.settings.off.autoStyle) return null;
-  const fest = (Array.isArray(cfg.special) ? cfg.special : []).find((x) => x && isDay(x.date, ctx.today) && x.style);
+  const fest = (Array.isArray(cfg.special) ? cfg.special : []).find((x) => x && x.style && isOn(x, ctx.today));
   if (fest) return { name: fest.style, reason: '節日' };
   const rules = cfg.rules || {};
   const exam = (ctx.examList || []).some(({ e }) => !e.uncertain && e.end > ctx.now && T.diffDays(ctx.today, e.startKey) <= 1);
@@ -39,4 +45,4 @@ function specialView(ctx, state) {
   return views.find((v) => v.id !== hidden && !HIDDEN.has(v.name)) || null;
 }
 
-module.exports = { autoStyle, specialView };
+module.exports = { autoStyle, specialView, newYearNight, NEW_YEAR_UNTIL };

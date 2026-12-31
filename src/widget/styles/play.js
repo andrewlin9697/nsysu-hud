@@ -7,6 +7,7 @@
 const T = require('../../lib/time');
 const { createCanvas, estimate, clip } = require('../draw');
 const { matchCourses, compact } = require('../focus');
+const { dayOf } = require('./shorten');
 const { formatPrice, formatPct } = require('../stocks');
 const { COVERS, kit } = require('./play-covers');
 
@@ -52,7 +53,7 @@ const coursesOf = (env) => (env.ctx && env.ctx.courses && env.ctx.courses.course
 
 // ---------------------------------------------------------------- the track
 
-const dayName = (i) => (i.days <= 0 ? '今天' : i.days === 1 ? '明天' : i.days === 2 ? '後天' : i.dateText);
+const dayName = (i) => (i.days <= 1 ? dayOf(i) : i.days === 2 ? '後天' : i.dateText);
 const isTime = (s) => /^\d{1,2}:\d{2}$/.test(s);
 const spaced = (...parts) => parts.filter(Boolean).join(' ');
 const START = { exam: '開演', class: '上課', opening: '開放預約', macro: '公布', event: '開始', activity: '開始', review: '開始', date: '開始' };
@@ -75,8 +76,7 @@ function heroTrack(h, env) {
     const p = Math.min(0.999, h.progress);
     Object.assign(t, { playing: true, kicker: `正在播放・${h.label}`, since: new Date((env.now.getTime() - p * h.target.getTime()) / (1 - p)), mid: `${h.big} ${h.kind === 'now' ? '下課' : '結束'}`, extra: teacher });
   } else if (h.kind === 'term') {
-    const nth = /第 \d+ 天/.exec(h.label);
-    Object.assign(t, { playing: true, kicker: '正在播放', name: env.ctx.breakName, sub: nth ? nth[0] : h.label, extra: h.name === '開學' ? `${h.when} 開學` : h.name });
+    Object.assign(t, { playing: true, kicker: '正在播放', name: env.ctx.breakName, sub: `第 ${h.nth} 天`, extra: h.rest ? h.name : `${h.when} 開學` });
   } else if (h.kind === 'free') {
     const day = T.parts(env.now).minutes / 1440;
     Object.assign(t, { playing: true, kicker: `${h.label}・${h.when}`, sub: '想做什麼都可以', progress: day, left: `今天過了 ${Math.round(day * 100)}%`, right: '' });
