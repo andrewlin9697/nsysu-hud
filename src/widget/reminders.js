@@ -13,6 +13,7 @@ const { departures, takesOver } = require('./leave');
 const { keyDates } = require('./semester');
 const { sunsetNotes } = require('./sunset');
 const { tomorrowWord } = require('./word');
+const { busySpans, afterBusy } = require('./quiet');
 
 const PREFIX = 'nsysu-hud-r-';
 const MAX_PLANNED = 40; // iOS keeps at most 64 pending notifications per app
@@ -38,10 +39,19 @@ function reminderPlan(ctx, opts = {}) {
   const off = (ctx.settings && ctx.settings.off) || {};
   const walks = off.leave ? [] : departures(ctx, exams, CLASS_DAYS);
   const walked = new Set(walks.map((x) => +x.startAt)); // these get 該出門了 instead of the 10-minute one
-  const rain = (at) => { const u = ctx.weather.wx && T.dateKey(at) <= ctx.tomorrow ? W.umbrellaCheck(W.hoursBetween(ctx.weather.wx, at, T.addMinutes(at, 60))) : null; return !!(u && u.need); };
+  const spans = busySpans(ctx);
+  // Rain from the moment you leave until the last class of the day is over: nobody goes back for an umbrella.
+  const rain = (x) => {
+    const key = T.dateKey(x.at);
+    if (!ctx.weather.wx || key > ctx.tomorrow) return '';
+    const last = Math.max(+x.endAt, ...spans.filter((s) => T.dateKey(s.to) === key).map((s) => +s.to));
+    const u = W.umbrellaCheck(W.hoursBetween(ctx.weather.wx, x.at, new Date(last + 20 * 60000)));
+    if (!u || !u.need) return '';
+    return u.range.start - x.at <= 60 * 60000 ? '　記得帶傘' : `　${T.parts(u.range.start).hh} 點後會下雨，記得帶傘`;
+  };
   for (const x of walks) {
     const at = new Date(Math.min(+x.at, +T.addMinutes(x.startAt, -lead)));
-    plan.push({ id: `${PREFIX}leave-${x.key}-${x.start.replace(':', '')}`, at, title: `該出門了：${x.start} ${x.title}`, body: `走到${x.to.name} ${x.minutes} 分鐘　${x.room}${x.usualRoom ? '（平常教室）' : ''}${rain(x.at) ? '　記得帶傘' : ''}`, tab: x.kind === 'exam' ? 'agenda' : 'class' });
+    plan.push({ id: `${PREFIX}leave-${x.key}-${x.start.replace(':', '')}`, at, title: `該出門了：${x.start} ${x.title}`, body: `走到${x.to.name} ${x.minutes} 分鐘　${x.room}${x.usualRoom ? '（平常教室）' : ''}${rain(x)}`, tab: x.kind === 'exam' ? 'agenda' : 'class' });
   }
 
   if (lead > 0) {
@@ -92,9 +102,11 @@ function reminderPlan(ctx, opts = {}) {
   }
   // At home for the holidays the sunset at school is of no interest.
   const atSchool = !ctx.place && (!ctx.todayInfo.winterBreak || ctx.located);
-  if (!off.sunset && atSchool) for (const n of sunsetNotes(ctx.sunset, ctx.today)) plan.push({ ...n, id: `${PREFIX}${n.id}` });
+  // These can wait until a class or an exam is over.
+  const free = (at) => afterBusy(at, spans);
+  if (!off.sunset && atSchool) for (const n of sunsetNotes(ctx.sunset, ctx.today, free)) plan.push({ ...n, id: `${PREFIX}${n.id}` });
   const word = off.word ? null : tomorrowWord(ctx, ctx.air);
-  if (word) plan.push({ ...word, id: `${PREFIX}${word.id}` });
+  if (word) plan.push({ ...word, at: free(word.at), id: `${PREFIX}${word.id}` });
   const seen = new Set();
   return plan
     .filter((n) => n.at > now && !seen.has(n.id) && seen.add(n.id))

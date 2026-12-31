@@ -90,6 +90,7 @@ function createWebApp(deps) {
     act: (e) => (/^(?:study:(?:\d{1,3}|stop)|food:next)$/.test(e.id) ? deps.act(e.id) : null),
     flag: (e) => deps.toggleFlag(String(e.key)),
     save: (e) => deps.saveSettings(e.patch),
+    fix: (e) => (deps.fixKind && String(e.title || '').trim() ? deps.fixKind(String(e.title), String(e.to)) : null),
     add: (e) => deps.addEvent(e.draft),
     stale: () => deps.act('refresh'), // rebuilds everything for the new moment, from the cache where it is fresh
   };
@@ -187,6 +188,7 @@ function createWebApp(deps) {
   return {
     loaded,
     render,
+    say(text) { if (open) tell('toast', text, 'ok'); }, // one line at the bottom of the page
     present() {
       const done = run();
       done.catch(() => {});

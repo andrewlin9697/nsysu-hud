@@ -246,6 +246,7 @@ const SAYS = {
   term: ['睡到自然醒', '作業？什麼作業', '今天也沒鬧鐘', '體力慢慢回來'],
   termEnd: ['書包去哪了…', '假期剩沒幾天', '準備出發！'],
   free: ['今天沒有怪', '適合發呆', '散步也算練功'],
+  done: ['全部打完了！', '大睡一場吧', '今天吃好一點'],
   setup: ['新地圖還沒開', '選課選好了嗎'],
 };
 
@@ -258,7 +259,8 @@ function saying(h, env) {
   const key = h.kind === 'exam' ? (h.label === '考試中' ? 'examNow' : left <= 3 && h.target ? 'examSoon' : h.days <= 1 ? 'examEve' : 'examFar')
     : h.kind === 'class' ? (h.days ? 'classEve' : 'classToday')
       : h.kind === 'now' ? (h.progress < 0.3 ? 'nowStart' : h.progress > 0.72 ? 'nowEnd' : 'nowMid')
-        : h.kind === 'term' ? (h.days <= 7 ? 'termEnd' : 'term')
+        : h.kind === 'term' ? (h.rest ? 'term' : 'termEnd')
+          : h.id === 'done:exams' ? 'done'
           : h.id === 'setup:term' ? 'setup' : late ? 'late' : SAYS[h.kind] ? h.kind : 'event';
   const list = SAYS[key];
   const p = T.parts(env.now);
@@ -278,6 +280,7 @@ function order(h) {
   if (h.rest) return [h.name, h.when];
   if (h.kind === 'term') return [`${h.when} ${h.name}`, h.progressLabel];
   if (h.kind === 'free') return [`${h.when}　${h.name}`, ''];
+  if (h.kind === 'date' && h.at) return [`${h.day} ${h.big}`, /\//.test(h.when) ? h.when : ''];
   if (h.id === 'setup:term') return [h.when || h.label, ''];
   return [`${h.when}　${at || h.progressLabel || h.label}`, ''];
 }
@@ -305,7 +308,7 @@ const isTime = (s) => /^\d{1,2}:\d{2}$/.test(s);
 // What stands in the countdown's place when there is nothing to count by the second. → [big, unit, label]
 function still(h) {
   const verb = { exam: '後開戰', term: '後開學', deadline: '後截止', event: '後出發', review: '後開獎', opening: '後開搶' }[h.kind] || '後到';
-  if (h.unit) return [h.big, h.unit, h.rest ? '剩餘假期' : verb];
+  if (h.unit) return [h.big, h.unit, h.rest ? '剩餘假期' : h.kind === 'free' ? '全部通關' : verb];
   if (isTime(h.big)) return [h.big, '', h.day === '今天' ? h.label : h.day];
   return [h.big, '', h.kind === 'exam' ? (/全天/.test(h.when) ? '全天考試' : '就要開戰') : h.kind === 'free' ? '和平的一天' : h.label];
 }
@@ -317,7 +320,7 @@ const gainOf = (i) => (i.kind === 'exam' ? (i.tentative || /暫定/.test(i.type 
 function quest(i) {
   const late = i.overdue;
   const rest = i.id === 'date:break';
-  const when = late ? '過期' : i.until ? i.until : i.days >= 2 ? `${i.tentative ? '約 ' : ''}${i.days} 天` : `${i.tentative ? '可能' : ''}${dayOf(i)}${i.time ? ` ${i.time}` : ''}`;
+  const when = late ? '過期' : i.until || i.from ? i.until || i.from : i.days >= 2 ? `${i.tentative ? '約 ' : ''}${i.days} 天` : `${i.tentative ? '可能' : ''}${dayOf(i)}${i.time ? ` ${i.time}` : ''}`;
   return {
     tag: rest ? '補給' : i.id === 'date:term' ? '新章' : i.id === 'setup:term' ? '新章' : TAG[i.kind] || '任務',
     title: rest ? '寒假回血' : i.title, when,
@@ -328,7 +331,7 @@ function quest(i) {
 
 // ---------------------------------------------------------------- the three parts
 
-const BAR = { bg: '#46338F', fg: C.white, onBg: C.yellow, onFg: '#22123F', r: 4 };
+const BAR = { bg: '#46338F', fg: C.white, onBg: C.yellow, onFg: '#22123F', r: 4, edge: ['#EDE8FF', 0.55], bw: 1.5, line: ['#EDE8FF', 0.4] };
 const RAMP = {
   enemy: [['#FF9DB0', '#FF3B5C', '#A81238'], ['#FFD0A0', '#FF8A3B', '#B24A12']],
   time: [['#FFF3A8', '#FFC93E', '#B9780F']],
@@ -348,7 +351,7 @@ function header(ui, f, env, w, corner, plate) {
       ui.text(a, HEAD[h.kind] || '任務', 13, c(rest ? C.green : C.yellow), { weight: 'heavy' });
       ui.space(a, 8);
     }
-    ui.text(a, fitted(h.kind === 'exam' || h.kind === 'opening' ? h.title : h.rest ? `${env.ctx.breakName}第 ${h.nth} 天` : rest ? h.label : h.name, INNER - 105 - (plate ? 20 : 0), 15, 0.62), 15, c(C.white), { weight: 'bold', scale: 0.6 });
+    ui.text(a, fitted(h.kind === 'exam' || h.kind === 'opening' ? h.title : h.rest ? (h.nth ? `${h.restName}第 ${h.nth} 天` : `${h.restName}前一晚`) : rest ? h.label : h.name, INNER - 105 - (plate ? 20 : 0), 15, 0.62), 15, c(C.white), { weight: 'bold', scale: 0.6 });
     ui.space(a, 8);
     ui.fill(a);
     const gain = gainOf(h);

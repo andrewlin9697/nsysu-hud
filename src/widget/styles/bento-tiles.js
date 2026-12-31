@@ -191,7 +191,7 @@ function weatherTile(f) {
 
 // The class after the one in the headline, with the whole day on a dial.
 function classTile(ctx, h, m) {
-  const next = ctx.status.blocks.filter((b) => b.startAt > ctx.now && !(h.kind === 'class' && h.target && b.startAt.getTime() === h.target.getTime()))[0];
+  const next = ctx.status.blocks.filter((b) => b.startAt > ctx.now && !(h.kind === 'class' && h.at && b.startAt.getTime() === h.at.getTime()))[0];
   if (!next || !['now', 'class', 'exam'].includes(h.kind)) return null;
   return {
     key: 'class', icon: 'book.fill', hue: m.a, label: h.kind === 'class' ? '再下一堂' : '下一堂', big: next.start, sub: next.course.short || next.course.name, more: next.course.room,
@@ -209,6 +209,7 @@ function itemTile(i, ctx, m) {
   if (i.overdue) Object.assign(t, { big: '過期', label: i.note || i.dateText, bigHue: RED });
   else if (i.until === '現在') Object.assign(t, { big: '現在', label: '開始了' });
   else if (i.until) Object.assign(t, { pre: '到', big: i.until.replace(/^到 /, ''), label: '進行中', draw: (cv, c) => calendarDots(cv, c, hue, ctx.today, Math.max(0, T.diffDays(ctx.today, T.dateKey(i.at)))) });
+  else if (i.from) Object.assign(t, { big: i.from.replace(/ 起$/, ''), unit: '起' });
   else if (near && timed(i.time)) Object.assign(t, { big: i.time, label: dayOf(i), draw: (cv, c) => clock(cv, c, hue, i.time) });
   else if (near) Object.assign(t, { big: dayOf(i) });
   else Object.assign(t, { big: String(i.days), unit: '天後' });

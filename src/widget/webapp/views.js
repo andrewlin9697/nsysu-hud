@@ -67,7 +67,7 @@ module.exports = function views(K, D) {
     const gone = (id) => s.gone[id] > e.now;
     const out = [['hero', hero(m, gone(d.hero.id))], ['quick', quick(m)]];
     // Asked right here until it is answered, instead of waiting to be found in the settings.
-    const ask = m.settings && m.settings.dorm && !m.settings.dorm.chosen && !s.dorm ? m.settings.dorm : null;
+    const ask = m.settings && m.settings.dorm && m.settings.dorm.ask && !s.dorm ? m.settings.dorm : null;
     if (ask) out.push(['dorm', h`${head('你住哪？', '選了，出門時間和地圖才會準')}<div class="card"><div class="btns" style="margin-top:0">${ask.list.map((x) => h`<button class="btn" data-a="dorm" data-id="${x.id}">${x.name}</button>`)}</div></div>`]);
     if (d.error) out.push(['error', h`<div style="height:12px"></div>${sorry('warn', '讀不到行事曆', `${d.error}。到 iPhone 設定 → Scriptable，打開「行事曆」。`)}`]);
     for (const g of d.groups) {
@@ -114,7 +114,7 @@ module.exports = function views(K, D) {
     const out = [title('課表', c.line, c.top ? c.top.hue : '#0a84ff')];
     if (c.term) out.push(['term', h`<div class="term">${Array.from({ length: c.term.total }, (_, i) => h`<i class="${i + 1 < c.term.week ? 'd' : i + 1 === c.term.week ? 'n' : ''}${c.term.exams.includes(i + 1) ? ' e' : ''}"></i>`)}</div>`]);
     if (c.top) out.push(['top', nowCard(c.top)]);
-    if (c.wait) out.push(['wait', h`<div class="card wait"><div class="rg">${D.ring(c.wait.total ? c.wait.week / c.wait.total : 0, { size: 116, w: 11, id: 'wr', from: '#7cc4ff', to: '#0a84ff', track: 'rgba(255,255,255,.16)' })}<b class="num">${c.wait.days}</b></div><div><p>${c.wait.label}</p><h3>還有 ${c.wait.days} 天${c.wait.name}</h3><p>${c.wait.when}</p></div></div>`]);
+    if (c.wait) out.push(['wait', h`<div class="card wait"><div class="rg">${D.ring(c.wait.total ? c.wait.week / c.wait.total : 0, { size: 116, w: 11, id: 'wr', from: '#7cc4ff', to: '#0a84ff', track: 'rgba(255,255,255,.16)' })}<b class="num">${c.wait.days}</b></div><div><p>${c.wait.label}</p><h3>${c.wait.title}</h3><p>${c.wait.when}</p></div></div>`]);
     if (c.unset) out.push(['unset', sorry('cal', '新學期課表還沒設定', '選完課，把課號給 Claude 就會更新')]);
     const n = c.weeks.length;
     if (n) {
@@ -311,7 +311,7 @@ module.exports = function views(K, D) {
       ['notify', h`${head('通知')}<div class="card flat">${d.muted ? h`<div class="li"><span class="g" style="--gc:${RED}">${ic('warn', 20)}</span><span class="ti"><b>通知沒有打開</b><small>到 iPhone 設定 → Scriptable → 通知，打開才收得到</small></span></div>` : ''}${d.switches.map((x) => toggle(`data-a="sw" data-k="${x.key}"`, on(x.key, x.on), x.name, x.sub, si(...(icons[x.key] || ['bell', GRAY]))))}</div>`],
       ['walk', h`${head('走路時間')}<div class="card">${d.dorm ? seg(d.dorm.list.length, dorm, d.dorm.list.map((x, i) => h`<button class="${i === dorm ? 'on' : ''}" data-a="dorm" data-id="${x.id}">${x.name}</button>`)) : ''}<div style="margin:8px -16px -14px">${mine.map(step)}${s.moreWalk ? rest.map(step) : ''}${rest.length ? link('data-a="walks"', s.moreWalk ? '收合' : `其他 ${rest.length} 棟`) : ''}</div></div>`],
       ['phone', h`${head('小工具和 App')}<div class="card flat">${toggle('data-a="flag" data-k="remindersOn"', flag('remindersOn'), 'iPhone 提醒事項', '到期的會出現在「重點」，按圓圈就完成', si('tick', BLUE))}${toggle('data-a="flag" data-k="locationOn"', flag('locationOn'), '放假時天氣跟著我走', '寒暑假才用大概位置查天氣', si('loc', GREEN))}${toggle('data-a="flag" data-k="tapOpensApp"', flag('tapOpensApp'), '小工具按鈕改成打開 App', '按了沒反應時再打開', si('phone', GRAY))}${toggle('data-a="flag" data-k="classicLarge"', flag('classicLarge'), '大尺寸改回原本的版面', '不想每天換風格的時候', si('grid', GRAY))}${toggle('data-a="flag" data-k="classicApp"', flag('classicApp'), 'App 改回舊的清單', '下次打開 App 時生效', si('doc', GRAY))}</div>`],
-      ['do', h`${head('資料')}<div class="card flat">${link('data-a="siri"', '用 Siri 新增考試', '說一句話就寫進行事曆')}${link('data-a="refresh"', s.busy.refresh ? '正在抓…' : '重新抓資料')}${link('data-a="update"', s.busy.update ? '正在更新…' : '立即更新主程式與設定', '平常一天自動檢查一次')}${d.done ? link('data-a="clear"', `恢復已完成的 ${d.done} 項`, '只影響小工具，不會動到 iPhone 提醒事項') : ''}</div>`],
+      ['do', h`${head('資料')}<div class="card flat">${link('data-a="siri"', '用 Siri 新增考試', '說一句話就寫進行事曆')}${link('data-a="refresh"', s.busy.refresh ? '正在抓…' : '重新抓資料')}${link('data-a="update"', s.busy.update ? '正在更新…' : '立即更新主程式與設定', '平常會自己更新，不用按')}${d.done ? link('data-a="clear"', `恢復已完成的 ${d.done} 項`, '只影響小工具，不會動到 iPhone 提醒事項') : ''}</div>`],
       ['status', h`${head('大尺寸小工具')}<div class="card um">${badge(d.status.bad ? 'warn' : 'check', d.status.bad ? 'orange' : 'green', 22)}<div class="sel"><b>${d.status.title}</b><small>${d.status.sub}</small></div></div>`],
       ['version', h`<p class="note sel">NSYSU HUD ${d.version}${d.builtin ? h`<br>${d.builtin}` : ''}</p>`]];
   }
@@ -322,7 +322,7 @@ module.exports = function views(K, D) {
 
   const sheet = {
     item(m, i) {
-      return { title: h`${i.title}`, icon: badge(i.icon, i.tone, 21), parts: [['kv', h`<div class="card" style="padding:4px 16px">${kv(i.rows)}</div>`], ['notes', i.notes ? h`<div class="card"><p class="ntx sel">${i.notes}</p></div>` : ''], ['do', i.url || i.tick || i.go === 'stocks' ? h`<div class="btns" style="margin-top:4px">${i.url ? h`<button class="btn${i.tick ? '' : ' main'}" data-a="open" data-url="${i.url}">${ic('arrowup', 18)}打開網頁</button>` : ''}${i.tick ? h`<button class="btn main" data-a="tick" data-id="${i.id}" data-name="${i.title}">${ic('check', 19)}標成完成</button>` : ''}</div>` : '']] };
+      return { title: h`${i.title}`, icon: badge(i.icon, i.tone, 21), parts: [['kv', h`<div class="card" style="padding:4px 16px">${kv(i.rows)}</div>`], ['notes', i.notes ? h`<div class="card"><p class="ntx sel">${i.notes}</p></div>` : ''], ['do', i.url || i.tick || i.fix || i.go === 'stocks' ? h`<div class="btns" style="margin-top:4px">${i.url ? h`<button class="btn${i.tick ? '' : ' main'}" data-a="open" data-url="${i.url}">${ic('arrowup', 18)}打開網頁</button>` : ''}${i.tick ? h`<button class="btn main" data-a="tick" data-id="${i.id}" data-name="${i.title}">${ic('check', 19)}標成完成</button>` : ''}${i.fix ? h`<button class="btn" data-a="fix" data-title="${i.fix.title}" data-to="${i.fix.to}">${i.fix.label}</button>` : ''}</div>` : '']] };
     },
     course(m, c) {
       return { title: h`${c.name}${c.en ? h`<small>${c.en}</small>` : ''}`, parts: [

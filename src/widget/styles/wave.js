@@ -279,7 +279,7 @@ function drawDiagram(cv, ui, look, s, h, hot, courses) {
   });
 
   // The pulse everything is waiting for, in the colour of the big time.
-  const target = h.target && (s.edge != null || !s.cursor.now) ? (s.edge == null ? s.cursor.min : s.edge) : null;
+  const target = h.at && (s.edge != null || !s.cursor.now) ? (s.edge == null ? s.cursor.min : s.edge) : null;
   s.rows.forEach((r, k) => {
     for (const p of r.pulses.filter((q) => q.hero)) neon(cv, ui, pulse(p, xOf, hiOf(k + 1), hiOf(k + 1) + tall), hot, 1.9, 1.25);
   });
@@ -365,6 +365,7 @@ function edgeIcon(ui, color, falling) {
 const falls = (h) => h.kind === 'now' || h.verb === '後結束';
 // The line above the big time. null = no edge to wait for, so no little step in front of it either.
 function edgeWord(h) {
+  if (h.id === 'done:exams') return ['傳輸完成', null];
   if (h.kind === 'free') return ['整天低電位', null];
   if (h.rest) return ['維持高電位', null];
   if (h.id === 'setup:term') return ['沒有訊號', null];
@@ -374,7 +375,7 @@ function edgeWord(h) {
 const HERO_ROW = { exam: 'exam', now: 'class', class: 'class', event: 'event', opening: 'event', deadline: 'event', date: 'event', todo: 'event', review: 'event', term: 'off', free: 'off' };
 const heroColor = (look, h) => (h.color === 'red' ? look.exam : look[HERO_ROW[h.kind]] || look.class);
 
-const barLook = (look) => ({ bg: [look.grid, 0.13], fg: look.text, onBg: look.accent, onFg: look.bg[0], r: 7 });
+const barLook = (look) => ({ bg: [look.grid, 0.13], fg: look.text, onBg: look.accent, onFg: look.bg[0], r: 8, edge: [look.grid, 0.22] });
 
 function skin(ui, env) {
   const look = lookOf(env);
@@ -435,7 +436,7 @@ function render(ui, f, env) {
   const say = (str, size, color, o) => { const r = ui.row(side); ui.text(r, str, size, color, o); ui.fill(r); };
   say(h.title, 15, c(look.text), { weight: 'bold', scale: 0.6 });
   // Without a place: the date, as the time and "明天" are already there.
-  const where = h.place ? `${h.place}${h.placeNote ? `（${h.placeNote}）` : ''}` : h.target ? T.mdw(T.dateKey(h.target)) : h.when;
+  const where = h.place ? `${h.place}${h.placeNote ? `（${h.placeNote}）` : ''}` : h.at ? T.mdw(T.dateKey(h.at)) : h.when;
   if (where) say(where, 11.5, c(hot), { scale: 0.65, weight: 'medium' });
   if (h.target) {
     const t = ui.row(side, { gap: 4 });

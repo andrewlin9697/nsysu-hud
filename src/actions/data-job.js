@@ -14,6 +14,7 @@ const P = require('./notice-page');
 const CW = require('./course-watch');
 const A = require('./activities');
 const { readDeleted } = require('./ntfy');
+const { holdOvernight } = require('./quiet');
 const { pickStations } = require('../widget/feeds');
 
 const ROOT = path.join(__dirname, '..', '..');
@@ -183,7 +184,7 @@ async function runDataJob(opts) {
     'course-state.json': pCourse.data || null,
     'activities.json': pActivities.data || null,
   };
-  const pushes = [];
+  let pushes = [];
 
   if (tasks.has('youbike')) {
     log('YouBike：');
@@ -221,6 +222,9 @@ async function runDataJob(opts) {
     if (r.state) files['activities.json'] = r.state;
     pushes.push(...r.pushes);
   }
+
+  const term = terms({ courses: readConfig('courses', root), semester: readConfig('semester', root), nextCourses: readConfig('courses-next', root), nextSemester: readConfig('semester-next', root) }, T.dateKey(now)).semester;
+  pushes = holdOvernight(pushes, now, term, log);
 
   if (opts.outDir) {
     const dataDir = path.join(opts.outDir, 'data');

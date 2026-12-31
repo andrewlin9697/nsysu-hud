@@ -417,6 +417,7 @@ module.exports = function client(win, K, D, V, boot) {
     all: () => { S.all = true; paint('notices'); },
     hidden: () => { S.hidden = !S.hidden; paint('notices'); },
     late: () => { S.late = !S.late; paint('main'); },
+    fix: async (d) => { haptic(); close(); await call('fix', { title: d.title, to: d.to }); toast(d.to === 'exam' ? '記住了，之後同名的都算考試' : '記住了，之後同名的都不算考試', { kind: 'ok', ms: 3600 }); },
     len: (d) => { S.len = Number(d.n); paint('tools'); },
     study: async (d) => { haptic(); const n = Number(d.n) || S.len; await call('act', { id: `study:${n}` }); toast(`開始，${n} 分鐘後叫你`, { kind: 'ok' }); },
     stop: async () => { await call('act', { id: 'study:stop' }); toast('結束了，時間有記下來', { kind: 'ok' }); },

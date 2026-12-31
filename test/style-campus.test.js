@@ -158,7 +158,7 @@ test('leave: when to go, how far, what for; the umbrella only when rain is expec
     assert.equal(+soon.timers[0].date, +soon.ctx.leave.at);
     assert.equal(soon.timers.length, 1);
     const late = await see('2026-12-24T08:59', { noArt, legacy });
-    for (const t of ['該出門了', '08:58', '後考試', '走到電資大樓 9 分鐘']) assert.ok(late.texts.includes(t), `${t}: ${late.texts.join('|')}`);
+    for (const t of ['該出門了', '08:48', '後考試', '走到電資大樓 9 分鐘']) assert.ok(late.texts.includes(t), `${t}: ${late.texts.join('|')}`);
     assert.equal(+late.timers[0].date, +late.ctx.leave.startAt);
     assert.ok(painted(late.widget).includes('平常教室')); // the calendar didn't name the room
   }

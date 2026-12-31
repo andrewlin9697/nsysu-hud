@@ -52,4 +52,14 @@ function isExam(title) {
 // Going to look at a marked paper, or at the result.
 const PAPER_RE = /閱卷|考卷|試卷|答案卷|看卷|查卷|調閱|成績(?:公布|公告|查詢|確認|複查)|複查成績|查成績|看成績|對分數/;
 
-module.exports = { isExam, PAPER_RE };
+// What the app offers when it was judged wrong: { title, to: 'event' | 'exam', label }, or null when nobody
+// could mean an exam by it. e: a calendar entry with its kind.
+const MAYBE_RE = /考|期中|期末|測驗|\b(?:quiz|exam|midterm|final)/i;
+function correction(e) {
+  const title = String((e && e.title) || '').trim();
+  if (!title) return null;
+  if (e.kind === 'exam') return { title, to: 'event', label: '這不是考試' };
+  return MAYBE_RE.test(title) ? { title, to: 'exam', label: '這是考試' } : null;
+}
+
+module.exports = { isExam, PAPER_RE, correction };

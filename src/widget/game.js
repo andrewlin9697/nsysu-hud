@@ -66,21 +66,26 @@ function itemFor(exam, loot) {
 }
 
 // "cal:計概 期末考卷查閱|2026-12-31": treasure once given for something that only mentions an exam.
-const mistaken = (id) => id.startsWith('cal:') && classifyTitle(id.slice(4).replace(/\|\d{4}-\d{2}-\d{2}$/, '')).kind !== 'exam';
+function mistaken(id, kinds) {
+  if (!id.startsWith('cal:')) return false;
+  const title = id.slice(4).replace(/\|\d{4}-\d{2}-\d{2}$/, '');
+  const own = (kinds || {})[title.trim()];
+  return own ? own !== 'exam' : classifyTitle(title).kind !== 'exam';
+}
 
 /**
  * Remembers the exams ahead and turns the ones that are over into treasure.
  * exams: [{ id, name, end: Date }] seen in the calendar now; past: the same for finished ones, given
  * once so that this term's midterms count too. → { game, dropped: [loot] } (same object when nothing changed)
  */
-function settle(game, exams, now, past = null) {
+function settle(game, exams, now, past = null, kinds = null) {
   const g = { ...game, exams: { ...game.exams }, loot: game.loot.slice() };
   const dropped = [];
   // Taken back together with its points, before anything new is counted.
-  const wrong = g.loot.filter((x) => mistaken(x.id)).length;
+  const wrong = g.loot.filter((x) => mistaken(x.id, kinds)).length;
   let changed = wrong > 0;
-  if (wrong) { g.loot = g.loot.filter((x) => !mistaken(x.id)); g.xp = Math.max(0, g.xp - wrong * EXAM_XP); }
-  for (const id of Object.keys(g.exams)) if (mistaken(id)) { delete g.exams[id]; changed = true; }
+  if (wrong) { g.loot = g.loot.filter((x) => !mistaken(x.id, kinds)); g.xp = Math.max(0, g.xp - wrong * EXAM_XP); }
+  for (const id of Object.keys(g.exams)) if (mistaken(id, kinds)) { delete g.exams[id]; changed = true; }
   const open = (id, name, end, pay) => {
     if (g.loot.some((x) => x.id === id)) return;
     const loot = { id, item: itemFor({ name }, g.loot), name, key: T.dateKey(end) };

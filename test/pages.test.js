@@ -135,7 +135,8 @@ test('each row opens its own page; countdowns run by themselves', async () => {
   // 10/26 is a holiday, so the chip with tomorrow's classes is only there a week earlier.
   const all = [...urls, ...tapTargets(draw(await ctxAt('2026-10-18T20:30'), 'agenda')).map((t) => String(t.url))];
   assert.ok(['agenda', 'class', 'stocks', 'weather'].every((t) => all.some((u) => u.endsWith(`tab=${t}`))));
-  assert.equal(count(w, 'date'), 2); // booking opens, club
+  assert.equal(count(w, 'date'), 0); // both are tomorrow: the time in front says it
+  assert.equal(count(draw(await ctxAt('2026-10-26T14:30'), 'agenda'), 'date'), 1); // the club at 19:00
   assert.equal(count(draw(await ctxAt('2026-10-23T10:35'), 'class'), 'date'), 1);
 });
 
@@ -151,12 +152,13 @@ test('行程: the exam on top, today, then what follows; nothing twice and nothi
     const ids = [m.top && m.top.id, ...rows.map((r) => r.id)].filter(Boolean);
     assert.equal(new Set(ids).size, ids.length, at);
     const covered = ctx.focus.items.filter((i) => (i.kind === 'class' && i.key <= ctx.tomorrow) || (m.top && (i.id === m.top.id || (m.top.term && i.id === 'date:term')))).length;
-    assert.equal(rows.length + m.hidden + covered, ctx.focus.items.length, at);
+    assert.equal(rows.length + m.more + covered, ctx.focus.items.length, at);
+    assert.ok(m.hidden <= m.more, at);
     const lines = m.groups.reduce((a, g) => a + g.rows.length + (g.classes.length ? 1 : 0), 0);
     const cards = m.groups.length + (m.top ? 1 : 0) + (m.note ? 1 : 0);
     const height = lines * m.rowH + m.groups.length * 2 * DIM.pad + (m.top ? m.top.height : 0) + (m.note ? DIM.note : 0) + (cards + 1) * 8;
     assert.ok(height <= BODY + 0.01, `${at}: ${height}`);
-    if (m.hidden) assert.ok(BODY - height < DIM.row + 2 * DIM.pad + 8, `${at}: room left although ${m.hidden} are hidden`);
+    if (m.more) assert.ok(BODY - height < DIM.row + 2 * DIM.pad + 8 + (m.late ? DIM.late + 8 : 0), `${at}: room left although ${m.more} are hidden`);
   }
   const m = agendaModel(await ctxAt('2026-12-23T19:50'));
   assert.deepEqual([m.top.title, m.top.pill, m.top.place, m.top.note], ['計算機程式 期末考', '明天 09:10', '工EC 3014', '平常教室']);
@@ -188,7 +190,7 @@ test('行程 rows: dates, times, tentative, running and short titles', async () 
   const all = agendaModel(ctx).groups.flatMap((g) => g.rows.map((r) => ({ ...rowText(r, g.key, ctx), id: r.id })));
   const row = (part) => all.find((r) => r.id.includes(part));
   assert.deepEqual([row('期中考(第8週)').title, row('期中考(第8週)').time, row('期中考(第8週)').right], ['計概/C++ 期中考', '全天', '日期未定']);
-  assert.deepEqual([row('社團').time, row('社團').sub, T.hm(row('社團').live)], ['19:00', '活動中心', '19:00']);
+  assert.deepEqual([row('社團').time, row('社團').sub, row('社團').live], ['19:00', '活動中心', null]); // tomorrow: no seconds
   assert.equal(row('rem:r3').time, '明天內');
   assert.deepEqual([row('116 學測').time, row('116 學測').right], ['10/27', '2 天後']);
   assert.equal(brief('計算機概論/計算機程式 期中考', ctx.courses), '計概/C++ 期中考');
@@ -202,7 +204,8 @@ test('行程 says so when the calendar can\'t be read or nothing is planned', as
   const denied = await ctxAt('2026-10-24T09:30', { calendar: 'deny' });
   assert.equal(agendaModel(denied).note.title, '讀不到行事曆');
   assert.ok(widgetTexts(draw(denied, 'agenda')).includes('讀不到行事曆'));
-  assert.equal(agendaModel(await ctxAt('2026-10-24T09:30', { calendar: [], notices: false })).note.title, '這兩天沒有安排');
+  const free = agendaModel(await ctxAt('2026-10-24T09:30', { calendar: [], notices: false })); // a Saturday: the card on top says it
+  assert.deepEqual([free.note, free.top.rest, free.top.days], [null, true, 3]);
   assert.equal(agendaModel(await ctxAt('2026-10-23T10:35', { calendar: [], notices: false })).note.title, '除了上課，沒有別的事');
 });
 
@@ -210,7 +213,7 @@ test('every kind of hero turns back into a list item, except classes and the ter
   const at = async (when, o) => { const ctx = await ctxAt(when, o); return heroItem(ctx.focus.hero, ctx); };
   assert.equal(await at('2026-10-23T10:35'), null);
   assert.equal(await at('2027-01-13T10:00'), null);
-  assert.notEqual((await at('2026-12-24T13:00')).id, 'rem:r1'); // overdue since yesterday
+  assert.equal(await at('2026-12-24T13:00'), null); // all exams are over
   const setup = await at('2027-02-23T09:30');
   assert.deepEqual([setup.pill, setup.canDone], ['新學期', false]);
   const exam = await at('2026-12-24T10:00');

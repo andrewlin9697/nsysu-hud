@@ -21,6 +21,7 @@ function whenOf(i, today) {
     const left = i.at ? T.diffDays(today, T.dateKey(i.at)) : 0;
     return left > 0 ? `剩${left}天` : '今天';
   }
+  if (i.from) return i.from.replace(' ', '');
   const about = i.tentative ? '約' : '';
   if (i.days >= 2) return `${about}${i.days}天`;
   if (i.days === 1) return `${about}${dayOf(i)}`;
@@ -70,7 +71,7 @@ function wordsOf(f, ctx) {
   };
 
   // Where. Without a place: the day it is about, as the time is on the big sign already.
-  const day = h.target ? T.mdw(T.dateKey(h.target)) : '';
+  const day = h.at ? T.mdw(T.dateKey(h.at)) : '';
   const place = h.place ? h.place.replace(/^(\d+\/\d+)（.）/, '$1 ') : '';
   const when = h.when && digitsOnly(h.when) !== digitsOnly(h.big) ? h.when : '';
   const under = h.target ? '' : [h.kind === 'exam' ? '' : h.progressLabel, when, f.date].find(Boolean); // on the countdown's panel

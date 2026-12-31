@@ -132,7 +132,7 @@ const isRunning = (h) => h.kind === 'now' || h.verb === '後結束';
 function stops(f) {
   const h = f.hero;
   const running = isRunning(h);
-  const early = (i) => i.overdue || (h.target ? i.at < h.target : i.days < h.days);
+  const early = (i) => i.overdue || (h.at ? i.at < h.at : i.days < h.days);
   const late = f.items.find((i) => i.overdue);
   const plain = f.items.filter((i) => !isMarket(i) && (!i.overdue || (i === late && !running)));
   // One thing from the stock market: big news first, if it is not too far away.

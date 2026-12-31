@@ -12,7 +12,7 @@ function shortPlace(text) {
 
 // A calendar entry that just repeats a class from courses.json (many people import their timetable).
 function isClassCopy(ev, blocks) {
-  if (ev.allDay || C.classifyTitle(ev.title).kind || /停課|調課|補課|報告|作業|討論|demo/i.test(ev.title)) return false;
+  if (ev.allDay || ev.kind || C.classifyTitle(ev.title).kind || /停課|調課|補課|報告|作業|討論|demo/i.test(ev.title)) return false;
   return (blocks || []).some((b) => {
     const c = b.course;
     const names = [c.name, c.short, c.nameEn, c.id].filter(Boolean);
@@ -21,10 +21,10 @@ function isClassCopy(ev, blocks) {
 }
 
 // events: raw calendar events; blocks: class blocks (with startAt) of that day.
-function eventsOn(events, dateKey, now, blocks) {
+function eventsOn(events, dateKey, now, blocks, kinds) {
   return (Array.isArray(events) ? events : [])
     .filter((e) => e && !C.isSkippedCalendar(e.calendar))
-    .map((e) => C.normalizeEvent(e))
+    .map((e) => C.normalizeEvent(e, kinds))
     .filter((e) => e && e.end > now && e.startKey <= dateKey && e.lastKey >= dateKey && !isClassCopy(e, blocks))
     .map((e) => ({ ...e, place: shortPlace(e.location), ongoing: e.start <= now }))
     .sort((a, b) => Number(b.allDay) - Number(a.allDay) || a.start - b.start || a.display.localeCompare(b.display));

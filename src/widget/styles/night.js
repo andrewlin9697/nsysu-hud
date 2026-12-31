@@ -19,7 +19,7 @@ const LOOKS = [
   { hi: '#4C6793', mid: '#3F567C', low: '#344766', line: '#111A29', link: '#192439', faint: '#0A0F18', moon: [76, 102, 146] },
 ];
 const lookOf = (env) => LOOKS[(env.day || 0) % LOOKS.length];
-const barLook = (k) => ({ bg: k.line, fg: k.mid, onBg: k.low, onFg: '#000000' });
+const barLook = (k) => ({ bg: k.faint, fg: k.mid, onBg: k.low, onFg: '#000000', edge: k.line, line: k.link });
 
 function skin(ui, env) {
   const k = lookOf(env);
@@ -162,7 +162,7 @@ function firstToday(ctx) {
   const times = [
     ...ctx.status.blocks.map((b) => b.startAt),
     ...ctx.focus.items.filter((i) => i.time && !i.days && !['macro', 'market', 'notice'].includes(i.kind)).map((i) => i.at),
-    ...(h.target && T.dateKey(h.target) === ctx.today ? [h.target] : []),
+    ...(h.at && T.dateKey(h.at) === ctx.today ? [h.at] : []),
   ].filter((t) => t > ctx.now);
   return times.sort((a, b) => a - b)[0] || null;
 }
@@ -181,7 +181,7 @@ function oneMore(ctx) {
   const first = firstToday(ctx);
   const i = list.find((x) => first && x.time && !x.days && x.at.getTime() === first.getTime()) || list[0];
   if (!i) return null;
-  const when = i.overdue ? '已過期' : i.until ? i.until : i.days >= 2 ? `${i.tentative ? '約 ' : ''}${i.days} 天後` : `${i.tentative ? '可能' : ''}${dayOf(i)}${i.time ? ` ${i.time}` : ''}`;
+  const when = i.overdue ? '已過期' : i.until || i.from ? i.until || i.from : i.days >= 2 ? `${i.tentative ? '約 ' : ''}${i.days} 天後` : `${i.tentative ? '可能' : ''}${dayOf(i)}${i.time ? ` ${i.time}` : ''}`;
   return { item: i, when };
 }
 

@@ -27,7 +27,8 @@ function isSkippedCalendar(name) {
 }
 
 // Raw event: { title, start, end, allDay, location?, notes?, calendar? } (Date or string times)
-function normalizeEvent(ev) {
+// kinds: what the user corrected in the app, { title: 'exam' | 'event' }; it goes before every rule.
+function normalizeEvent(ev, kinds) {
   let start = T.parseTime(ev.start);
   if (!start) return null;
   const allDay = !!ev.allDay;
@@ -39,6 +40,8 @@ function normalizeEvent(ev) {
   if (allDay && T.parts(end).minutes === 0 && T.parts(end).ss === 0 && lastKey > startKey) lastKey = T.addDays(lastKey, -1);
   if (allDay) end = T.at(T.addDays(lastKey, 1));
   const c = classifyTitle(ev.title);
+  const own = kinds && typeof kinds === 'object' ? kinds[String(ev.title || '').trim()] : null;
+  if (own === 'exam' || (own === 'event' && c.kind === 'exam')) c.kind = own === 'exam' ? 'exam' : null;
   // "作業截止 23:00–23:59": the block ends when it is due. Any other end could just be the usual hour.
   if (c.kind === 'deadline' && !allDay && end > start && end - start <= 2 * 3600000 && /:59$/.test(T.hm(end)) && T.dateKey(end) === startKey) start = end;
   return {
@@ -85,7 +88,7 @@ function countdownItems(events, now, opts = {}) {
   const horizon = opts.days == null ? 45 : opts.days;
   return (events || [])
     .filter((e) => !isSkippedCalendar(e.calendar))
-    .map(normalizeEvent)
+    .map((e) => normalizeEvent(e, opts.kinds))
     .filter((e) => e && e.kind && e.end > now && !examOver(e, now))
     .map((e) => {
       const days = Math.max(0, T.diffDays(today, e.kind === 'deadline' && e.allDay ? e.lastKey : e.startKey));

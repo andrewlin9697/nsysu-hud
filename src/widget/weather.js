@@ -97,8 +97,8 @@ function umbrellaToday(wx, now) {
 }
 
 // A whole day, 07:00–20:00.
-function umbrellaForDay(wx, key) {
-  return umbrellaCheck(hoursBetween(wx, T.at(key, '07:00'), T.at(key, '20:00')));
+function umbrellaForDay(wx, key, from = '07:00') {
+  return umbrellaCheck(hoursBetween(wx, T.at(key, from), T.at(key, '20:00')));
 }
 
 // Tonight 18:00–23:00 (or from now if later).
@@ -181,19 +181,22 @@ function sunTimes(wx, now) {
   };
 }
 
-// What to do with the 07:30 umbrella reminder. null = no data, leave the existing one alone.
-function notificationPlan(wx, now) {
+// What to do with the morning's umbrella reminder. null = no data, leave the existing one alone.
+// timeOf(key): when it goes off that day; 07:30, later when nobody has to get up, null = not at all.
+function notificationPlan(wx, now, timeOf = () => '07:30') {
   if (!wx) return null;
   const today = T.dateKey(now);
-  const key = now < T.at(today, '07:30') ? today : T.addDays(today, 1);
-  const u = umbrellaForDay(wx, key);
+  const key = timeOf(today) && now < T.at(today, timeOf(today)) ? today : T.addDays(today, 1);
+  const time = timeOf(key);
+  if (!time) return { action: 'cancel', id: UMBRELLA_NOTIFICATION_ID };
+  const u = umbrellaForDay(wx, key, time > '07:30' ? time : '07:00');
   if (!u) return null;
   if (!u.need) return { action: 'cancel', id: UMBRELLA_NOTIFICATION_ID };
   const dayWord = key === today ? '今天' : '明天';
   return {
     action: 'schedule',
     id: UMBRELLA_NOTIFICATION_ID,
-    at: T.at(key, '07:30'),
+    at: T.at(key, time),
     title: '今天要帶傘 ☂️',
     body: `${rangeText(u.range)} 可能下雨（降雨機率 ${u.peak.pop == null ? '?' : u.peak.pop}%），出門記得帶傘。`,
     forDate: key,

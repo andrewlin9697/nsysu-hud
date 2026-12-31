@@ -32,7 +32,7 @@ const SCENES = {
   school: {
     file: 'fest-school-1.jpg', words: '開學', back: [[0, '#8ACBFF'], [0.6, '#5DB0F8'], [1, '#459CF0']], ink: '#08285F', shade: null, warn: '#8A1E00', title: '#FFFFFF',
     line: { bg: ['#FFFFFF', 0.95], fg: '#123A7A', sec: ['#123A7A', 0.86], accent: '#B93A06' }, strong: { bg: '#10397F', fg: '#FFFFFF', sec: ['#FFFFFF', 0.88], accent: '#FFD83A' },
-    bar: { bg: '#FFFFFF', fg: '#14479A', onBg: '#FFD83A', onFg: '#10397F' }, skin: { top: '#17499C', bottom: '#0A2456', text: '#FFFFFF', accent: '#FFD83A' },
+    bar: { bg: '#FFFFFF', fg: '#14479A', onBg: '#FFD83A', onFg: '#10397F', edge: null }, skin: { top: '#17499C', bottom: '#0A2456', text: '#FFFFFF', accent: '#FFD83A' },
   },
 };
 

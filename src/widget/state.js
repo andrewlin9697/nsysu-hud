@@ -15,7 +15,8 @@ const NIGHT_END = 6 * 60; // the dim view lasts from midnight until 06:00
 const FLAGS = ['remindersOn', 'remindersAsked', 'locationOn', 'locationAsked', 'notifyAsked', 'notifyFailed', 'tapOpensApp', 'classicLarge', 'classicApp'];
 const SWITCHES = ['leave', 'sunset', 'close', 'word', 'select', 'autoStyle', 'ticket']; // all on until switched off
 
-// What the user chose in the app: { dorm, walk: { EC: 9 }, foods: [names] | null, off: { sunset: true } }
+// What the user chose in the app: { dorm, walk: { EC: 9 }, foods: [names] | null, off: { sunset: true },
+// kinds: { '計概 期末考卷查閱': 'event' } — titles that were taken for an exam and aren't, or the other way round }
 function cleanSettings(raw) {
   const s = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
   const walk = {};
@@ -23,7 +24,8 @@ function cleanSettings(raw) {
   const foods = Array.isArray(s.foods) ? s.foods.map((x) => String(x || '').trim().slice(0, 20)).filter((x, i, a) => x && a.indexOf(x) === i).slice(0, 80) : null;
   const off = {};
   for (const k of SWITCHES) if (s.off && s.off[k] === true) off[k] = true;
-  return { dorm: /^[a-z]+$/.test(String(s.dorm || '')) ? s.dorm : null, walk, foods: foods && foods.length ? foods : null, off };
+  const kinds = Object.fromEntries(Object.entries(s.kinds && typeof s.kinds === 'object' ? s.kinds : {}).filter(([k, v]) => k.trim() && k.length <= 200 && (v === 'exam' || v === 'event')).slice(-80));
+  return { dorm: /^[a-z]+$/.test(String(s.dorm || '')) ? s.dorm : null, walk, foods: foods && foods.length ? foods : null, off, kinds };
 }
 
 // A session that ran to its end counts by itself, even if nothing looked at the state in between.

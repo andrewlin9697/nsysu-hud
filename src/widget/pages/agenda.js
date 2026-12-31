@@ -52,7 +52,7 @@ function drawTop(ui, env, L, w, t) {
 function drawTerm(ui, env, L, w, t) {
   const p = L.card;
   const c = L.box(w, p, { v: false, pad: [0, DIM.side + 2, 0, DIM.side + 2], h: t.height });
-  ui.tap(c, { url: env.link('agenda') }, t.rest ? `${env.ctx.breakName}還有 ${t.days} 天` : '開學倒數');
+  ui.tap(c, { url: env.link('agenda') }, t.rest ? `${t.name}還有 ${t.days} 天` : '開學倒數');
   ui.text(c, t.days === 1 ? '明天' : String(t.days), t.days === 1 ? 27 : 38, p.text, { weight: 'bold', design: 'Rounded' });
   ui.space(c, 7);
   const a = ui.col(c, { gap: 1 });
