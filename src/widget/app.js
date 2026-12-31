@@ -25,14 +25,14 @@ const TABS = [
 ];
 
 // Names used by the widget's links → tabs here.
-const TAB_FOR = { main: 'agenda', agenda: 'agenda', class: 'schedule', stocks: 'stocks', weather: 'weather' };
+const TAB_FOR = { main: 'agenda', agenda: 'agenda', late: 'agenda', class: 'schedule', stocks: 'stocks', weather: 'weather' };
 
 function createApp(deps) {
   const { sc, theme } = deps;
   const table = new sc.UITable();
   table.showSeparators = true;
   const wanted = TAB_FOR[deps.initialTab] || deps.initialTab;
-  const state = { tab: TABS.some(([k]) => k === wanted) ? wanted : 'agenda', youbike: null, youbikeLoading: false, showHidden: false };
+  const state = { tab: TABS.some(([k]) => k === wanted) ? wanted : 'agenda', youbike: null, youbikeLoading: false, showHidden: false, showLate: deps.initialTab === 'late' };
 
   const header = (title, subtitle) => {
     const r = new sc.UITableRow();
@@ -185,6 +185,12 @@ function createApp(deps) {
       section(`${name}${name === '接下來' ? '' : ` ${T.mdw(name === '今天' ? ctx.today : ctx.tomorrow)}`}${list.length ? ` · ${list.length} 項` : ''}`);
       if (!list.length) note('今天沒有安排');
       list.sort((x, y) => x.at - y.at).slice(0, 40).forEach(show);
+    }
+    const late = f.overdue || [];
+    if (late.length) {
+      section(`過期 · ${late.length} 項`);
+      item({ title: state.showLate ? '收合' : '展開', titleColor: 'blue', onSelect: () => { state.showLate = !state.showLate; render(); } });
+      if (state.showLate) late.slice(0, 40).forEach(show);
     }
     section('美股大事（台北時間）');
     const events = M.upcoming(ctx.cfg.macro, ctx.now).slice(0, 6);

@@ -98,7 +98,8 @@ function stockTtl(now) {
 
 async function loadCalendar(adapter, now) {
   try {
-    const events = await adapter.calendarEvents(now, new Date(now.getTime() + 45 * T.DAY_MS));
+    // From midnight: an exam that is over still means its class wasn't held.
+    const events = await adapter.calendarEvents(T.startOfDay(now), new Date(now.getTime() + 45 * T.DAY_MS));
     return { events: events || [], error: null };
   } catch (e) {
     return { events: [], error: '讀不到行事曆（請在 App 裡執行一次並允許取用行事曆）' };

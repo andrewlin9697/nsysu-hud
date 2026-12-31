@@ -9,7 +9,7 @@ const T = require('../lib/time');
 const S = require('./schedule');
 const W = require('./weather');
 const { describe, baseName } = require('./focus');
-const { departures } = require('./leave');
+const { departures, takesOver } = require('./leave');
 const { keyDates } = require('./semester');
 const { sunsetNotes } = require('./sunset');
 const { tomorrowWord } = require('./word');
@@ -50,13 +50,13 @@ function reminderPlan(ctx, opts = {}) {
       for (const b of S.blocksForDate(key, courses, sem)) {
         const start = T.at(key, b.startMin);
         // An exam in that slot gets its own reminder instead of "上課".
-        const exam = exams.find((x) => !x.e.allDay && x.e.start <= T.addMinutes(start, lead) && x.e.end > start);
-        if (exam || walked.has(+start)) continue;
+        const slot = { course: b.course, startAt: start, endAt: T.at(key, b.endMin) };
+        if (exams.some((x) => takesOver(x, slot)) || walked.has(+start)) continue;
         plan.push({ id: `${PREFIX}class-${key}-${b.start.replace(':', '')}`, at: T.addMinutes(start, -lead), title: `${lead} 分鐘後上課：${courseTitle(b.course)}`, body: `${b.start}　${b.course.room || ''}${b.course.roomChanged ? '（教室有改）' : ''}`.trim(), tab: 'class' });
       }
     }
     for (const { e, d } of exams) {
-      if (e.allDay || walked.has(+e.start) || T.diffDays(ctx.today, e.startKey) >= CLASS_DAYS) continue;
+      if (e.allDay || e.uncertain || walked.has(+e.start) || T.diffDays(ctx.today, e.startKey) >= CLASS_DAYS) continue;
       plan.push({ id: `${PREFIX}exam-${e.startKey}-${T.hm(e.start).replace(':', '')}`, at: T.addMinutes(e.start, -lead), title: `${lead} 分鐘後考試：${d.title}`, body: `${T.hm(e.start)}${d.place ? `　${d.place}${d.usualRoom ? '（平常教室）' : ''}` : ''}`, tab: 'agenda' });
     }
   }

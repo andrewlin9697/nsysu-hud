@@ -3,6 +3,7 @@
 // in a row with something done make a streak. Pure; the numbers live in the widget's state.
 
 const T = require('../lib/time');
+const { classifyTitle } = require('./countdown');
 
 const XP = { rem: 20, cal: 30, date: 30, open: 10, act: 10, notice: 10 };
 const EXAM_XP = 100;
@@ -64,6 +65,9 @@ function itemFor(exam, loot) {
   return rest.slice().sort((a, b) => count(a.id) - count(b.id))[0].id;
 }
 
+// "cal:計概 期末考卷查閱|2026-12-31": treasure once given for something that only mentions an exam.
+const mistaken = (id) => id.startsWith('cal:') && classifyTitle(id.slice(4).replace(/\|\d{4}-\d{2}-\d{2}$/, '')).kind !== 'exam';
+
 /**
  * Remembers the exams ahead and turns the ones that are over into treasure.
  * exams: [{ id, name, end: Date }] seen in the calendar now; past: the same for finished ones, given
@@ -71,8 +75,12 @@ function itemFor(exam, loot) {
  */
 function settle(game, exams, now, past = null) {
   const g = { ...game, exams: { ...game.exams }, loot: game.loot.slice() };
-  let changed = false;
   const dropped = [];
+  // Taken back together with its points, before anything new is counted.
+  const wrong = g.loot.filter((x) => mistaken(x.id)).length;
+  let changed = wrong > 0;
+  if (wrong) { g.loot = g.loot.filter((x) => !mistaken(x.id)); g.xp = Math.max(0, g.xp - wrong * EXAM_XP); }
+  for (const id of Object.keys(g.exams)) if (mistaken(id)) { delete g.exams[id]; changed = true; }
   const open = (id, name, end, pay) => {
     if (g.loot.some((x) => x.id === id)) return;
     const loot = { id, item: itemFor({ name }, g.loot), name, key: T.dateKey(end) };

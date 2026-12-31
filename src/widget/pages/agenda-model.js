@@ -6,12 +6,13 @@
 const T = require('../../lib/time');
 const { estimate } = require('../draw');
 const { baseName, whenText } = require('../focus');
+const { takesOver } = require('../leave');
 const { hueOf } = require('./look');
 const { SIZE, BODY, WIDTH } = require('./parts');
 
 // Points: row = smallest row height (rows grow up to rowMax when there is room), pad = above and below
 // a group's rows, side = left and right in a card, then the columns; top, term and note are cards.
-const DIM = { row: 24, rowMax: 30, pad: 4, side: 11, label: 37, lead: 26, time: 45, top: 57, term: 54, note: 57 };
+const DIM = { row: 24, rowMax: 30, pad: 4, side: 11, label: 37, lead: 26, time: 45, top: 57, term: 54, note: 57, late: 22 };
 const LISTED = new Set(['exam', 'opening', 'event', 'deadline', 'date', 'todo', 'review']);
 const FIXED = new Set(['date:term', 'date:break', 'setup:term']);
 const NOTED = new Set(['opening', 'activity', 'date', 'macro', 'market']); // kinds whose note adds something
@@ -43,19 +44,18 @@ function fitTitle(i, room, size, courses) {
 // to the new term are drawn differently, so they give null.
 function heroItem(h, ctx) {
   if (!h || !LISTED.has(h.kind)) return null;
-  const running = h.kind === 'exam' && h.label === '考試中';
+  const running = h.verb === '後結束';
   const setup = h.id === 'setup:term';
-  const overdue = h.big === '過期';
   const key = T.addDays(ctx.today, h.days);
   const time = isTime(h.big) && !running ? h.big : null;
   return {
-    id: h.id, kind: h.kind, icon: setup ? 'pencil.circle.fill' : h.icon, title: h.title, short: h.name, key, days: h.days, time, at: overdue ? ctx.now : h.target || T.at(key, time || '23:59'),
-    place: h.place, note: h.placeNote, color: h.color, url: h.url, tab: h.tab, target: h.target, verb: h.verb, overdue, tentative: false,
+    id: h.id, kind: h.kind, icon: setup ? 'pencil.circle.fill' : h.icon, title: h.title, short: h.name, key, days: h.days, time, at: h.target || T.at(key, time || '23:59'),
+    place: h.place, note: h.placeNote, color: h.color, url: h.url, tab: h.tab, target: h.target, verb: h.verb, tentative: false,
     canDone: !!h.id && h.kind !== 'exam' && h.kind !== 'opening' && !FIXED.has(h.id),
     when: whenText(key, time, ctx.today, false),
     // The big card: what goes in the pill, and the second line when there is no place.
     pill: setup ? h.label : running ? `到 ${h.big}` : time ? `${h.day} ${time}` : h.unit ? `${h.big} ${h.unit}後` : h.big,
-    line: h.kind === 'exam' || setup || overdue ? h.when : T.mdw(key),
+    line: h.kind === 'exam' || setup ? h.when : T.mdw(key),
   };
 }
 
@@ -73,15 +73,14 @@ function topOf(ctx) {
 
 // Classes of a day that are not over, without the ones replaced by an exam.
 function classLine(ctx, blocks) {
-  const exams = ctx.countdown.items.filter((e) => e.kind === 'exam' && !e.uncertain && !e.allDay);
   return (blocks || [])
-    .filter((b) => b.endAt > ctx.now && !exams.some((e) => e.start < b.endAt && e.end > b.startAt))
+    .filter((b) => b.endAt > ctx.now && ![...(ctx.sat || []), ...(ctx.examList || [])].some((x) => takesOver(x, b)))
     .map((b) => ({ start: b.start, end: b.end, name: b.course.short || baseName(b.course.name), hue: hueOf(b.course, ctx.courses), on: b.startAt <= ctx.now }));
 }
 
-// Overdue first, then day by day: what lasts all day before what has a time.
+// Day by day: what lasts all day before what has a time.
 const allDay = (i) => !i.time && ['event', 'exam', 'date', 'market', 'review'].includes(i.kind);
-const byTime = (a, b) => (b.late || 0) - (a.late || 0) || a.key.localeCompare(b.key) || Number(allDay(b)) - Number(allDay(a)) || a.at - b.at;
+const byTime = (a, b) => a.key.localeCompare(b.key) || Number(allDay(b)) - Number(allDay(a)) || a.at - b.at;
 
 const groupOf = (i, ctx) => (ctx.todayInfo.winterBreak && i.kind === 'date' ? 'dates' : i.key <= ctx.today ? 'today' : i.key === ctx.tomorrow ? 'tomorrow' : 'later');
 
@@ -94,8 +93,8 @@ function noteOf(ctx, top, classes, soon) {
 }
 
 /**
- * → { top, note, groups: [{ key, label, date, classes, rows }], hidden, rowH, spare }: exactly what
- * fits. spare = points left over.
+ * → { top, note, groups: [{ key, label, date, classes, rows }], hidden, late, rowH, spare }: exactly what
+ * fits. late = how many reminders are overdue (one line at the bottom); spare = points left over.
  */
 function agendaModel(ctx) {
   const top = topOf(ctx);
@@ -103,7 +102,8 @@ function agendaModel(ctx) {
   const order = winter ? ['dates', 'today', 'tomorrow', 'later'] : ['today', 'tomorrow', 'later'];
   const groups = {};
   const classes = { today: classLine(ctx, ctx.status.blocks), tomorrow: classLine(ctx, ctx.tomorrowBlocks) };
-  let used = SIZE.gap + (top ? top.height + SIZE.gap : 0);
+  const late = (ctx.focus.overdue || []).length;
+  let used = SIZE.gap + (top ? top.height + SIZE.gap : 0) + (late ? DIM.late + SIZE.gap : 0);
   let lines = 0;
   const open = (key) => {
     if (groups[key]) return;
@@ -156,7 +156,7 @@ function agendaModel(ctx) {
   const list = [...order, 'notices'].filter((k) => groups[k]).map((k) => groups[k]);
   for (const g of list) if (g.key !== 'notices') g.rows.sort(byTime);
   const rowH = lines ? Math.min(DIM.rowMax, DIM.row + Math.floor(((BODY - used) / lines) * 2) / 2) : DIM.row;
-  return { top, note, groups: list, hidden, rowH, spare: BODY - used - (rowH - DIM.row) * lines };
+  return { top, note, groups: list, hidden, late, rowH, spare: BODY - used - (rowH - DIM.row) * lines };
 }
 
 // What a row says: { time, title, sub, right, live, tone }. Short enough for one line.
@@ -164,12 +164,12 @@ function rowText(i, group, ctx) {
   if (group === 'notices') return { time: '', title: i.title, sub: '', right: i.group, live: null, tone: null };
   const near = group === 'today' || group === 'tomorrow';
   const tone = ['red', 'orange', 'blue', 'gray'].includes(i.color) ? i.color : null;
-  const live = !i.overdue && !i.tentative && i.time && i.at > ctx.now && i.at - ctx.now < 36 * 3600000 ? i.at : null;
+  const live = !i.tentative && i.time && i.at > ctx.now && i.at - ctx.now < 36 * 3600000 ? i.at : null;
   let time = T.md(i.key);
   let right = i.kind === 'notice' ? `剩 ${i.days} 天` : i.when.replace(/ \d{1,2}:\d{2}$/, '');
   if (near) {
-    time = i.overdue ? overdueSince(i, ctx) : i.time || (i.kind === 'notice' ? '截止' : i.kind === 'todo' || i.kind === 'deadline' ? `${LABELS[group]}內` : '全天');
-    right = i.overdue ? '已過期' : i.until && i.until !== '現在' ? i.until : i.tentative ? '日期未定' : i.time && i.at <= ctx.now ? '進行中' : '';
+    time = i.time || (i.kind === 'notice' ? '截止' : i.kind === 'todo' || i.kind === 'deadline' ? `${LABELS[group]}內` : '全天');
+    right = i.until && i.until !== '現在' ? i.until : i.tentative ? '日期未定' : i.time && i.at <= ctx.now ? '進行中' : '';
   }
   if (i.until) time = i.until === '現在' ? '現在' : '進行中'; // running since an earlier day
   const room = WIDTH - 2 * DIM.side - DIM.label - DIM.lead - DIM.time - 12 - (live ? 50 : estimate(right, 12));
@@ -180,12 +180,6 @@ function rowText(i, group, ctx) {
     if (x && estimate(title, 14) + estimate(`${sub} ${x}`, 12) + 6 <= room) sub = sub ? `${sub} ${x}` : x;
   }
   return { time, title, sub, right, live, tone };
-}
-
-// Overdue reminders are listed under today; this is the day (or the time today) they were due.
-function overdueSince(i, ctx) {
-  const r = ctx.agenda.reminders.find((x) => `rem:${x.id}` === i.id);
-  return !r ? '過期' : r.dateKey === ctx.today ? T.hm(r.due) : T.md(r.dateKey);
 }
 
 module.exports = { DIM, agendaModel, heroItem, topOf, classLine, rowText, fitTitle, brief, isTime };

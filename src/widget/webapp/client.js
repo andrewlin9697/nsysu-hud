@@ -16,7 +16,7 @@ module.exports = function client(win, K, D, V, boot) {
   const LINKS = { agenda: 'main', schedule: 'class', activities: 'acts', youbike: 'bikes' }; // old names
 
   let M = boot.model;
-  const S = { tab: 'main', page: null, week: null, q: '', all: false, hidden: false, moreWalk: false, len: 25, gone: {}, sw: {}, off: null, walk: {}, dorm: null, foods: null, bikes: null, busy: {}, sheet: null, form: null, hold: 0, asked: 0, w: Math.min(win.innerWidth || 390, 640) };
+  const S = { tab: 'main', page: null, week: null, q: '', all: false, hidden: false, late: false, moreWalk: false, len: 25, gone: {}, sw: {}, off: null, walk: {}, dorm: null, foods: null, bikes: null, busy: {}, sheet: null, form: null, hold: 0, asked: 0, w: Math.min(win.innerWidth || 390, 640) };
 
   // ------------------------------------------------------------ bridge: page → script
 
@@ -416,6 +416,7 @@ module.exports = function client(win, K, D, V, boot) {
     bikes: () => bikes(true),
     all: () => { S.all = true; paint('notices'); },
     hidden: () => { S.hidden = !S.hidden; paint('notices'); },
+    late: () => { S.late = !S.late; paint('main'); },
     len: (d) => { S.len = Number(d.n); paint('tools'); },
     study: async (d) => { haptic(); const n = Number(d.n) || S.len; await call('act', { id: `study:${n}` }); toast(`開始，${n} 分鐘後叫你`, { kind: 'ok' }); },
     stop: async () => { await call('act', { id: 'study:stop' }); toast('結束了，時間有記下來', { kind: 'ok' }); },
@@ -648,12 +649,14 @@ module.exports = function client(win, K, D, V, boot) {
 
   for (const [name, uri] of Object.entries(boot.pics || {})) HUD.picture(name, uri);
   const want = LINKS[boot.tab] || boot.tab;
+  if (want === 'late') S.late = true;
   if (TABS.includes(want)) S.tab = want;
   else if (NAMES[want]) Object.assign(S, { tab: 'more', page: want });
   if (S.page === 'bikes') bikes(false);
   render();
   frame();
   if (want === 'add') add();
+  if (want === 'late') later(() => { const el = doc.querySelector('[data-a="late"]'); if (el && el.scrollIntoView) el.scrollIntoView({ block: 'center' }); }, 350);
   loop();
   return HUD;
 };

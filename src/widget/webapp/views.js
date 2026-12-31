@@ -73,6 +73,10 @@ module.exports = function views(K, D) {
     for (const g of d.groups) {
       const list = g.items.filter((i) => !gone(i.id));
       if (!list.length && g.key !== 'today') continue;
+      if (g.key === 'late') { // folded: one line until asked for
+        out.push(['g-late', h`${head(g.name, `${list.length} 項`, h`<button data-a="late">${s.late ? '收合' : '展開'}</button>`)}${s.late ? h`<div class="card flat">${list.map((i) => row(i, e.now))}</div>` : ''}`]);
+        continue;
+      }
       out.push([`g-${g.key}`, h`${head(g.name, join([g.date, list.length > 1 ? `${list.length} 項` : null]))}<div class="card flat">${list.length ? list.map((i) => row(i, e.now)) : h`<div class="it"><span class="ck">${badge('leaf', 'green', 19)}</span><span class="tx"><span class="ti"><b>今天沒有別的事</b></span></span></div>`}</div>`]);
     }
     return out;

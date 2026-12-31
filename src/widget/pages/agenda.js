@@ -107,7 +107,7 @@ function drawRow(ui, env, L, parent, i, group, h) {
   const p = L.card;
   const t = rowText(i, group, env.ctx);
   const line = ui.row(parent, { h });
-  if (i.canDone) tick(ui, env, L, line, i, h, 17, p, i.overdue ? 'red' : null);
+  if (i.canDone) tick(ui, env, L, line, i, h, 17, p, null);
   else {
     const s = ui.row(line, { w: DIM.lead, h });
     ui.space(s, 1);
@@ -130,7 +130,7 @@ function drawRow(ui, env, L, parent, i, group, h) {
   ui.fill(b);
   if (t.live) countdown(ui, env, b, t.live, 12.5, t.tone ? p.tone(t.tone) : p.sec);
   else if (t.right) {
-    const loud = i.overdue ? 'red' : t.tone === 'orange' || t.tone === 'red' ? t.tone : null;
+    const loud = t.tone === 'orange' || t.tone === 'red' ? t.tone : null;
     const z = ui.row(b, { w: Math.ceil(estimate(t.right, 12)) + (loud && !p.keeps(loud) ? 20 : 10), h }); // its own width: only the title gives way
     ui.fill(z);
     L.say(z, t.right, 12, p, loud, { color: p.sec, scale: 0.8 });
@@ -159,6 +159,19 @@ function drawGroup(ui, env, L, w, g, h, o) {
   if (o.last) ui.fill(c); // the last card takes up what a taller phone has to spare
 }
 
+// Overdue reminders: one quiet line; the list opens in the app.
+function drawLate(ui, env, L, w, n) {
+  const p = L.card;
+  const c = L.box(w, p, { pad: [0, DIM.side, 0, DIM.side], h: DIM.late });
+  ui.tap(c, { url: env.link('late') }, `過期 ${n} 項`);
+  const r = ui.row(c, { h: DIM.late, gap: 5 });
+  ui.icon(r, 'clock.fill', 11, p.sec);
+  ui.text(r, `過期 ${n} 項`, 12, p.sec, { weight: 'medium' });
+  ui.fill(r);
+  ui.text(r, '點開看', 11, p.sec);
+  ui.icon(r, 'chevron.right', 9, p.sec);
+}
+
 function render(ui, env, L, w) {
   const { ctx } = env;
   const f = ctx.focus;
@@ -178,6 +191,7 @@ function render(ui, env, L, w) {
   const cards = m.groups.map((g) => () => drawGroup(ui, env, L, w, g, m.rowH, { last: g === last && !m.note, hidden: g === last && tall ? m.hidden : 0 }));
   if (m.note) cards.splice(at, 0, () => drawNote(ui, env, L, w, m.note, m.spare));
   for (const draw of cards) { draw(); ui.space(w, SIZE.gap); }
+  if (m.late) { drawLate(ui, env, L, w, m.late); ui.space(w, SIZE.gap); }
 }
 
 module.exports = { render, drawRow };
